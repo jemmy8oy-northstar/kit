@@ -16,3 +16,13 @@ Context:
 BEH-TICKET-6 already says there is no feature or spec board, and carries the open deletion list (BEH-STAGE-1, 7, 8, 9, 10, 11, 12 and BEH-BOARD-1). That list is unconfirmed and is not touched here; retiring the boards does not delete cards.
 Projects in other users' repos need their tickets written in their own repos, which this item does not reach; say so if it is wanted.
 Overlaps top-bar-inbox-and-menu on BEH-NAV-4 only through the layout line that BEH-TICKET-6 points at.
+
+Test plan:
+- BEH-TICKET-9: a project with open behaviours gets one ticket per open item, and a built or stopped behaviour gets no ticket
+- BEH-TICKET-9: the migration covers a project other than kit (a fixture with a second project and open work yields tickets for both)
+- BEH-TICKET-9: each migrated ticket carries the state its behaviour shows on the behaviour board; the card gives no mapping from the board's states (review, blocked, pending, done) to ticket states, so this test waits on the Flag's answer and pins that mapping
+- BEH-TICKET-9: after migration every .beh card in the corpus is still there, with the same text, including the eight cards on BEH-TICKET-6's deletion list
+- BEH-TICKET-9: once a project's tickets are written, its project page no longer links to its behaviour board, and its project page and spec files still open
+- BEH-TICKET-9: a project whose repo still holds its .beh files stays listed as a project after migration (UserProjects.cs lists any .beh on the default branch)
+- BEH-TICKET-9: a project with no open behaviour writes no tickets
+- BEH-TICKET-6: no new test; the existing mapped tests in App.test.tsx, Board.test.tsx and ticketBoardSpec.test.ts must still pass with the migrated projects
