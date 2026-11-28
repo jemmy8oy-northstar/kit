@@ -1,6 +1,7 @@
 # An epic shows the work left on it; out-of-scope features move to a new epic
 Work-item: epic-work-left
 Flag: the step list is my reading of his list, and moving features into a new epic changes how the epic tree is stored (level: high)
+Review: escalated — the 09:48Z and 09:50Z notes are not in kit.notes.md (no 2026-11-28 entry on this branch or main), so the five-step work-left list in BEH-EPIC-10 cannot be checked against his words; the move half is safe (proposal only, new epic in BEH-EPIC-2 form). Decision: confirm the list (plan features not yet planned, review assumed specs, define the definition of done, plan the user experience, define requirements), and that BEH-EPIC-10's "the epic's count is its open steps" is a separate work-left count, not a replacement for built-out-of-total. Silence: build the list as BEH-EPIC-10 states it, show the work-left count beside built-out-of-total (never instead of it), and build BEH-EPIC-11 as propose-only via a review request.
 Cards:
 - BEH-EPIC-10
 - BEH-EPIC-11
