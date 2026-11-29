@@ -1439,6 +1439,18 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "computing the status opens no feature or spec page (BEH-TICKET-8)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "shows a project's first open epic first, as its goal (BEH-TICKET-8)" }
   ],
+  "BEH-TICKET-9": [
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_a_project_with_open_behaviours_gets_one_ticket_per_open_item_and_a_built_or_stopped_behaviour_gets_none" },
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_each_migrated_ticket_carries_the_state_its_behaviour_shows_on_the_board" },
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_the_migration_covers_a_project_other_than_kit" },
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_after_migration_every_card_is_still_there_with_the_same_text_including_the_eight_on_the_deletion_list" },
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_a_project_with_no_open_behaviour_writes_no_tickets" },
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_a_project_that_already_has_tickets_is_not_migrated_again" },
+    { "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs", "title": "BEH_TICKET_9_a_project_whose_repo_still_holds_its_beh_files_stays_listed_after_migration" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "once the tickets of a project are written, its project page no longer links to its behaviour board (BEH-TICKET-9)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "a project with no tickets written yet keeps its behaviour board link (BEH-TICKET-9)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "a migrated project still has its project page, its settings and its spec pages open (BEH-TICKET-9)" }
+  ],
   "BEH-KEEP-1": [
     {
       "file": "prototypes/behaviour-ast/ui/src/components/NotesPanel.test.tsx",
