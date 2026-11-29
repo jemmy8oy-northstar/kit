@@ -1,6 +1,7 @@
 # Project tabs hold every project view; the overview shows features, then what the project is
 Work-item: project-page-tabs-and-overview
 Flag: the README source and six-feature preview are my guesses; the existing project tab bar also has Health and Architecture tabs (Project.tsx) that no card or this note lists, and the 09:41-09:45Z notes are cited but are not in this branch's kit.notes.md, only on origin/kit/hosted (level: high)
+Review: revised — Health (ProjectNav, on FEAT-HEALTH) and Architecture (Project.tsx, with decisions) added to Context and test plan; Files names Project.tsx; the 09:41-09:45Z notes are real on origin/kit/hosted; README and six-preview stay as recorded assumptions
 Cards:
 - BEH-SPACE-6
 - BEH-FEAT-6
@@ -14,14 +15,16 @@ Notes:
 Files:
 - prototypes/behaviour-ast/behaviours/kit-ui.beh
 - prototypes/behaviour-ast/ui/src/components/ProjectNav.tsx (the project tab bar, BEH-SPACE-6)
-- prototypes/behaviour-ast/ui/src/ (the project page: its own tab row for Features, Questions, Notes, Schedule, Principles)
+- prototypes/behaviour-ast/ui/src/pages/Project.tsx (the project page: its own tab row for Features, Questions, Notes, Schedule, Principles, Architecture)
 Context:
-Today the project page has its own tab row under the title (features, questions, notes, schedule, principles). ProjectNav is the bar of Overview, Chat, Inbox, Board, Runs, Notes and Settings. The note moves the first group into ProjectNav.
+Today the project page has its own tab row under the title (features, questions, notes, schedule, principles when it has any, architecture when it has decisions). ProjectNav is the bar of Overview, Chat, Inbox, Board, Runs, Health (when FEAT-HEALTH is on), Notes and Settings. The 09:41Z note ("the features, questions, notes etc tabs") moves the first group into ProjectNav; Architecture moves with them under that "etc", shown only when the project has decisions, and Health stays in the bar on its flag. BEH-SPACE-6's tab-list assumption names neither; extend that assumption line when building rather than dropping either tab.
+The 09:41Z, 09:42Z and 09:45Z notes are in kit.notes.md on origin/kit/hosted, not yet on this branch; the citations are real. The 09:40Z note there ("Do we need principles visible in the ui?") is a separate open question and is not folded in: Principles keeps its entry, shown only when the project has any.
 Overview: features first (six at most), a View all features button that opens the Features tab, then a description of the project (README at repo root, if any).
 Open ticket tab-row-scroll-lock (BEH-NAV-4) is about the row staying in its strip; more tabs make scrolling more likely, but it is a separate fix and is not folded in.
 Top-bar item top-bar-inbox-and-menu edits BEH-NAV-4 only; no card here is shared with it.
 Test plan:
-- BEH-SPACE-6: the project bar lists Overview, Features, Questions, Chat, Inbox, Board, Runs, Notes, Schedule, Principles (only with principles) and Settings, each on the conditions it has today, in one nav labelled "This project"
+- BEH-SPACE-6: the project bar lists Overview, Features, Questions, Chat, Inbox, Board, Runs, Health (only with FEAT-HEALTH), Notes, Schedule, Principles (only with principles), Architecture (only with decisions) and Settings, each on the conditions it has today, in one nav labelled "This project"
+- BEH-SPACE-6: ?tab=architecture opens the decisions; a project with no decisions has no Architecture entry
 - BEH-SPACE-6: Features, Questions, Schedule and Principles are in the bar on the overview, runs, inbox and settings pages, and the current entry carries aria-current
 - BEH-SPACE-6: the project page has no second tab row of its own (one tablist on the page, the bar)
 - BEH-SPACE-6: the Runs entry is still hidden from a signed-in non-operator and shown to the operator (kept from today)
