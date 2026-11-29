@@ -19,3 +19,15 @@ Owner: make the top bar the Inbox and a menu button, the title inline; the menu 
 Ideas and Principles stay reachable from the menu, so BEH-IDEA-1 and BEH-PRIN-1 still hold as pages in the navbar.
 Principles (09:40Z) is a question: do we need them visible at all. Spec keeps them until he answers; no build removes the page or the project tab.
 Not the same as the open ticket tab-row-scroll-lock (BEH-NAV-4): that is the project tab row, not the top bar.
+Test plan:
+- BEH-NAV-4: on the board page the top bar's direct links are only the Inbox and a menu button; no Epics, Tickets, Projects or Settings button sits beside them.
+- BEH-NAV-4: the title is on the same line as the Inbox and menu button, so the top bar is one line tall at wide width.
+- BEH-NAV-4: opening the menu lists the epic board, the ticket board, Projects, Settings and the other global pages, and each entry navigates to its page.
+- BEH-NAV-4: under a project the project tab row still shows beneath the top bar, with the active tab marked, and the top bar is unchanged there.
+- BEH-NAV-1: every page shows the navbar with the Inbox and menu button; the board link is reached through the menu and, once there, the board view is marked as the current view.
+- BEH-NAV-1: the projects link in the menu opens the existing project list.
+- BEH-NAV-2: at 390px wide the brand, account, Inbox and menu button sit on one header line and the tagline is hidden.
+- BEH-NAV-2: at 390px every global link (epic board, ticket board, Projects, Settings, Ideas, Principles and the rest) is reachable from the menu, none is lost off-screen.
+- BEH-NAV-2: at wide width the header is unchanged apart from the new top bar links.
+- BEH-PRIN-1: the Principles page is reachable from the menu and still lists global principles first, then each project's own.
+- BEH-PRIN-1: each project page still shows its own principles, and neither the Principles page nor the project tab is removed.
