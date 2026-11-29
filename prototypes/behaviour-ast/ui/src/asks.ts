@@ -26,3 +26,11 @@ export function asksOf(files: ProjectDetail[]): Ask[] {
     }),
   )
 }
+
+/**
+ * BEH-FEAT-6: what is waiting on him across a project's files, so nothing waits unseen behind a tab. The
+ * project bar counts it on its Questions entry, and the Questions page counts the same thing.
+ */
+export function waitingOn(files: ProjectDetail[]): number {
+  return asksOf(files).length + files.reduce((n, f) => n + (f.conflicts?.length ?? 0) + (f.questions?.length ?? 0), 0)
+}

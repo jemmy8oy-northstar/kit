@@ -629,7 +629,6 @@ behaviour BEH-FEAT-8 "A project's overview says what the project is, under its t
   source defined kit.notes.md#2026-11-28-0942Z
   review unreviewed
   priority 4
-  pending
   actor engineer
   when opens page:KitProject
   then sees region:KitProjectFeatures
@@ -3780,7 +3779,7 @@ behaviour BEH-SPACE-6 "A project's pages share one tab bar, as on GitHub, so its
   contract "I currently have no way to access it." (about a project's Runs page, claude-code-bot#151)
   contract "Please take inspiration from GitHub and restructure this site to closer match this navigation wise, nav bar, project tabs etc" (claude-code-bot#151)
   contract my assumption: one tab bar, headed by the project's name, sits at the top of a project's overview, runs, inbox and settings pages, so leaving the overview never strands him
-  contract my assumption: the tabs are Overview, Features, Questions, Chat, Inbox, Board, Runs, Notes, Schedule, Principles and Settings, each shown on the same conditions as the links they replace (Chat, Inbox and Board when their feature is on; Runs not for a signed-in account that is not the operator, BEH-USERS-9); Features, Questions, Notes, Schedule and Principles move up from the project page's own tabs, and Principles shows only when the project has any (kit.notes.md#2026-11-28-0941Z)
+  contract my assumption: the tabs are Overview, Features, Questions, Chat, Inbox, Board, Runs, Health, Notes, Schedule, Principles, Architecture and Settings, each shown on the same conditions as the links they replace (Chat, Inbox and Board when their feature is on; Runs not for a signed-in account that is not the operator, BEH-USERS-9; Health when FEAT-HEALTH is on; Architecture only when the project has decisions, BEH-ARCH-1); Features, Questions, Notes, Schedule, Principles and Architecture move up from the project page's own tabs, and Principles shows only when the project has any (kit.notes.md#2026-11-28-0941Z); the project page has no tab row of its own, so the bar is its only one
   contract my assumption: the current tab is underlined and marked aria-current; the bar scrolls sideways on a phone rather than wrapping
   contract my assumption: this slice does not restructure the global header; that is a later step of the same note
   contract built (ProjectNav): a navigation "This project" of tabs at the top of the project, runs, inbox and settings pages

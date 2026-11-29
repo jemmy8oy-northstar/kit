@@ -39,3 +39,21 @@ Test plan:
 - BEH-FEAT-8: the description comes after the features in document order, and is the README.md at the repo root, shown as read text
 - BEH-FEAT-8: a project with no README shows no description and its overview is its features alone
 - BEH-FEAT-8: a README containing a spec-looking line ("behaviour BEH-X ...") creates no card and does not stop the corpus from loading
+Built:
+- BEH-SPACE-6: the project bar lists its views in one nav labelled This project, in order, with Health on under its flag
+- BEH-SPACE-6: Health leaves the bar while FEAT-HEALTH is off, and the rest stay
+- BEH-SPACE-6: the project page has no tab row of its own, only the bar
+- BEH-SPACE-6: Principles and Architecture are in the bar only for a project that has them
+- BEH-SPACE-6: ?tab=architecture opens the decisions, and its bar entry is the current one
+- BEH-FEAT-6: the overview is the default, ?tab=questions still opens Questions, and its bar entry carries the waiting count
+- BEH-FEAT-6: with nothing waiting, the Questions page says so and its bar entry carries no count
+- BEH-FEAT-1: the overview lists at most six top-level features, in order, and a seventh is not shown
+- BEH-FEAT-1: View all features is shown when there are features, and opens the whole top level, more than six
+- BEH-FEAT-1: a project with no features still lists its behaviours, and has no View all features button
+- BEH-FEAT-7: above the tabs there is only the describe box, and no tablist sits on the overview
+- BEH-FEAT-7: the Notes entry in the bar counts open notes, and ?tab=notes opens Notes
+- BEH-FEAT-7: a project with principles has a Principles entry, and an unknown ?tab falls back to the overview
+- BEH-FEAT-8: the description comes after the features, and is the README at the repo root, shown as read text
+- BEH-FEAT-8: a project with no README shows no description, and its overview is its features alone
+- BEH-FEAT-8: a README with a spec-looking line creates no card, and the corpus still loads
+- Suite: 2259 backend tests (dotnet test) and 691 UI tests (vitest) ran; all passed. Lint, build and both stage-0 gates (kit, kit-ui) pass.
