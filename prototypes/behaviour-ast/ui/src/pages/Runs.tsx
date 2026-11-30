@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Badge, type BadgeTone } from '@jemmy8oy-northstar/design-system'
 import { fetchPipeline, fetchRunVisibility, fetchRuns } from '../api/client'
-import type { AgentRun, RecentRun, RunClaim, RunVisibility } from '../api/types'
+import type { AgentRun, RecentRun, RunClaim, RunnerStatus, RunVisibility } from '../api/types'
 import { useResource, type Resource } from '../hooks/useResource'
 import ResourceView from '../components/Resource'
 import { costText, took, when } from '../runs'
@@ -10,6 +10,17 @@ import { costText, took, when } from '../runs'
 function minutes(ms: number): string {
   const m = Math.max(0, Math.floor(ms / 60000))
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`
+}
+
+/** BEH-ORCH-14: no ask for work for this long, with runs waiting, means the runner is likely dead (Kit's lease margin: 10 minutes). */
+const RUNNER_QUIET_MS = 10 * 60000
+
+/** Says when the runner last asked for work, once runs wait and it has been quiet longer than the margin; null otherwise. */
+function runnerSilence(runner: RunnerStatus | undefined, now: number): string | null {
+  if (!runner || runner.waiting === 0) return null
+  if (!runner.lastClaim) return 'Runner has not asked for work since Kit last started'
+  const ago = now - Date.parse(runner.lastClaim)
+  return ago > RUNNER_QUIET_MS ? `Runner last asked for work ${minutes(ago)} ago` : null
 }
 
 /** Just the clock time of an instant, in the reader's locale. */
@@ -43,7 +54,7 @@ function Now({ runs, claims, now }: { runs: AgentRun[]; claims: RunClaim[]; now:
               {r.status === 'queued'
                 ? `waiting for a runner · ${minutes(now - Date.parse(r.started))}`
                 : c
-                  ? `running ${minutes(now - Date.parse(c.claimedAt))} · ${over ? 'overdue: counted lost at the next claim' : c.givesUpAt ? `gives up at ${clock(c.givesUpAt)}` : `counted lost at ${clock(c.lostAt)}`}`
+                  ? `running ${minutes(now - Date.parse(c.claimedAt))} · ${over ? 'overdue: counted lost the next time Kit is read' : c.givesUpAt ? `gives up at ${clock(c.givesUpAt)}` : `counted lost at ${clock(c.lostAt)}`}`
                   : 'running since before Kit last started'}
             </li>
           )
@@ -120,10 +131,12 @@ function Pipeline({ runs, only }: { runs: AgentRun[]; only?: string }) {
   // BEH-SPACE-5: a project's page keeps that project's items; the global page keeps them all.
   const items = only === undefined ? resource.value.items : resource.value.items.filter((i) => i.project === only)
   const stages = byStage(runs)
+  const silence = runnerSilence(resource.value.runner, Date.now())
   return (
     <>
       <h2>Pipeline</h2>
       {resource.value.paused ? <p role="status">{resource.value.paused}</p> : null}
+      {silence ? <p role="status">{silence}</p> : null}
       {items.length === 0 ? (
         <p>No work items since Kit last started.</p>
       ) : (

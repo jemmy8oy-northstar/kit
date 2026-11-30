@@ -41,6 +41,8 @@ public sealed partial class KitRouter
             return refused;
         }
 
+        // BEH-ORCH-14: a run whose runner is lost is failed when Kit is read, not only when a runner next asks for work.
+        runnerPool?.FailLost(pipeline);
         var claims = (runnerPool?.Claimed() ?? [])
             .Select(c => (IRunClaim)new RunClaim { RunId = c.RunId, ClaimedAt = c.ClaimedAt, GivesUpAt = c.GivesUpAt, LostAt = c.LostAt })
             .ToList();
@@ -58,6 +60,7 @@ public sealed partial class KitRouter
             return refused;
         }
 
+        runnerPool?.FailLost(pipeline);
         var items = (pipeline?.Items() ?? []).Select(i =>
         {
             var bundle = pipeline!.Bundle(i.Project, i.Slug);
@@ -76,7 +79,7 @@ public sealed partial class KitRouter
                 ReviewNote = bundle?.Review?.Note,
             };
         }).ToList();
-        return Json(200, new PipelineItemList { On = pipeline is not null, Items = items, Paused = pipeline?.PausedNote() });
+        return Json(200, new PipelineItemList { On = pipeline is not null, Items = items, Paused = pipeline?.PausedNote(), Runner = new RunnerStatus { LastClaim = runnerPool?.LastClaim, Waiting = runnerPool?.Waiting() ?? 0 } });
     }
 
     /// <summary>
