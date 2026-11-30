@@ -2099,6 +2099,23 @@ behaviour BEH-USERS-8 "A user sees only their own projects, notes and memory, wh
   contract my assumption: a tester sees only the projects from their own GitHub; none of James's projects, proposed ones included, unless they are a contributor on that repo (BEH-USERS-2)
   contract my assumption: a user's proposed project, before it has a repo, is kept in Kit's database against that user and shown only to them; when they create the repo (BEH-USERS-3) it becomes a normal project and the database row is dropped
   contract built: kit#431 put every write behind one check of whose session it is and emptied a user's project list and activity; this change pins every write route and the read by URL in tests. Every corpus Kit serves today lives in the public kit repo, so no project is private yet; the owner-only read arrives with a user's own repos (FEAT-USER-REPOS)
+  contract my assumption: the "unless they are a contributor" exception above is built as BEH-USERS-15
+
+behaviour BEH-USERS-15 "A test user who is a collaborator on one of the operator's project repos can open that project, leave notes, approve or deny its cards, and reply on its tickets"
+  in FEAT-USER-ISOLATION
+  source inferred kit-ui.beh#BEH-USERS-8
+  review unreviewed
+  priority 1
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract his ask (kit#930, 2026-11-29): share one of his repos with a tester and have his pipeline work it on his subscription; his answer (2026-11-30): "The project for the tester is holiday planner"
+  contract my assumption: a project is shared with a test user when it lives in its own repo (BEH-USERS-12) and GitHub says the account they connected (BEH-USERS-1) is a collaborator on that repo, asked with his App installation; Kit keeps no list of its own, so adding or removing the collaborator on GitHub is the switch
+  contract my assumption: a shared project is in their Projects list and every per-project read works for them as for him (the project, notes, pending edits, schedule, history, tickets); his projects that live only in the kit repo are never shared
+  contract my assumption: of the writes, they may leave a note, a behaviour request or a bell, approve or deny a card, and reply on a ticket; resolving a decision, dismissing a note, pausing, reprioritising, adding, removing or retitling a card, promotion and every setting stay his
+  contract my assumption: everything they write is signed with their GitHub login: a note carries a "by" line under its heading, the triage agent is told it is not his, the commit says "(by <login>, a collaborator)", and a ticket reply's author is their login
+  contract my assumption: GitHub's answer is kept for 5 minutes, so someone removed from the repo loses the project within that time; a GitHub that cannot be asked shares nothing
+  contract my assumption: their notes and replies start his pipeline as his do, on his subscription, because that is the point of his ask; this is not BEH-USERS-9 (their own agent)
 
 # His note of 2026-10-19 19:33Z: a "nudge", maybe a bell ("fits in with the cat theme"),
 # comments under items, and a floating button for notes. Captured, not scheduled.

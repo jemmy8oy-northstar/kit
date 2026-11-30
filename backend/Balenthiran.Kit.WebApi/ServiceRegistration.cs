@@ -172,6 +172,12 @@ public static class ServiceRegistration
                 var clock = sp.GetRequiredService<TimeProvider>();
                 return new UserProjects(http, installation => new GitHubAppTokenSource(http, settings.GitHubAppId!, installation.ToString(System.Globalization.CultureInfo.InvariantCulture), settings.PrivateKey()!, clock));
             });
+
+            // BEH-USERS-15: who works on his repos, asked with his own installation (the one his repos are on).
+            services.TryAddSingleton<IRepoCollaborators>(sp => new RepoCollaborators(
+                GitHubClient(sp),
+                sp.GetRequiredService<IGitHubTokenSource>(),
+                sp.GetRequiredService<TimeProvider>()));
         }
 
         // BEH-SPECAGENT-4: the Inbox chat only with the kit-anthropic key; without it nothing here exists.
@@ -226,6 +232,7 @@ public static class ServiceRegistration
             pushStore: sp.GetService<IPushStore>(),
             pushPublicKey: settings.PushPublicKey,
             userProjects: sp.GetService<IUserProjects>(),
+            collaborators: sp.GetService<IRepoCollaborators>(),
             userMemory: sp.GetRequiredService<IUserMemoryStore>(),
             triage: sp.GetService<ITriageChat>(),
             triageLimit: settings.TriageLimit,
