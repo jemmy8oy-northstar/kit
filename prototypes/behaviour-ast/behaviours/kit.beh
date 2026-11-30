@@ -650,7 +650,9 @@ behaviour BEH-TICKET-11 "A project with nothing in flight starts the next card t
   then sees region:KitMain
   contract my assumption: his kit#932 ask, "Kit able to drive and make assumptions to unblock itself", needs something to pick the next work when no note arrives; the goal is the first open epic, as BEH-NARR-1 already reads it
   contract my assumption: a project's `# kit:drive on` line turns it on; no line is off, so every other project moves only on his notes as before; kit-ui.beh carries the line because Kit's epics are there, and he deletes it to turn it off
-  contract my assumption: "nothing in flight" means no ticket queued or running at any stage and no built pull request still waiting to merge, so the project moves one ticket at a time and never stacks a second pull request on an unmerged one
+  contract my assumption: "nothing in flight" means no ticket queued or running at any stage and no built pull request still waiting to merge, counted across every project whose spec names the same repo (kit and kit-ui share kit@dev), so it moves one ticket at a time and never stacks a second pull request on an unmerged one
+  contract my assumption: a driven ticket that a run blocked (a failed or lost run, a conflict) holds the driver until it is cleared, so a broken runner stops at one card instead of blocking the whole epic one card per tick; a block that is his decision does not hold it
+  contract my assumption: a card any ticket already lists, under whatever slug, merged ones included, is not driven again
   contract my assumption: the next card is the goal epic's pending, unpaused card with the best priority, then file order; a proposal (inferred and unreviewed), a denied card and one waiting in review are his to decide and are never driven
   contract my assumption: it starts at spec with a bundle Kit writes from the card, as a scheduled card does (BEH-ORCH-4), and Kit says on the ticket that it picked it up toward the goal
   contract my assumption: a ticket BEH-TICKET-9 migrated has no bundle, so the pipeline never resumed it; the driver is what moves those; a blocked ticket stays his
