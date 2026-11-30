@@ -1404,6 +1404,8 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_a_project_with_no_silence_line_waits_for_him_however_long_he_is_silent" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_kit_acts_once_on_a_block_so_a_triage_that_leaves_it_blocked_starts_no_loop" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_a_ticket_he_has_replied_on_is_not_silent_and_kit_does_not_act_on_its_default" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_a_blocked_ticket_with_no_comments_is_acted_on_one_silence_after_kit_first_sees_it" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_another_kit_comment_on_the_ticket_does_not_restart_the_silence" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_the_silence_line_is_a_whole_number_of_hours_from_1_to_720_and_anything_else_is_off" }
   ],
   "BEH-TICKET-4": [

@@ -60,6 +60,9 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     // once more on a block it already acted on, which costs one triage.
     private readonly Dictionary<(string App, string Slug), string> silenceActed = [];
 
+    // BEH-TICKET-10: when the silence look first saw a ticket blocked on a reason, for a ticket with no "Blocked:" comment.
+    private readonly Dictionary<(string App, string Slug, string Reason), DateTimeOffset> silenceSeen = [];
+
     // BEH-TICKET-10: the projects whose next triage the silence look queued, so it runs even with no notes to read.
     private readonly HashSet<string> silenceDue = new(StringComparer.Ordinal);
 
@@ -1714,7 +1717,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
                 var due = Silent(app)
                     .Where(t => silenceActed.GetValueOrDefault((app, t.Slug)) != t.BlockedBecause)
-                    .Where(t => now - BlockedSince(app, t.Slug, now) >= wait)
+                    .Where(t => now - BlockedSince(app, t, now) >= wait)
                     .ToList();
                 if (due.Count == 0)
                 {
@@ -1748,20 +1751,34 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         return acted;
     }
 
-    // BEH-TICKET-10: when a ticket's silence began: its latest comment (the "Blocked:" line, as he has not replied), or
-    // now when it has none, so a ticket of unknown age waits a full silence before Kit acts.
-    private DateTimeOffset BlockedSince(string app, string slug, DateTimeOffset now)
+    // BEH-TICKET-10: when a ticket's silence began: Kit's latest "Blocked:" comment on it (another Kit comment, such as
+    // "Fixed:", does not restart it). A ticket with none (one migrated already blocked, BEH-TICKET-9) counts from the first
+    // look that saw it blocked on this reason, so a ticket of unknown age waits one full silence, and then is acted on.
+    private DateTimeOffset BlockedSince(string app, PipelineTicket ticket, DateTimeOffset now)
     {
         try
         {
-            var comments = ticketStore.Comments(app, slug);
-            return comments.Count == 0 ? now : comments.Max(c => c.At);
+            var blocked = ticketStore.Comments(app, ticket.Slug)
+                .Where(c => c.Author == KitAuthor && c.Body.StartsWith("Blocked:", StringComparison.Ordinal))
+                .ToList();
+            if (blocked.Count > 0)
+            {
+                return blocked.Max(c => c.At);
+            }
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine($"kit: reading the comments of {app} {slug} threw {e.GetType().Name}");
+            Console.Error.WriteLine($"kit: reading the comments of {app} {ticket.Slug} threw {e.GetType().Name}");
             return now;
         }
+
+        var key = (app, ticket.Slug, ticket.BlockedBecause ?? "");
+        if (!silenceSeen.TryGetValue(key, out var seen))
+        {
+            silenceSeen[key] = seen = now;
+        }
+
+        return seen;
     }
 
     /// <summary>

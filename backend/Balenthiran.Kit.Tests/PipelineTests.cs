@@ -4937,6 +4937,36 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_TICKET_10_a_blocked_ticket_with_no_comments_is_acted_on_one_silence_after_kit_first_sees_it()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(corpus: SilenceCorpus, clock: clock);
+        // As BEH-TICKET-9 migrates one: blocked on a question with a default, and no thread at all.
+        rig.Tickets.Save(new PipelineTicket("demo", "old-work", "Old work", TicketState.Ready, 5, [], null, null, null, false, Question));
+
+        Assert.Empty(rig.Pipeline!.SilenceTick());
+        clock.Advance(TimeSpan.FromHours(23));
+        Assert.Empty(rig.Pipeline.SilenceTick());
+        clock.Advance(TimeSpan.FromHours(1));
+
+        Assert.Equal([("demo", "old-work")], rig.Pipeline.SilenceTick());
+        Assert.Contains("- old-work [ready] Old work: sort by date, newest first\n", Assert.IsType<PoolClaim>(rig.Claim()).Task);
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_another_kit_comment_on_the_ticket_does_not_restart_the_silence()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(corpus: SilenceCorpus, clock: clock);
+        BlockedWithDefault(rig);
+        clock.Advance(TimeSpan.FromHours(20));
+        rig.Tickets.Comment(new TicketComment("demo", "list-sorting", Pipeline.KitAuthor, "Fixed: triage rewrote the malformed bundle to its shape.", clock.GetUtcNow()));
+        clock.Advance(TimeSpan.FromHours(4));
+
+        Assert.Equal([("demo", "list-sorting")], rig.Pipeline!.SilenceTick());
+    }
+
+    [Fact]
     public void BEH_TICKET_10_a_ticket_he_has_replied_on_is_not_silent_and_kit_does_not_act_on_its_default()
     {
         var clock = new Ticking();
