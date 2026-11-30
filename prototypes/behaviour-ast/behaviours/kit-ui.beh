@@ -8,6 +8,10 @@
 # kit:repo jemmy8oy-northstar/kit@dev
 #   BEH-HEALTH-1: where this app's tests live (see kit.beh).
 #
+# kit:drive on
+#   BEH-TICKET-11 (kit#932): with nothing in flight, Kit starts the next approved card of the
+#   first open epic (today EPIC-KIT-USERS), one ticket at a time. Delete the line to turn it off.
+#
 # kit:self-authored
 #   Read by saturation.js, which excludes this corpus from the binding-saturation
 #   study. None of its other three axes is true here: this describes a UI, for

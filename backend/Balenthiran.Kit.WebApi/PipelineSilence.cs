@@ -6,7 +6,8 @@ namespace Balenthiran.Kit.WebApi;
 /// BEH-TICKET-10 (kit#932): every <see cref="Interval"/>, asks the pipeline to act on the defaults of blocked tickets he
 /// has left unanswered for as long as each project's <c># kit:silence</c> line allows (<see cref="Pipeline.SilenceTick"/>).
 /// Registered whenever the pipeline is on; a project with no line is left as it is, so the line is the switch. A look
-/// that throws is said on stderr by type only and the next one still runs.
+/// that throws is said on stderr by type only and the next one still runs. The same tick runs the goal driver
+/// (BEH-TICKET-11, <see cref="Pipeline.DriveTick"/>), whose switch is each project's <c># kit:drive on</c> line.
 /// </summary>
 public sealed class PipelineSilence(Pipeline pipeline, TimeSpan? interval = null) : BackgroundService
 {
@@ -28,6 +29,16 @@ public sealed class PipelineSilence(Pipeline pipeline, TimeSpan? interval = null
                 catch (Exception e)
                 {
                     await Console.Error.WriteLineAsync($"kit: the pipeline's silence look failed — {e.GetType().Name}");
+                }
+
+                // BEH-TICKET-11: after the silence look, so a default acted on is in flight before an idle project picks new work.
+                try
+                {
+                    pipeline.DriveTick();
+                }
+                catch (Exception e)
+                {
+                    await Console.Error.WriteLineAsync($"kit: the pipeline's goal driver failed — {e.GetType().Name}");
                 }
             }
         }
