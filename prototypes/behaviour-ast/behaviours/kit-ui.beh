@@ -2121,6 +2121,7 @@ behaviour BEH-USERS-15 "A test user who is a collaborator on one of the operator
   contract my assumption: GitHub counts an org member who reaches the repo through the org's base permission or a team as a collaborator, so on an org repo that is everyone in the org who can see it
   contract my assumption: GitHub's answer is kept for 5 minutes, so someone removed from the repo loses the project within that time; a GitHub that cannot be asked shares nothing
   contract my assumption: their notes and replies start his pipeline as his do, on his subscription, because that is the point of his ask; this is not BEH-USERS-9 (their own agent)
+  contract his words (kit#931, 2026-11-30): "can you record this as temporary for testing, in the future I think we should not give collaborators access via my subscription, instead everyone needs to pay and it goes via the api". So a collaborator's work running on his subscription is temporary, for testing only; the lasting route is each user paying for their own runs through the API (BEH-USERS-9)
 
 # His note of 2026-10-19 19:33Z: a "nudge", maybe a bell ("fits in with the cat theme"),
 # comments under items, and a floating button for notes. Captured, not scheduled.
