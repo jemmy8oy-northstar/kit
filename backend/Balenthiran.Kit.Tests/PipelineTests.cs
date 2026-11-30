@@ -4863,6 +4863,158 @@ public class PipelineTests
         Assert.Contains("end the note with \"Silence: <what you would do if he says nothing>\"", ReviewStage.BuildTask("demo", ContextBundle.Parse(BundleText("list-sorting", "unsure")).Bundle!));
     }
 
+    // Two epics: the first is parked out of scope, so the goal is EPIC-LIST. Under it: BEH-A (priority 2, in a sub-feature),
+    // BEH-B (no priority), a proposal, a denied card, a built card; BEH-OTHER is under no epic.
+    private const string DriveCorpus = """
+        # kit:repo someone/demo@dev
+        # kit:drive on
+
+        epic EPIC-LATER "Exports, out of scope for now"
+
+        epic EPIC-LIST "A list a user can keep"
+
+        feature FEAT-EXPORT "Export"
+          in EPIC-LATER
+
+        feature FEAT-LIST "The list"
+          in EPIC-LIST
+
+        feature FEAT-SORT "Sorting the list"
+          in FEAT-LIST
+
+        behaviour BEH-X "A user exports the list"
+          in FEAT-EXPORT
+          pending
+
+        behaviour BEH-B "A user adds an item"
+          in FEAT-LIST
+          pending
+          contract an item has a name
+
+        behaviour BEH-P "A user shares the list"
+          in FEAT-LIST
+          source inferred
+          review unreviewed
+          priority 1
+          pending
+
+        behaviour BEH-D "A user deletes the list"
+          in FEAT-LIST
+          review denied the list is never deleted
+          priority 1
+          pending
+
+        behaviour BEH-DONE "A user sees the list"
+          in FEAT-LIST
+
+        behaviour BEH-A "A user sorts the list"
+          in FEAT-SORT
+          priority 2
+          pending
+
+        behaviour BEH-OTHER "A user signs in"
+          priority 1
+          pending
+        """;
+
+    [Fact]
+    public void BEH_TICKET_11_an_idle_project_with_the_drive_line_starts_its_goals_next_card_at_spec_and_says_so()
+    {
+        using var rig = new Rig(DriveCorpus);
+
+        Assert.Equal([("demo", "BEH-A")], rig.Pipeline!.DriveTick());
+
+        var claim = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the spec stage", claim.Task);
+        Assert.Contains("Work-item: beh-a", claim.Task);
+        Assert.Contains("create it from the branch you started on", claim.Task);
+        Assert.Contains("the next card toward the goal EPIC-LIST", Assert.IsType<ContextBundle>(rig.Pipeline.Bundle("demo", "beh-a")).Context);
+        var ticket = Assert.Single(rig.Tickets.Read("demo"));
+        Assert.Equal(("beh-a", TicketState.Ready, 2), (ticket.Slug, ticket.State, ticket.Priority));
+        Assert.NotNull(ticket.Bundle);
+        Assert.StartsWith("Kit picked this up as the next card toward the goal EPIC-LIST \"A list a user can keep\"", rig.Tickets.Comments("demo", "beh-a")[^1].Body);
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_project_with_no_drive_line_waits_for_his_notes()
+    {
+        using var rig = new Rig(DriveCorpus.Replace("# kit:drive on\n", ""));
+        Assert.DoesNotContain("kit:drive", DriveCorpus.Replace("# kit:drive on\n", ""));
+
+        Assert.Empty(rig.Pipeline!.DriveTick());
+        Assert.Null(rig.Claim());
+    }
+
+    [Theory]
+    [InlineData("# kit:drive off")]
+    [InlineData("# kit:drive")]
+    [InlineData("# kit:driver on")]
+    public void BEH_TICKET_11_a_drive_line_not_spelled_on_reads_as_off(string line)
+    {
+        Assert.False(DriveDirective.Read($"# kit:repo someone/demo@dev\n{line}\n"));
+        Assert.True(DriveDirective.Read($"# kit:repo someone/demo@dev\n{DriveDirective.Line()}\n"));
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_project_moves_one_card_at_a_time_and_the_next_waits_until_the_first_is_merged_or_blocked()
+    {
+        using var rig = new Rig(DriveCorpus);
+        rig.Pipeline!.DriveTick();
+        var claim = Assert.IsType<PoolClaim>(rig.Claim());
+
+        Assert.Empty(rig.Pipeline.DriveTick());
+
+        rig.Finish(claim, status: "failed");
+        Assert.Equal(WorkItemStatus.Stopped, rig.Pipeline.Items().Single(i => i.Slug == "beh-a").Status);
+
+        Assert.Equal([("demo", "BEH-B")], rig.Pipeline.DriveTick());
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_proposal_a_denied_card_and_a_card_under_no_epic_are_never_driven()
+    {
+        using var rig = new Rig(DriveCorpus);
+        var driven = new List<(string App, string Card)>();
+        for (var i = 0; i < 4; i++)
+        {
+            driven.AddRange(rig.Pipeline!.DriveTick());
+            if (rig.Claim() is { } claim)
+            {
+                rig.Finish(claim, status: "failed");
+            }
+        }
+
+        Assert.Equal([("demo", "BEH-A"), ("demo", "BEH-B")], driven);
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_migrated_ticket_with_no_bundle_is_driven_but_a_blocked_one_waits_for_him()
+    {
+        var tickets = new MemoryTicketStore();
+        tickets.Save(new PipelineTicket("demo", "beh-a", "A user sorts the list", TicketState.Ready, 2, ["BEH-A"], null, null, null, false, "his review was asked for"));
+        tickets.Save(new PipelineTicket("demo", "beh-b", "A user adds an item", TicketState.New, 3, ["BEH-B"], null, null, null, false));
+        using var rig = new Rig(DriveCorpus, tickets: tickets);
+
+        Assert.Equal([("demo", "BEH-B")], rig.Pipeline!.DriveTick());
+
+        var b = rig.Tickets.Read("demo").Single(t => t.Slug == "beh-b");
+        Assert.Equal(TicketState.Ready, b.State);
+        Assert.Contains("an item has a name", b.Bundle);
+        Assert.Equal("his review was asked for", rig.Tickets.Read("demo").Single(t => t.Slug == "beh-a").BlockedBecause);
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_goal_epic_with_only_proposals_and_denied_cards_left_has_nothing_to_drive()
+    {
+        var corpus = DriveCorpus.Replace("  in FEAT-SORT\n  priority 2\n  pending\n", "  in FEAT-SORT\n").Replace("  in FEAT-LIST\n  pending\n", "  in FEAT-LIST\n");
+        Assert.Equal(DriveCorpus.Split("pending").Length - 2, corpus.Split("pending").Length);
+        using var rig = new Rig(corpus);
+
+        // EPIC-LIST still has its proposal and denied card pending, so it is the goal, with nothing the driver may take.
+        Assert.Empty(rig.Pipeline!.DriveTick());
+        Assert.Null(rig.Claim());
+    }
+
     private const string SilenceCorpus = """
         # kit:repo someone/demo@dev
         # kit:silence 24
