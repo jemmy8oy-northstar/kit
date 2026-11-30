@@ -1888,14 +1888,9 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
             foreach (var app in apps)
             {
-                if (Busy(app))
-                {
-                    continue;
-                }
-
                 try
                 {
-                    if (!DriveDirective.Read(corpora.ReadText(app)))
+                    if (!DriveDirective.Read(corpora.ReadText(app)) || Busy(app))
                     {
                         continue;
                     }
@@ -1906,12 +1901,20 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                         continue;
                     }
 
-                    var tickets = ticketStore.Read(app).ToDictionary(t => t.Slug, StringComparer.Ordinal);
+                    // A card is taken when any ticket or item of the app lists it, whatever its slug (triage names tickets
+                    // freely), merged ones included, so a card whose pending line outlived its merge is not built twice. The
+                    // one exception is the bundle-less, unblocked ticket BEH-TICKET-9 migrated under the card's own slug.
+                    var tickets = ticketStore.Read(app);
+                    var held = tickets
+                        .Where(t => !(t.Slug == SlugOf(t.Cards.FirstOrDefault() ?? "") && t.Cards.Count == 1 && t.BlockedBecause is null && t.Bundle is null
+                            && t.State is TicketState.New or TicketState.Ready or TicketState.Planned
+                            && !items.Any(i => i.Project == app && i.Slug == t.Slug)))
+                        .SelectMany(t => t.Cards)
+                        .Concat(items.Where(i => i.Project == app).SelectMany(i => bundles.GetValueOrDefault((app, i.Slug))?.Cards ?? []))
+                        .ToHashSet(StringComparer.Ordinal);
                     var next = goal.Cards
                         .Select((card, order) => (card, order))
-                        .Where(c => !items.Any(i => i.Project == app && i.Slug == SlugOf(c.card.Id)))
-                        .Where(c => !tickets.TryGetValue(SlugOf(c.card.Id), out var t)
-                            || (t.BlockedBecause is null && t.Bundle is null && t.State is TicketState.New or TicketState.Ready or TicketState.Planned))
+                        .Where(c => !held.Contains(c.card.Id) && !items.Any(i => i.Project == app && i.Slug == SlugOf(c.card.Id)))
                         .OrderBy(c => Math.Min(c.card.Priority ?? DefaultPriority, 4))
                         .ThenBy(c => c.order)
                         .Select(c => c.card)
@@ -1922,6 +1925,11 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     }
 
                     var slug = QueueCard(app, next, corpus.Behaviours, $"the next card toward the goal {goal.Epic.Id}");
+                    if (items.LastOrDefault(i => i.Project == app && i.Slug == slug) is not { Status: WorkItemStatus.Queued })
+                    {
+                        continue; // queued stopped (its bundle was not valid): the stop's own comment says why
+                    }
+
                     queued.Add((app, next.Id));
                     try
                     {
@@ -1947,11 +1955,23 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         return queued;
     }
 
-    // BEH-TICKET-11: in flight is an item queued or running at any stage, or a built pull request not yet merged (its test or
-    // merge is still to come), so the driver never stacks a second pull request on a project whose first has not landed.
-    private bool Busy(string app) => items.Any(i => i.Project == app && !i.Merged
-        && (i.Status is WorkItemStatus.Queued or WorkItemStatus.Running
-            || (i.Status == WorkItemStatus.Done && i.Stage is PipelineStage.Build or PipelineStage.Test or PipelineStage.Merge)));
+    // BEH-TICKET-11: busy is counted across every app whose spec names the same repo (kit and kit-ui share kit@dev), since
+    // their pull requests land on one branch. In flight is an item queued or running at any stage, or a built pull request not
+    // yet merged (its test or merge is still to come), so the driver never stacks a second pull request on one not landed.
+    // A ticket Kit made itself that a RUN blocked (Retryable: a failed or lost run, a conflict) also holds the driver, so a
+    // broken runner or environment stops at one blocked card instead of draining the epic one card per tick; a block that
+    // is a decision for him does not. Reads the specs: called inside DriveTick's try.
+    private bool Busy(string app)
+    {
+        var repo = RepoDirective.Read(corpora.ReadText(app)).Repo;
+        var siblings = items.Select(i => i.Project).Distinct(StringComparer.Ordinal)
+            .Where(p => p == app || (repo is not null && RepoDirective.Read(corpora.ReadText(p)).Repo == repo))
+            .ToHashSet(StringComparer.Ordinal);
+        return items.Any(i => siblings.Contains(i.Project) && !i.Merged
+            && (i.Status is WorkItemStatus.Queued or WorkItemStatus.Running
+                || (i.Status == WorkItemStatus.Done && i.Stage is PipelineStage.Build or PipelineStage.Test or PipelineStage.Merge)
+                || (i.Status == WorkItemStatus.Stopped && scheduledSlugs.Contains((i.Project, i.Slug)) && Retryable(i.StoppedBecause))));
+    }
 
     /// <summary>BEH-NARR-1: the first open epic of <paramref name="corpus"/> and its pending, unpaused cards in file order; null when none is open.</summary>
     public static (IEpic Epic, IReadOnlyList<IBehaviour> Cards)? Goal(IParsedCorpus corpus)

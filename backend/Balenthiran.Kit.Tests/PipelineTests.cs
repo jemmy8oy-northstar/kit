@@ -4956,7 +4956,7 @@ public class PipelineTests
     }
 
     [Fact]
-    public void BEH_TICKET_11_a_project_moves_one_card_at_a_time_and_the_next_waits_until_the_first_is_merged_or_blocked()
+    public void BEH_TICKET_11_a_project_moves_one_card_at_a_time_and_a_run_that_fails_holds_the_driver_instead_of_draining_the_epic()
     {
         using var rig = new Rig(DriveCorpus);
         rig.Pipeline!.DriveTick();
@@ -4965,26 +4965,61 @@ public class PipelineTests
         Assert.Empty(rig.Pipeline.DriveTick());
 
         rig.Finish(claim, status: "failed");
-        Assert.Equal(WorkItemStatus.Stopped, rig.Pipeline.Items().Single(i => i.Slug == "beh-a").Status);
+        var a = rig.Pipeline.Items().Single(i => i.Slug == "beh-a");
+        Assert.Equal(WorkItemStatus.Stopped, a.Status);
+        Assert.True(Pipeline.Retryable(a.StoppedBecause));
 
-        Assert.Equal([("demo", "BEH-B")], rig.Pipeline.DriveTick());
+        Assert.Empty(rig.Pipeline.DriveTick());
+        Assert.Null(rig.Claim());
     }
 
     [Fact]
-    public void BEH_TICKET_11_a_proposal_a_denied_card_and_a_card_under_no_epic_are_never_driven()
+    public void BEH_TICKET_11_a_built_pull_request_not_yet_merged_keeps_the_project_busy()
     {
-        using var rig = new Rig(DriveCorpus);
-        var driven = new List<(string App, string Card)>();
-        for (var i = 0; i < 4; i++)
-        {
-            driven.AddRange(rig.Pipeline!.DriveTick());
-            if (rig.Claim() is { } claim)
-            {
-                rig.Finish(claim, status: "failed");
-            }
-        }
+        var tickets = new MemoryTicketStore();
+        tickets.Save(new PipelineTicket("demo", "list-sorting", "Sort the list", TicketState.Built, 3, ["BEH-OTHER"], BundleText("list-sorting"), "https://github.com/someone/demo/pull/7", null, false));
+        using var rig = new Rig(DriveCorpus, tickets: tickets);
+        rig.Pipeline!.Resume();
+        Assert.Contains(rig.Pipeline.Items(), i => i is { Slug: "list-sorting", Stage: PipelineStage.Build, Status: WorkItemStatus.Done, Merged: false });
 
-        Assert.Equal([("demo", "BEH-A"), ("demo", "BEH-B")], driven);
+        Assert.Empty(rig.Pipeline.DriveTick());
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_card_another_ticket_already_holds_under_its_own_slug_is_not_driven_again()
+    {
+        var tickets = new MemoryTicketStore();
+        tickets.Save(new PipelineTicket("demo", "list-sorting", "Sort the list", TicketState.Merged, 2, ["BEH-A"], BundleText("list-sorting"), "https://github.com/someone/demo/pull/7", null, false));
+        using var rig = new Rig(DriveCorpus, tickets: tickets);
+
+        Assert.Equal([("demo", "BEH-B")], rig.Pipeline!.DriveTick());
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_proposal_a_denied_card_one_in_review_a_paused_one_and_a_card_under_no_epic_are_never_driven()
+    {
+        var corpus = DriveCorpus.Replace("""
+            behaviour BEH-OTHER
+            """, """
+            behaviour BEH-R "A user renames the list"
+              in FEAT-LIST
+              review requested is the name unique?
+              priority 1
+              pending
+
+            behaviour BEH-Z "A user archives the list"
+              in FEAT-LIST
+              priority 1
+              pending
+              paused
+
+            behaviour BEH-OTHER
+            """);
+        Assert.Contains("BEH-Z", corpus);
+
+        var goal = Assert.NotNull(Pipeline.Goal(new CorpusParser().ParseCorpus(corpus, "demo.beh")));
+        Assert.Equal("EPIC-LIST", goal.Epic.Id);
+        Assert.Equal(["BEH-B", "BEH-A"], goal.Cards.Select(c => c.Id));
     }
 
     [Fact]
