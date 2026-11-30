@@ -55,6 +55,17 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     // Work items Kit made itself from a scheduled card (BEH-ORCH-4): their bundle is not on a branch yet.
     private readonly HashSet<(string App, string Slug)> scheduledSlugs = [];
 
+    // BEH-TICKET-10: per ticket, the block reason the silence look last acted on, so one unanswered question starts one
+    // triage and never a loop of them; a new block (a new question) is a new silence. Kept in memory: a restart may act
+    // once more on a block it already acted on, which costs one triage.
+    private readonly Dictionary<(string App, string Slug), string> silenceActed = [];
+
+    // BEH-TICKET-10: when the silence look first saw a ticket blocked on a reason, for a ticket with no "Blocked:" comment.
+    private readonly Dictionary<(string App, string Slug, string Reason), DateTimeOffset> silenceSeen = [];
+
+    // BEH-TICKET-10: the projects whose next triage the silence look queued, so it runs even with no notes to read.
+    private readonly HashSet<string> silenceDue = new(StringComparer.Ordinal);
+
     // BEH-ORCH-11, slice 7b: per ticket, the head commit its last conflict-resolution run was started for and how many it has
     // had. A conflict at that same head means the run changed nothing, so the ticket stops; a conflict at a new head means the
     // base moved on after a run that worked, so it gets another, up to MaxResolveRuns (claude-code-bot#151). In memory only:
@@ -1663,6 +1674,114 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     }
 
     /// <summary>
+    /// BEH-TICKET-10 (kit#932): for each project whose spec has a <c># kit:silence &lt;hours&gt;</c> line, a blocked ticket
+    /// whose question carries a default and that has had no reply from him for that long gets a triage of its own, which
+    /// acts on the default (BEH-TICKET-3), instead of waiting for his next note. Kit says so on the ticket. Each block is
+    /// acted on once: a triage that leaves it blocked does not start another, so silence never loops. A project with no
+    /// line, or whose spec cannot be read, is left as it is. Returns the tickets acted on, as (project, slug).
+    /// </summary>
+    public IReadOnlyList<(string App, string Slug)> SilenceTick()
+    {
+        var acted = new List<(string App, string Slug)>();
+        lock (gate)
+        {
+            IEnumerable<string> apps;
+            try
+            {
+                apps = projects ?? (IEnumerable<string>)ticketStore.Open().Select(t => t.Project).Distinct(StringComparer.Ordinal).ToList();
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"kit: reading the open tickets for the silence look threw {e.GetType().Name}");
+                return acted;
+            }
+
+            var now = Now;
+            foreach (var app in apps)
+            {
+                TimeSpan wait;
+                try
+                {
+                    if (SilenceDirective.Read(corpora.ReadText(app)) is not { } hours)
+                    {
+                        continue;
+                    }
+
+                    wait = hours;
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine($"kit: reading {app}'s spec for the silence look threw {e.GetType().Name}");
+                    continue;
+                }
+
+                var due = Silent(app)
+                    .Where(t => silenceActed.GetValueOrDefault((app, t.Slug)) != t.BlockedBecause)
+                    .Where(t => now - BlockedSince(app, t, now) >= wait)
+                    .ToList();
+                if (due.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (var t in due)
+                {
+                    silenceActed[(app, t.Slug)] = t.BlockedBecause!;
+                    acted.Add((app, t.Slug));
+                    try
+                    {
+                        ticketStore.Comment(new TicketComment(app, t.Slug, KitAuthor, $"No reply for {(int)wait.TotalHours}h, so Kit is acting on the default: {TriageStage.DefaultOf(t.BlockedBecause)}. Reply to change it.", now));
+                    }
+                    catch (Exception e)
+                    {
+                        Console.Error.WriteLine($"kit: commenting on the ticket {app} {t.Slug} threw {e.GetType().Name}");
+                    }
+                }
+
+                silenceDue.Add(app);
+                QueueTriage(app);
+            }
+
+            if (acted.Count > 0)
+            {
+                StartReady();
+            }
+        }
+
+        return acted;
+    }
+
+    // BEH-TICKET-10: when a ticket's silence began: Kit's latest "Blocked:" comment on it (another Kit comment, such as
+    // "Fixed:", does not restart it). A ticket with none (one migrated already blocked, BEH-TICKET-9) counts from the first
+    // look that saw it blocked on this reason, so a ticket of unknown age waits one full silence, and then is acted on.
+    private DateTimeOffset BlockedSince(string app, PipelineTicket ticket, DateTimeOffset now)
+    {
+        try
+        {
+            var blocked = ticketStore.Comments(app, ticket.Slug)
+                .Where(c => c.Author == KitAuthor && c.Body.StartsWith("Blocked:", StringComparison.Ordinal))
+                .ToList();
+            if (blocked.Count > 0)
+            {
+                return blocked.Max(c => c.At);
+            }
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: reading the comments of {app} {ticket.Slug} threw {e.GetType().Name}");
+            return now;
+        }
+
+        var key = (app, ticket.Slug, ticket.BlockedBecause ?? "");
+        if (!silenceSeen.TryGetValue(key, out var seen))
+        {
+            silenceSeen[key] = seen = now;
+        }
+
+        return seen;
+    }
+
+    /// <summary>
     /// <c>BEH-ORCH-4</c>: with the switch on, no triage queued for <paramref name="app"/> and no scheduled card of it
     /// unfinished, queue the first scheduled pending card that has no work item yet straight at spec, with a bundle
     /// written from the card itself. A card whose bundle cannot be made is queued stopped, saying why, so it is not
@@ -1932,7 +2051,9 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             notes = notes.Where(n => !NoteNoise.IsNoise(n.Text)).ToList();
         }
 
-        if (notes.Count == 0)
+        // BEH-TICKET-10: a triage the silence look queued runs with no notes, to act on the defaults he left unanswered.
+        var forSilence = silenceDue.Remove(item.Project);
+        if (notes.Count == 0 && !forSilence)
         {
             return item with { Status = WorkItemStatus.Done };
         }

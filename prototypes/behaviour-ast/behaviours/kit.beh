@@ -9,6 +9,8 @@
 #   BEH-HEALTH-1: where this app's tests live. Hosted Kit reads them from there to count
 #   coverage; no line, no number — and the page says why.
 # kit:promote self
+# kit:silence 24
+#   BEH-TICKET-10 (kit#932): a blocked ticket's default is acted on after 24h with no reply. Delete the line to turn it off.
 # kit:switch FEAT-PROJECTS testers on
 # kit:switch FEAT-PROJECT testers on
 # kit:switch FEAT-BOARD testers on
@@ -625,6 +627,20 @@ behaviour BEH-TICKET-9 "Every kit project moves onto the ticket boards, and its 
   contract my assumption: once a project's tickets are written, its behaviour board is no longer reachable from its page; the page and the spec remain
   contract my assumption: each open board column becomes one ticket state: backlog and proposed become new; queue becomes ready; in-progress becomes planned; blocked becomes ready, with blockedBecause set to its needs-context line; a pending card waiting in review gets the state it would have without the request, with blockedBecause set to the request; a built card still waiting on him (needs-context and not pending) becomes built, blocked on its line; done and denied get no ticket; the stopped card BEH-TICKET-9 names is read as a denied one, since a denied card is on no board column
   contract my assumption: a project is migrated when it has no tickets yet, once at start of the server; a project already holding tickets, or with no open work, is left as it is, and nothing already in the corpus is written
+
+behaviour BEH-TICKET-10 "A blocked ticket's default is acted on by Kit itself once he has been silent for the project's set time"
+  source defined kit#932
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: his kit#932 ask, "Kit able to drive and make assumptions to unblock itself", is first met by not waiting for his next note before acting on a default (BEH-TICKET-3 only acted at the next triage, which only a note or reply started)
+  contract my assumption: a project's `# kit:silence <hours>` line (1 to 720) sets how long a blocked ticket with a default may go unanswered; then Kit starts a triage with no note that acts on it, and says so on the ticket ("No reply for 24h, so Kit is acting on the default")
+  contract my assumption: no line is off, so every other project waits for him as before; kit's own spec carries `# kit:silence 24`, which he removes to turn it off
+  contract my assumption: each block is acted on once, so a triage that leaves the ticket blocked starts no second one; a new question is a new silence
+  contract my assumption: a ticket he has replied on is not silent, as BEH-TICKET-3 already says
+  contract my assumption: a Settings control for the line, the goal driver and the pipeline's asks in Chat are later slices of kit#932, not this card
 
 behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a row of tabs under each project for its own views"
   source defined kit.notes.md#2026-11-25-1916
