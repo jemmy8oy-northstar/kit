@@ -104,7 +104,8 @@ public sealed partial class KitRouter
     /// </summary>
     private KitResponse TicketList(string? cookie, string rawProject)
     {
-        if (RunsRefusal(cookie) is { } refused)
+        // BEH-USERS-15: a collaborator reads a shared project's tickets, where Kit asks its questions.
+        if (RunsRefusal(cookie) is { } refused && !IsSharedTickets(cookie, rawProject))
         {
             return refused;
         }
