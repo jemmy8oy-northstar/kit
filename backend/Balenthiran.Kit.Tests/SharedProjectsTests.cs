@@ -88,8 +88,31 @@ public class SharedProjectsTests
         var r = router.Route("POST", "/api/projects/beta/behaviours/BEH-B/review", cookie, Origin, Json(new { state = "approved" }));
 
         Assert.Equal(200, r.Status);
-        Assert.Contains("review approved", d.ReadText("beta"));
+        Assert.Contains("review approved (by ann-gh, a collaborator)", d.ReadText("beta"));
         Assert.Contains("(by ann-gh, a collaborator)", writer.Puts.Single().Message);
+    }
+
+    [Theory]
+    [InlineData("unreviewed")]
+    [InlineData("requested")]
+    public async Task BEH_USERS_15_a_collaborator_cannot_set_any_review_but_approve_or_deny(string state)
+    {
+        var (router, d, writer) = await Rig(new Collaborators { ["o/beta"] = ["ann-gh"] });
+        var cookie = SignIn(router, "ann");
+
+        AssertNotYours(router.Route("POST", "/api/projects/beta/behaviours/BEH-B/review", cookie, Origin, Json(new { state })));
+        Assert.Empty(writer.Puts);
+        Assert.Contains("review unreviewed", d.ReadText("beta"));
+    }
+
+    [Fact]
+    public async Task BEH_USERS_15_a_github_that_throws_anything_shares_nothing_and_never_500s()
+    {
+        var (router, _, _) = await Rig(new Collaborators { Throws = new TaskCanceledException("timed out") });
+        var cookie = SignIn(router, "ann");
+
+        Assert.Equal(200, router.Route("GET", "/api/projects", cookie).Status);
+        AssertNotYours(router.Route("GET", "/api/projects/beta", cookie));
     }
 
     [Fact]
@@ -245,8 +268,11 @@ public class SharedProjectsTests
     {
         public bool Unreadable { get; init; }
 
+        public Exception? Throws { get; init; }
+
         public Task<bool> IsCollaboratorAsync(string repository, string login, CancellationToken cancellationToken = default) =>
-            Unreadable
+            Throws is not null ? throw Throws
+            : Unreadable
                 ? throw new GitHubReadException("GitHub did not answer")
                 : Task.FromResult(TryGetValue(repository, out var people) && people.Contains(login));
     }

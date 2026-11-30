@@ -751,6 +751,18 @@ public sealed partial class KitRouter(
             return Json(400, new ApiError { Error = "bad-request", Reason = wrongType });
         }
 
+        // BEH-USERS-15: a collaborator approves or denies, nothing else, and the review line names them.
+        var reviewNote = Str(body, "note");
+        if (review && by is not null)
+        {
+            if (Str(body, "state")?.Trim() is not ("approved" or "denied"))
+            {
+                return Json(403, new ApiError { Error = "not-yours", Reason = "a collaborator can approve or deny a card, nothing else" });
+            }
+
+            reviewNote = $"(by {by}, a collaborator)" + (string.IsNullOrWhiteSpace(reviewNote) ? "" : " " + reviewNote);
+        }
+
         var text = corpora.ReadText(app);
         var result = remove
             ? writer.RemoveBehaviour(text, id!)
@@ -763,7 +775,7 @@ public sealed partial class KitRouter(
             : title
             ? writer.Retitle(text, id!, Str(body, "title")!)
             : review
-            ? writer.SetReview(text, id!, Str(body, "state")!, Str(body, "note"))
+            ? writer.SetReview(text, id!, Str(body, "state")!, reviewNote)
             : step
                 ? writer.AddStep(text, id!, Str(body, "step")!)
                 : writer.AddBehaviour(text, id!, Str(body, "title")!, Str(body, "actor"), Field(body, "steps") is { ValueKind: JsonValueKind.Array } s ? s.EnumerateArray().Select(x => x.GetString()!).ToList() : null, Str(body, "source"), Str(body, "ref"));

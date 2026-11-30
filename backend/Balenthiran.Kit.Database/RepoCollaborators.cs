@@ -69,7 +69,7 @@ public sealed partial class RepoCollaborators(HttpClient http, IGitHubTokenSourc
         {
             response = await http.SendAsync(request, cancellationToken);
         }
-        catch (HttpRequestException e)
+        catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
             throw new GitHubReadException($"GitHub could not be reached to ask who works on {repository}", e);
         }

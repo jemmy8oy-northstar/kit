@@ -49,8 +49,10 @@ public sealed partial class KitRouter
             // Sync over async, as Commit does: the host has no synchronisation context to deadlock on.
             return collaborators.IsCollaboratorAsync(own.Repository, login).GetAwaiter().GetResult() ? login : null;
         }
-        catch (GitHubReadException)
+        catch (Exception e)
         {
+            // Every failure, a timeout included, is "not shared": a tester's page must not 500, nor see more.
+            Console.Error.WriteLine($"kit: could not ask GitHub who works on {own.Repository}: {e.GetType().Name}");
             return null;
         }
     }
@@ -80,7 +82,8 @@ public sealed partial class KitRouter
         if (TicketCommentRoute.Match(pathname) is { Success: true } reply)
         {
             return DecodeUriComponent(reply.Groups[1].Value) is { } project && SharedLogin(who, project) is { } author
-                ? TicketReply(author, reply.Groups[1].Value, reply.Groups[2].Value, body)
+                // Never a bare login: "kit" is Kit's own author name, and a reply must not pass for Kit's or his.
+                ? TicketReply($"{author} (a collaborator)", reply.Groups[1].Value, reply.Groups[2].Value, body)
                 : null;
         }
 
