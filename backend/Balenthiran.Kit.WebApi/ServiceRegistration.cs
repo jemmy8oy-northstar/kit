@@ -116,6 +116,10 @@ public static class ServiceRegistration
                 jobs: settings.PipelineJobs.ToHashSet(),
                 runRetries: Pipeline.RunRetries));
             services.AddHostedService(sp => new PipelineResume(sp.GetRequiredService<Pipeline>()));
+            // BEH-TICKET-10: acts on unanswered defaults once a project's `# kit:silence <hours>` has passed; no line, no action.
+            services.AddHostedService(sp => new PipelineSilence(sp.GetRequiredService<Pipeline>()));
+            // BEH-TICKET-9: every project's open behaviour-board work becomes tickets, once; the boards retire after this.
+            services.AddHostedService(sp => new TicketMigrationStart(sp.GetRequiredService<ICorpusDirectory>(), sp.GetRequiredService<ITicketStore>()));
 
             // BEH-ORCH-11: only a job whose switch is on (KIT_PIPELINE_JOB_CONTEXT, KIT_PIPELINE_JOB_PLAN, KIT_PIPELINE_JOB_BUILD, KIT_PIPELINE_JOB_MERGE) exists to take a waiting ticket to its run (or, for merge, its pull request to a merge).
             foreach (var stage in settings.PipelineJobs)

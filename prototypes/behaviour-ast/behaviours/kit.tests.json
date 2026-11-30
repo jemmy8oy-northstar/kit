@@ -1399,6 +1399,26 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_3_his_reply_is_recorded_on_the_ticket_and_the_ticket_moves_to_ready_once_no_question_is_open" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_3_if_he_stays_silent_on_a_blocked_ticket_triage_acts_on_the_default_written_on_it" }
   ],
+  "BEH-TICKET-10": [
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_once_the_silence_line_has_passed_with_no_reply_kit_starts_a_triage_that_acts_on_the_default_with_no_note" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_a_project_with_no_silence_line_waits_for_him_however_long_he_is_silent" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_kit_acts_once_on_a_block_so_a_triage_that_leaves_it_blocked_starts_no_loop" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_a_ticket_he_has_replied_on_is_not_silent_and_kit_does_not_act_on_its_default" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_a_blocked_ticket_with_no_comments_is_acted_on_one_silence_after_kit_first_sees_it" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_another_kit_comment_on_the_ticket_does_not_restart_the_silence" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_10_the_silence_line_is_a_whole_number_of_hours_from_1_to_720_and_anything_else_is_off" }
+  ],
+  "BEH-TICKET-11": [
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_an_idle_project_with_the_drive_line_starts_its_goals_next_card_at_spec_and_says_so" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_a_project_with_no_drive_line_waits_for_his_notes" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_a_drive_line_not_spelled_on_reads_as_off" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_a_project_moves_one_card_at_a_time_and_a_run_that_fails_holds_the_driver_instead_of_draining_the_epic" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_a_built_pull_request_not_yet_merged_keeps_the_project_busy" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_a_card_another_ticket_already_holds_under_its_own_slug_is_not_driven_again" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_a_proposal_a_denied_card_one_in_review_a_paused_one_and_a_card_under_no_epic_are_never_driven" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_a_migrated_ticket_with_no_bundle_is_driven_but_a_blocked_one_waits_for_him" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_a_goal_epic_with_only_proposals_and_denied_cards_left_has_nothing_to_drive" }
+  ],
   "BEH-TICKET-4": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_4_a_ready_ticket_goes_to_technical_design_then_to_implementation_in_that_order" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_4_technical_design_can_block_its_ticket_with_a_question_and_clear_it_when_no_question_is_open" },
@@ -1447,6 +1467,18 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "counts each open epic’s tickets by state, a blocked ticket once in the state it is in (BEH-TICKET-8)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "computing the status opens no feature or spec page (BEH-TICKET-8)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "shows a project's first open epic first, as its goal (BEH-TICKET-8)" }
+  ],
+  "BEH-TICKET-9": [
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_a_project_with_open_behaviours_gets_one_ticket_per_open_item_and_a_built_or_stopped_behaviour_gets_none" },
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_each_migrated_ticket_carries_the_state_its_behaviour_shows_on_the_board" },
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_the_migration_covers_a_project_other_than_kit" },
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_after_migration_every_card_is_still_there_with_the_same_text_including_the_eight_on_the_deletion_list" },
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_a_project_with_no_open_behaviour_writes_no_tickets" },
+    { "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs", "title": "BEH_TICKET_9_a_project_that_already_has_tickets_is_not_migrated_again" },
+    { "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs", "title": "BEH_TICKET_9_a_project_whose_repo_still_holds_its_beh_files_stays_listed_after_migration" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "once the tickets of a project are written, its project page no longer links to its behaviour board (BEH-TICKET-9)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "a project with no tickets written yet keeps its behaviour board link (BEH-TICKET-9)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "a migrated project still has its project page, its settings and its spec pages open (BEH-TICKET-9)" }
   ],
   "BEH-KEEP-1": [
     {

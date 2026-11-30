@@ -4887,6 +4887,326 @@ public class PipelineTests
         Assert.Contains("end the note with \"Silence: <what you would do if he says nothing>\"", ReviewStage.BuildTask("demo", ContextBundle.Parse(BundleText("list-sorting", "unsure")).Bundle!));
     }
 
+    // Two epics: the first is parked out of scope, so the goal is EPIC-LIST. Under it: BEH-A (priority 2, in a sub-feature),
+    // BEH-B (no priority), a proposal, a denied card, a built card; BEH-OTHER is under no epic.
+    private const string DriveCorpus = """
+        # kit:repo someone/demo@dev
+        # kit:drive on
+
+        epic EPIC-LATER "Exports, out of scope for now"
+
+        epic EPIC-LIST "A list a user can keep"
+
+        feature FEAT-EXPORT "Export"
+          in EPIC-LATER
+
+        feature FEAT-LIST "The list"
+          in EPIC-LIST
+
+        feature FEAT-SORT "Sorting the list"
+          in FEAT-LIST
+
+        behaviour BEH-X "A user exports the list"
+          in FEAT-EXPORT
+          pending
+
+        behaviour BEH-B "A user adds an item"
+          in FEAT-LIST
+          pending
+          contract an item has a name
+
+        behaviour BEH-P "A user shares the list"
+          in FEAT-LIST
+          source inferred
+          review unreviewed
+          priority 1
+          pending
+
+        behaviour BEH-D "A user deletes the list"
+          in FEAT-LIST
+          review denied the list is never deleted
+          priority 1
+          pending
+
+        behaviour BEH-DONE "A user sees the list"
+          in FEAT-LIST
+
+        behaviour BEH-A "A user sorts the list"
+          in FEAT-SORT
+          priority 2
+          pending
+
+        behaviour BEH-OTHER "A user signs in"
+          priority 1
+          pending
+        """;
+
+    [Fact]
+    public void BEH_TICKET_11_an_idle_project_with_the_drive_line_starts_its_goals_next_card_at_spec_and_says_so()
+    {
+        using var rig = new Rig(DriveCorpus);
+
+        Assert.Equal([("demo", "BEH-A")], rig.Pipeline!.DriveTick());
+
+        var claim = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the spec stage", claim.Task);
+        Assert.Contains("Work-item: beh-a", claim.Task);
+        Assert.Contains("create it from the branch you started on", claim.Task);
+        Assert.Contains("the next card toward the goal EPIC-LIST", Assert.IsType<ContextBundle>(rig.Pipeline.Bundle("demo", "beh-a")).Context);
+        var ticket = Assert.Single(rig.Tickets.Read("demo"));
+        Assert.Equal(("beh-a", TicketState.Ready, 2), (ticket.Slug, ticket.State, ticket.Priority));
+        Assert.NotNull(ticket.Bundle);
+        Assert.StartsWith("Kit picked this up as the next card toward the goal EPIC-LIST \"A list a user can keep\"", rig.Tickets.Comments("demo", "beh-a")[^1].Body);
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_project_with_no_drive_line_waits_for_his_notes()
+    {
+        using var rig = new Rig(DriveCorpus.Replace("# kit:drive on\n", ""));
+        Assert.DoesNotContain("kit:drive", DriveCorpus.Replace("# kit:drive on\n", ""));
+
+        Assert.Empty(rig.Pipeline!.DriveTick());
+        Assert.Null(rig.Claim());
+    }
+
+    [Theory]
+    [InlineData("# kit:drive off")]
+    [InlineData("# kit:drive")]
+    [InlineData("# kit:driver on")]
+    public void BEH_TICKET_11_a_drive_line_not_spelled_on_reads_as_off(string line)
+    {
+        Assert.False(DriveDirective.Read($"# kit:repo someone/demo@dev\n{line}\n"));
+        Assert.True(DriveDirective.Read($"# kit:repo someone/demo@dev\n{DriveDirective.Line()}\n"));
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_project_moves_one_card_at_a_time_and_a_run_that_fails_holds_the_driver_instead_of_draining_the_epic()
+    {
+        using var rig = new Rig(DriveCorpus);
+        rig.Pipeline!.DriveTick();
+        var claim = Assert.IsType<PoolClaim>(rig.Claim());
+
+        Assert.Empty(rig.Pipeline.DriveTick());
+
+        rig.Finish(claim, status: "failed");
+        var a = rig.Pipeline.Items().Single(i => i.Slug == "beh-a");
+        Assert.Equal(WorkItemStatus.Stopped, a.Status);
+        Assert.True(Pipeline.Retryable(a.StoppedBecause));
+
+        Assert.Empty(rig.Pipeline.DriveTick());
+        Assert.Null(rig.Claim());
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_built_pull_request_not_yet_merged_keeps_the_project_busy()
+    {
+        var tickets = new MemoryTicketStore();
+        tickets.Save(new PipelineTicket("demo", "list-sorting", "Sort the list", TicketState.Built, 3, ["BEH-OTHER"], BundleText("list-sorting"), "https://github.com/someone/demo/pull/7", null, false));
+        using var rig = new Rig(DriveCorpus, tickets: tickets);
+        rig.Pipeline!.Resume();
+        Assert.Contains(rig.Pipeline.Items(), i => i is { Slug: "list-sorting", Stage: PipelineStage.Build, Status: WorkItemStatus.Done, Merged: false });
+
+        Assert.Empty(rig.Pipeline.DriveTick());
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_card_another_ticket_already_holds_under_its_own_slug_is_not_driven_again()
+    {
+        var tickets = new MemoryTicketStore();
+        tickets.Save(new PipelineTicket("demo", "list-sorting", "Sort the list", TicketState.Merged, 2, ["BEH-A"], BundleText("list-sorting"), "https://github.com/someone/demo/pull/7", null, false));
+        using var rig = new Rig(DriveCorpus, tickets: tickets);
+
+        Assert.Equal([("demo", "BEH-B")], rig.Pipeline!.DriveTick());
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_proposal_a_denied_card_one_in_review_a_paused_one_and_a_card_under_no_epic_are_never_driven()
+    {
+        var corpus = DriveCorpus.Replace("""
+            behaviour BEH-OTHER
+            """, """
+            behaviour BEH-R "A user renames the list"
+              in FEAT-LIST
+              review requested is the name unique?
+              priority 1
+              pending
+
+            behaviour BEH-Z "A user archives the list"
+              in FEAT-LIST
+              priority 1
+              pending
+              paused
+
+            behaviour BEH-OTHER
+            """);
+        Assert.Contains("BEH-Z", corpus);
+
+        var goal = Assert.NotNull(Pipeline.Goal(new CorpusParser().ParseCorpus(corpus, "demo.beh")));
+        Assert.Equal("EPIC-LIST", goal.Epic.Id);
+        Assert.Equal(["BEH-B", "BEH-A"], goal.Cards.Select(c => c.Id));
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_migrated_ticket_with_no_bundle_is_driven_but_a_blocked_one_waits_for_him()
+    {
+        var tickets = new MemoryTicketStore();
+        tickets.Save(new PipelineTicket("demo", "beh-a", "A user sorts the list", TicketState.Ready, 2, ["BEH-A"], null, null, null, false, "his review was asked for"));
+        tickets.Save(new PipelineTicket("demo", "beh-b", "A user adds an item", TicketState.New, 3, ["BEH-B"], null, null, null, false));
+        using var rig = new Rig(DriveCorpus, tickets: tickets);
+
+        Assert.Equal([("demo", "BEH-B")], rig.Pipeline!.DriveTick());
+
+        var b = rig.Tickets.Read("demo").Single(t => t.Slug == "beh-b");
+        Assert.Equal(TicketState.Ready, b.State);
+        Assert.Contains("an item has a name", b.Bundle);
+        Assert.Equal("his review was asked for", rig.Tickets.Read("demo").Single(t => t.Slug == "beh-a").BlockedBecause);
+    }
+
+    [Fact]
+    public void BEH_TICKET_11_a_goal_epic_with_only_proposals_and_denied_cards_left_has_nothing_to_drive()
+    {
+        var corpus = DriveCorpus.Replace("  in FEAT-SORT\n  priority 2\n  pending\n", "  in FEAT-SORT\n").Replace("  in FEAT-LIST\n  pending\n", "  in FEAT-LIST\n");
+        Assert.Equal(DriveCorpus.Split("pending").Length - 2, corpus.Split("pending").Length);
+        using var rig = new Rig(corpus);
+
+        // EPIC-LIST still has its proposal and denied card pending, so it is the goal, with nothing the driver may take.
+        Assert.Empty(rig.Pipeline!.DriveTick());
+        Assert.Null(rig.Claim());
+    }
+
+    private const string SilenceCorpus = """
+        # kit:repo someone/demo@dev
+        # kit:silence 24
+
+        behaviour BEH-A "A user sees the list"
+          actor engineer
+        """;
+
+    // list-sorting blocked on Question, whose default is "sort by date, newest first", with nothing else in flight.
+    private static void BlockedWithDefault(Rig rig)
+    {
+        rig.FinishWith(Triaged(rig), new { slug = "list-sorting", text = Specced("list-sorting", flag: "two cards may conflict") });
+        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = Escalated(Specced("list-sorting", "two cards may conflict"), Question) });
+        Assert.Contains("Silence: sort by date, newest first", Ticket(rig).BlockedBecause);
+        Assert.Null(rig.Claim());
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_once_the_silence_line_has_passed_with_no_reply_kit_starts_a_triage_that_acts_on_the_default_with_no_note()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(corpus: SilenceCorpus, clock: clock);
+        BlockedWithDefault(rig);
+
+        clock.Advance(TimeSpan.FromHours(23));
+        Assert.Empty(rig.Pipeline!.SilenceTick());
+        Assert.Null(rig.Claim());
+
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal([("demo", "list-sorting")], rig.Pipeline.SilenceTick());
+        var triage = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the triage stage for project \"demo\"", triage.Task);
+        Assert.Contains("## New notes (0)", triage.Task);
+        Assert.Contains("## Blocked, no reply from him (act on the default written on each)\n- list-sorting [ready] Sort the list: sort by date, newest first\n", triage.Task);
+        Assert.Equal("No reply for 24h, so Kit is acting on the default: sort by date, newest first. Reply to change it.", rig.Tickets.Comments("demo", "list-sorting")[^1].Body);
+
+        rig.FinishWith(triage, new { slug = "list-sorting", text = BundleText("list-sorting") });
+
+        Assert.Equal((TicketState.Ready, (string?)null), (Ticket(rig).State, Ticket(rig).BlockedBecause));
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_a_project_with_no_silence_line_waits_for_him_however_long_he_is_silent()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(clock: clock);
+        BlockedWithDefault(rig);
+
+        clock.Advance(TimeSpan.FromDays(30));
+
+        Assert.Empty(rig.Pipeline!.SilenceTick());
+        Assert.Null(rig.Claim());
+        Assert.NotNull(Ticket(rig).BlockedBecause);
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_kit_acts_once_on_a_block_so_a_triage_that_leaves_it_blocked_starts_no_loop()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(corpus: SilenceCorpus, clock: clock);
+        BlockedWithDefault(rig);
+        clock.Advance(TimeSpan.FromHours(24));
+        Assert.Single(rig.Pipeline!.SilenceTick());
+
+        // The triage reports nothing for the ticket, so it stays blocked on the same question.
+        Assert.Equal(200, rig.Routes.Finished(rig.Claim()!.Token, Json(new { status = "finished", bundles = Array.Empty<object>() })).Status);
+        Assert.NotNull(Ticket(rig).BlockedBecause);
+
+        clock.Advance(TimeSpan.FromDays(3));
+        Assert.Empty(rig.Pipeline.SilenceTick());
+        Assert.Null(rig.Claim());
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_a_blocked_ticket_with_no_comments_is_acted_on_one_silence_after_kit_first_sees_it()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(corpus: SilenceCorpus, clock: clock);
+        // As BEH-TICKET-9 migrates one: blocked on a question with a default, and no thread at all.
+        rig.Tickets.Save(new PipelineTicket("demo", "old-work", "Old work", TicketState.Ready, 5, [], null, null, null, false, Question));
+
+        Assert.Empty(rig.Pipeline!.SilenceTick());
+        clock.Advance(TimeSpan.FromHours(23));
+        Assert.Empty(rig.Pipeline.SilenceTick());
+        clock.Advance(TimeSpan.FromHours(1));
+
+        Assert.Equal([("demo", "old-work")], rig.Pipeline.SilenceTick());
+        Assert.Contains("- old-work [ready] Old work: sort by date, newest first\n", Assert.IsType<PoolClaim>(rig.Claim()).Task);
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_another_kit_comment_on_the_ticket_does_not_restart_the_silence()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(corpus: SilenceCorpus, clock: clock);
+        BlockedWithDefault(rig);
+        clock.Advance(TimeSpan.FromHours(20));
+        rig.Tickets.Comment(new TicketComment("demo", "list-sorting", Pipeline.KitAuthor, "Fixed: triage rewrote the malformed bundle to its shape.", clock.GetUtcNow()));
+        clock.Advance(TimeSpan.FromHours(4));
+
+        Assert.Equal([("demo", "list-sorting")], rig.Pipeline!.SilenceTick());
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_a_ticket_he_has_replied_on_is_not_silent_and_kit_does_not_act_on_its_default()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(corpus: SilenceCorpus, clock: clock);
+        BlockedWithDefault(rig);
+        rig.Router.Route("POST", "/api/projects/demo/tickets/list-sorting/comments", body: Json(new { body = "oldest first" }));
+        var replyTriage = rig.Claim();
+        Assert.NotNull(replyTriage);
+
+        clock.Advance(TimeSpan.FromDays(2));
+
+        Assert.Empty(rig.Pipeline!.SilenceTick());
+    }
+
+    [Theory]
+    [InlineData("# kit:silence 24\n", 24)]
+    [InlineData("#kit:silence 1\n", 1)]
+    [InlineData("# kit:silence 720\n", 720)]
+    [InlineData("# kit:silence 0\n", null)]
+    [InlineData("# kit:silence 721\n", null)]
+    [InlineData("# kit:silence soon\n", null)]
+    [InlineData("# kit:silence -3\n", null)]
+    [InlineData("# kit:silenced 24\n", null)]
+    [InlineData("# kit:repo a/b@dev\n", null)]
+    public void BEH_TICKET_10_the_silence_line_is_a_whole_number_of_hours_from_1_to_720_and_anything_else_is_off(string corpus, int? hours)
+    {
+        Assert.Equal(hours is { } h ? TimeSpan.FromHours(h) : null, SilenceDirective.Read(corpus));
+    }
+
     [Fact]
     public void BEH_TICKET_4_a_ready_ticket_goes_to_technical_design_then_to_implementation_in_that_order()
     {
