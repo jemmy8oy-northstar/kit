@@ -46,6 +46,7 @@ namespace Balenthiran.Kit.Services;
 /// <param name="agentRunCap">What one run may spend, USD (<c>KIT_AGENT_RUN_CAP_USD</c>); the model proxy enforces it, the list shows it.</param>
 /// <param name="runnerPool">The runner pool (BEH-USERS-9), when <c>KIT_RUNNER_POOL_TOKEN</c> is set: a run started with a repo and a task is queued here for a pod to claim. None means the launcher alone starts runs.</param>
 /// <param name="pipeline">The agent pipeline (BEH-ORCH-3), when <c>KIT_PIPELINE</c> is on: a note or a behaviour request queues a triage run. None means a note starts nothing.</param>
+/// <param name="collaborators">Who works on each of the operator's repos (BEH-USERS-15). None means no project of his is shared, as before.</param>
 public sealed partial class KitRouter(
     ICorpusDirectory corpora,
     IProjectViewer viewer,
@@ -82,7 +83,8 @@ public sealed partial class KitRouter(
     decimal agentRunCap = AgentProxy.DefaultCapUsd,
     RunnerPool? runnerPool = null,
     Pipeline? pipeline = null,
-    string? botReadToken = null) : IKitRouter
+    string? botReadToken = null,
+    IRepoCollaborators? collaborators = null) : IKitRouter
 {
     private const string Cookie = "kit_session";
 
@@ -244,8 +246,9 @@ public sealed partial class KitRouter(
             // BEH-USERS-8: a user's list holds their own projects, and every project this Kit
             // serves is the operator's, so theirs is empty (BEH-USERS-2 adds what their GitHub holds).
             // BEH-SETTINGS-3: the operator keeps the board's projects and gains his personal GitHub's.
+            // BEH-USERS-15: plus each of his projects GitHub says they are a collaborator on.
             return IsOtherUser(cookie)
-                ? UsersProjects(UserOf(cookie)!, [])
+                ? UsersProjects(UserOf(cookie)!, SharedProjects(UserOf(cookie)!))
                 : UsersProjects(UserOf(cookie), corpora.Corpora().Select(viewer.Summary).ToList());
         }
 
@@ -292,7 +295,8 @@ public sealed partial class KitRouter(
 
         // BEH-USERS-8 (kit#795): every project this Kit serves is the operator's, so another user is
         // refused each per-project read before it is looked up, and learns nothing of which exist.
-        if (IsProjectRead(pathname) && IsOtherUser(cookie))
+        // BEH-USERS-15: unless GitHub says they are a collaborator on that project's repo.
+        if (IsProjectRead(pathname) && IsOtherUser(cookie) && !IsSharedRead(pathname, UserOf(cookie)!))
         {
             return Json(403, new ApiError { Error = "not-yours", Reason = "this project is not in your GitHub" });
         }
@@ -499,11 +503,12 @@ public sealed partial class KitRouter(
                 return MemoryWrite(who, body);
             }
 
-            // BEH-USERS-8: every project this Kit serves is the operator's, so only he writes.
-            // When a user's own projects arrive with their GitHub, this asks whose project it is.
+            // BEH-USERS-8: every project this Kit serves is the operator's, so only he writes, except
+            // the few writes BEH-USERS-15 lets a collaborator on that project's repo make.
             if (who != ISessionStore.Operator)
             {
-                return Json(403, new ApiError { Error = "not-yours", Reason = "this project belongs to another user, so this session cannot change it" });
+                return SharedWrite(pathname, who, body)
+                    ?? Json(403, new ApiError { Error = "not-yours", Reason = "this project belongs to another user, so this session cannot change it" });
             }
         }
         else if (!OriginPolicy.IsLoopback(host))
@@ -682,7 +687,7 @@ public sealed partial class KitRouter(
     }
 
     /// <summary><c>write()</c> past its gates: create, add or replace a step, retitle, adjudicate, or remove.</summary>
-    private KitResponse Edit(string app, Match m, JsonElement body)
+    private KitResponse Edit(string app, Match m, JsonElement body, string? by = null)
     {
         var kind = m.Groups[3].Value;
         var review = kind == "review";
@@ -746,6 +751,18 @@ public sealed partial class KitRouter(
             return Json(400, new ApiError { Error = "bad-request", Reason = wrongType });
         }
 
+        // BEH-USERS-15: a collaborator approves or denies, nothing else, and the review line names them.
+        var reviewNote = Str(body, "note");
+        if (review && by is not null)
+        {
+            if (Str(body, "state")?.Trim() is not ("approved" or "denied"))
+            {
+                return Json(403, new ApiError { Error = "not-yours", Reason = "a collaborator can approve or deny a card, nothing else" });
+            }
+
+            reviewNote = $"(by {by}, a collaborator)" + (string.IsNullOrWhiteSpace(reviewNote) ? "" : " " + reviewNote);
+        }
+
         var text = corpora.ReadText(app);
         var result = remove
             ? writer.RemoveBehaviour(text, id!)
@@ -758,7 +775,7 @@ public sealed partial class KitRouter(
             : title
             ? writer.Retitle(text, id!, Str(body, "title")!)
             : review
-            ? writer.SetReview(text, id!, Str(body, "state")!, Str(body, "note"))
+            ? writer.SetReview(text, id!, Str(body, "state")!, reviewNote)
             : step
                 ? writer.AddStep(text, id!, Str(body, "step")!)
                 : writer.AddBehaviour(text, id!, Str(body, "title")!, Str(body, "actor"), Field(body, "steps") is { ValueKind: JsonValueKind.Array } s ? s.EnumerateArray().Select(x => x.GetString()!).ToList() : null, Str(body, "source"), Str(body, "ref"));
@@ -771,7 +788,7 @@ public sealed partial class KitRouter(
 
         corpora.WriteText(app, result.Text!);
         var what = remove ? $"remove {id}" : update ? $"update step {index} of {id}" : title ? $"retitle {id}" : priority ? $"set the priority of {id} to {Field(body, "priority")!.Value.GetInt32()}" : paused ? $"{(Field(body, "paused")!.Value.GetBoolean() ? "pause" : "resume")} {id}" : review ? $"adjudicate {id}" : step ? $"add a step to {id}" : $"add {id}";
-        return Json(200, GitOutcome(corpora.FullPath(app), what, app, new WriteOutcome { App = app, Behaviour = id, File = corpora.RelativePath(app), Note = NotCommitted }));
+        return Json(200, GitOutcome(corpora.FullPath(app), ByLine(what, by), app, new WriteOutcome { App = app, Behaviour = id, File = corpora.RelativePath(app), Note = NotCommitted }));
     }
 
     /// <summary>
@@ -876,7 +893,7 @@ public sealed partial class KitRouter(
     /// should go, naming it by <c>resolves</c> (BEH-NOTE-8). Neither touches the corpus.
     /// </para>
     /// </summary>
-    private KitResponse LeaveNote(string app, JsonElement body)
+    private KitResponse LeaveNote(string app, JsonElement body, string? by = null)
     {
         if (TypeError(body, NoteFields) is { } wrongType)
         {
@@ -884,6 +901,12 @@ public sealed partial class KitRouter(
         }
 
         var kind = Str(body, "kind") ?? Notes.NoteKind;
+
+        // BEH-USERS-15: a resolution decides one of his open questions, so it stays his.
+        if (by is not null && kind == Notes.ResolutionKind)
+        {
+            return Json(403, new ApiError { Error = "not-yours", Reason = "resolving a decision is the project owner's; leave a note instead" });
+        }
         var behaviour = Str(body, "behaviour");
         var resolves = Str(body, "resolves");
         // BEH-NOTE-15: an origin outside the fixed list is ignored, not refused — the note still lands, untagged.
@@ -938,11 +961,14 @@ public sealed partial class KitRouter(
         var now = (clock ?? TimeProvider.System).GetUtcNow();
         var (written, summary) = kind switch
         {
-            Notes.BellKind => (Notes.AppendBell(existing, app, behaviour!, text, now), $"ring {behaviour}'s bell"),
-            Notes.RequestKind => (Notes.AppendRequest(existing, app, text, now, from), "ask for a behaviour"),
+            Notes.BellKind => (Notes.AppendBell(existing, app, behaviour!, text, now, by), $"ring {behaviour}'s bell"),
+            Notes.RequestKind => (Notes.AppendRequest(existing, app, text, now, from, by), "ask for a behaviour"),
             Notes.ResolutionKind => (Notes.AppendResolution(existing, app, text, resolves!, now, from), $"resolve {resolves}"),
-            _ => (Notes.Append(existing, app, text, behaviour, now, from), behaviour is null ? "leave a note" : $"leave a note on {behaviour}"),
+            _ => (Notes.Append(existing, app, text, behaviour, now, from, by), behaviour is null ? "leave a note" : $"leave a note on {behaviour}"),
         };
+
+        // BEH-USERS-15: the commit names the collaborator too, so the history never reads as his.
+        summary = ByLine(summary, by);
 
         corpora.WriteNotesText(app, written);
 
