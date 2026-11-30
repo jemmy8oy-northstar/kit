@@ -4863,6 +4863,109 @@ public class PipelineTests
         Assert.Contains("end the note with \"Silence: <what you would do if he says nothing>\"", ReviewStage.BuildTask("demo", ContextBundle.Parse(BundleText("list-sorting", "unsure")).Bundle!));
     }
 
+    private const string SilenceCorpus = """
+        # kit:repo someone/demo@dev
+        # kit:silence 24
+
+        behaviour BEH-A "A user sees the list"
+          actor engineer
+        """;
+
+    // list-sorting blocked on Question, whose default is "sort by date, newest first", with nothing else in flight.
+    private static void BlockedWithDefault(Rig rig)
+    {
+        rig.FinishWith(Triaged(rig), new { slug = "list-sorting", text = Specced("list-sorting", flag: "two cards may conflict") });
+        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = Escalated(Specced("list-sorting", "two cards may conflict"), Question) });
+        Assert.Contains("Silence: sort by date, newest first", Ticket(rig).BlockedBecause);
+        Assert.Null(rig.Claim());
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_once_the_silence_line_has_passed_with_no_reply_kit_starts_a_triage_that_acts_on_the_default_with_no_note()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(corpus: SilenceCorpus, clock: clock);
+        BlockedWithDefault(rig);
+
+        clock.Advance(TimeSpan.FromHours(23));
+        Assert.Empty(rig.Pipeline!.SilenceTick());
+        Assert.Null(rig.Claim());
+
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal([("demo", "list-sorting")], rig.Pipeline.SilenceTick());
+        var triage = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the triage stage for project \"demo\"", triage.Task);
+        Assert.Contains("## New notes (0)", triage.Task);
+        Assert.Contains("## Blocked, no reply from him (act on the default written on each)\n- list-sorting [ready] Sort the list: sort by date, newest first\n", triage.Task);
+        Assert.Equal("No reply for 24h, so Kit is acting on the default: sort by date, newest first. Reply to change it.", rig.Tickets.Comments("demo", "list-sorting")[^1].Body);
+
+        rig.FinishWith(triage, new { slug = "list-sorting", text = BundleText("list-sorting") });
+
+        Assert.Equal((TicketState.Ready, (string?)null), (Ticket(rig).State, Ticket(rig).BlockedBecause));
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_a_project_with_no_silence_line_waits_for_him_however_long_he_is_silent()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(clock: clock);
+        BlockedWithDefault(rig);
+
+        clock.Advance(TimeSpan.FromDays(30));
+
+        Assert.Empty(rig.Pipeline!.SilenceTick());
+        Assert.Null(rig.Claim());
+        Assert.NotNull(Ticket(rig).BlockedBecause);
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_kit_acts_once_on_a_block_so_a_triage_that_leaves_it_blocked_starts_no_loop()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(corpus: SilenceCorpus, clock: clock);
+        BlockedWithDefault(rig);
+        clock.Advance(TimeSpan.FromHours(24));
+        Assert.Single(rig.Pipeline!.SilenceTick());
+
+        // The triage reports nothing for the ticket, so it stays blocked on the same question.
+        Assert.Equal(200, rig.Routes.Finished(rig.Claim()!.Token, Json(new { status = "finished", bundles = Array.Empty<object>() })).Status);
+        Assert.NotNull(Ticket(rig).BlockedBecause);
+
+        clock.Advance(TimeSpan.FromDays(3));
+        Assert.Empty(rig.Pipeline.SilenceTick());
+        Assert.Null(rig.Claim());
+    }
+
+    [Fact]
+    public void BEH_TICKET_10_a_ticket_he_has_replied_on_is_not_silent_and_kit_does_not_act_on_its_default()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(corpus: SilenceCorpus, clock: clock);
+        BlockedWithDefault(rig);
+        rig.Router.Route("POST", "/api/projects/demo/tickets/list-sorting/comments", body: Json(new { body = "oldest first" }));
+        var replyTriage = rig.Claim();
+        Assert.NotNull(replyTriage);
+
+        clock.Advance(TimeSpan.FromDays(2));
+
+        Assert.Empty(rig.Pipeline!.SilenceTick());
+    }
+
+    [Theory]
+    [InlineData("# kit:silence 24\n", 24)]
+    [InlineData("#kit:silence 1\n", 1)]
+    [InlineData("# kit:silence 720\n", 720)]
+    [InlineData("# kit:silence 0\n", null)]
+    [InlineData("# kit:silence 721\n", null)]
+    [InlineData("# kit:silence soon\n", null)]
+    [InlineData("# kit:silence -3\n", null)]
+    [InlineData("# kit:silenced 24\n", null)]
+    [InlineData("# kit:repo a/b@dev\n", null)]
+    public void BEH_TICKET_10_the_silence_line_is_a_whole_number_of_hours_from_1_to_720_and_anything_else_is_off(string corpus, int? hours)
+    {
+        Assert.Equal(hours is { } h ? TimeSpan.FromHours(h) : null, SilenceDirective.Read(corpus));
+    }
+
     [Fact]
     public void BEH_TICKET_4_a_ready_ticket_goes_to_technical_design_then_to_implementation_in_that_order()
     {
