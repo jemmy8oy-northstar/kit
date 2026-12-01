@@ -871,6 +871,16 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "links the id in a card the agent shows with show_note" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "splits text around the known ids only" }
   ],
+  "BEH-CHAT-19": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with an item in hand, the chat-in-hand block shows its board column as text next to its id" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "each column is labelled as the board names it" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a pending item with no schedule place reads Queue, and a built one Done, as the board names them" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "Approve in the chat brings up the next item with its own label, with no reload" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "Undo after Approve puts the previous label back" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "Skip to next item shows the label of the next item in hand, not the skipped one" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing in hand, no state label is shown" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the state is shown as words, so it reads without colour" }
+  ],
   "BEH-CHAT-16": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "shows Kit’s line under a reply that stopped for length, and none under a whole one" },
     { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_reply_the_model_stopped_for_length_is_marked_truncated_and_a_whole_one_is_not" },
