@@ -38,6 +38,24 @@ public class RunnerScriptTests
     }
 
     [Fact]
+    public void The_agents_home_and_temp_are_on_the_runs_scratch_disk_not_the_small_home_volume()
+    {
+        // claude-code-bot#151: an SDK or browser installed under a 512Mi home evicted the pod, and the run was lost.
+        using var rig = new Rig();
+        rig.EntrypointStubs(Plain, claudeExit: 0);
+
+        var r = rig.Entrypoint(new());
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var seen = rig.ClaudeEnv();
+        var work = Path.GetFullPath(rig.Work) + Path.DirectorySeparatorChar;
+        Assert.StartsWith(work, seen["HOME"]);
+        Assert.StartsWith(work, seen["TMPDIR"]);
+        Assert.NotEqual(seen["HOME"], seen["TMPDIR"]);
+        Assert.Empty(Directory.GetFileSystemEntries(rig.Work).Where(p => Path.GetFileName(p).StartsWith("run.", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void Without_the_OAuth_token_a_parent_token_is_dropped_so_it_cannot_leak_into_a_proxied_run()
     {
         using var rig = new Rig();
@@ -1020,6 +1038,9 @@ public class RunnerScriptTests
             {
                 ["PATH"] = Path_,
                 ["HOME"] = Home,
+                // The run moves HOME onto its scratch disk, so the fixture's stand-in for GitHub (a url.insteadOf in
+                // the rig's .gitconfig, see BundleStubs) is named directly: production's home holds no git config.
+                ["GIT_CONFIG_GLOBAL"] = System.IO.Path.Combine(Home, ".gitconfig"),
                 ["KIT_WORK_DIR"] = Work,
                 ["KIT_RUN_ID"] = "r1",
                 ["KIT_URL"] = "http://kit.test/kit",
