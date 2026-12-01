@@ -165,8 +165,17 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             // claude-code-bot#151: a red head is a run's to fix, like a conflict.
             + @"|the fix run failed|its tests still fail )");
 
+    // claude-code-bot#151: a context, spec or build run lost every time it ran. Its runner died each time, so the ticket's
+    // own work is what kills it, and each try held the pool for a whole lease (150 minutes) with nothing to show. Measured
+    // 2026-12-01: tab-row-scroll-lock was lost 10 times from 11-28 to 11-30, re-armed by every restart and every usage-limit
+    // reset. Such a ticket is still planned, so a reply wakes its triage; it waits for that instead. A lost TEST run is
+    // still retried: it is capped at 30 minutes, and a built ticket has no reply path out of a block.
+    private static readonly System.Text.RegularExpressions.Regex LostEveryTime =
+        new(@"^the (context|spec|build) run failed \(lost\), \d+ runs in a row$");
+
     /// <summary>BEH-ORCH-19: whether <paramref name="because"/> is a block a run made rather than one that needs a person.</summary>
-    public static bool Retryable(string? because) => because is not null && RetryableBlock.IsMatch(because);
+    public static bool Retryable(string? because) =>
+        because is not null && RetryableBlock.IsMatch(because) && !LostEveryTime.IsMatch(because);
 
     // BEH-ORCH-21: until when no run is handed to the pool, because a run ended on the subscription's usage limit, which is
     // the whole account's. Null when not paused. Not a column of its own: the failed run's record carries the reset time,
