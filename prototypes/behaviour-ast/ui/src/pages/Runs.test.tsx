@@ -122,7 +122,7 @@ describe('Runs', () => {
     expect(items[2]).not.toHaveTextContent('Failed:')
   })
 
-  it('sums an item\'s runs into one row and leaves out a run with no item (BEH-ORCH-6)', async () => {
+  it('BEH-ORCH-6 shows one row per work item with its runs, tokens and cost summed, and a triage run joins no row', async () => {
     mockApi({
       capUsd: 5,
       runs: [
@@ -138,6 +138,23 @@ describe('Runs', () => {
     expect(rows[0]).toHaveTextContent('kit · list-sorting')
     expect(rows[0]).toHaveTextContent('2 runs · 300 tokens · $0.35')
     expect(within(screen.getByRole('list', { name: 'Agent runs' })).getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('BEH-ORCH-6 shows a row for an item whose runs total zero or are not yet recorded, without crashing the page', async () => {
+    mockApi({
+      capUsd: 5,
+      runs: [
+        { ...run, id: 'z', workItem: 'empty-item', costUsd: 0, inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 },
+        { ...run, id: 'q', workItem: 'empty-item', status: 'running', ended: null, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 },
+      ],
+    })
+    renderRuns()
+
+    const rows = within(await screen.findByRole('list', { name: 'Cost by work item' })).getAllByRole('listitem')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent('kit · empty-item')
+    expect(rows[0]).toHaveTextContent('2 runs · 0 tokens · $0.00')
+    expect(rows[0]).not.toHaveTextContent('NaN')
   })
 
   it('shows no by-item section when no run has an item (BEH-ORCH-6)', async () => {
