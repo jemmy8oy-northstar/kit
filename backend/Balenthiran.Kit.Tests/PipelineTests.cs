@@ -1063,6 +1063,24 @@ public class PipelineTests
         Assert.Equal((WorkItemStatus.Stopped, "Decision for a person: which sort order"), (rig.Pipeline.Items().Single(i => i.Slug == "other").Status, rig.Pipeline.Items().Single(i => i.Slug == "other").StoppedBecause));
     }
 
+    [Fact]
+    public void BEH_ORCH_19_after_a_restart_a_build_lost_every_time_stays_blocked_and_holds_no_runner()
+    {
+        // claude-code-bot#151: tab-row-scroll-lock was lost 10 times in 3 days, re-armed at each restart, each loss a
+        // 150-minute lease of the only runner.
+        const string because = "the build run failed (lost), 3 runs in a row";
+        var store = new MemoryTicketStore();
+        store.Save(Seeded("list-sorting", TicketState.Planned) with { BlockedBecause = because });
+        using var rig = new Rig(tickets: store);
+
+        rig.Pipeline!.Resume();
+
+        Assert.Null(rig.Claim());
+        Assert.Equal(because, store.Read("demo").Single(t => t.Slug == "list-sorting").BlockedBecause);
+        var item = Assert.Single(rig.Pipeline.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((WorkItemStatus.Stopped, because), (item.Status, item.StoppedBecause));
+    }
+
     [Theory]
     [InlineData("the build run failed", true)]
     [InlineData("the spec run left the bundle unchanged", true)]
@@ -1071,6 +1089,12 @@ public class PipelineTests
     [InlineData("the review run failed", false)]
     [InlineData("the project's tests failed at abc1234", true)]
     [InlineData("the build run failed (claude exit 1), 3 runs in a row", true)]
+    // claude-code-bot#151: lost every time means the ticket's own work kills its runner; it waits for a reply instead.
+    [InlineData("the build run failed (lost), 3 runs in a row", false)]
+    [InlineData("the spec run failed (lost), 3 runs in a row", false)]
+    [InlineData("the context run failed (lost), 3 runs in a row", false)]
+    [InlineData("the build run failed (lost)", true)]
+    [InlineData("the build run failed (claude exit 1)", true)]
     [InlineData("the spec run wrote no test plan", false)]
     [InlineData("its pull request was not merged: conflict", false)]
     [InlineData("the conflict-resolution run failed", true)]
