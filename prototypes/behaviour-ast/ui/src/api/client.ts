@@ -330,6 +330,14 @@ export function setPromote(project: string, promote: boolean): Promise<WriteResu
 }
 
 /**
+ * Switch Kit's pipeline on or off for a project (BEH-ORCH-15): named, not toggled. It writes the
+ * `# kit:pipeline on|off` line in the project's own corpus. Operator only.
+ */
+export function setPipeline(project: string, pipeline: boolean): Promise<WriteResult> {
+  return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/pipeline`, { pipeline })
+}
+
+/**
  * Choose what the agent does when this project's specs conflict (BEH-CONFLICT-2): named, not
  * toggled. `ask` and `wait` write the `# kit:conflicts` line in the project's own corpus; `build`,
  * the default, removes it. Operator only.

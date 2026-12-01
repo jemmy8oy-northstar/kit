@@ -15,7 +15,7 @@ namespace Balenthiran.Kit.Services;
 /// notes a triage has sorted is kept in the store (BEH-ORCH-8), so that triage reads only the notes still unsorted.
 /// </summary>
 /// <param name="owner">Whose runs these are: the operator's, as only he leaves notes.</param>
-/// <param name="projects">The only projects whose notes are triaged (<c>KIT_PIPELINE_PROJECTS</c>); null is every project.</param>
+/// <param name="projects">The starting values of the per-project switch (<c>KIT_PIPELINE_PROJECTS</c>, BEH-ORCH-15): a project with no <c># kit:pipeline</c> line is on when named here; null is every project.</param>
 /// <param name="pulls">Opens a built item's pull request; null stops a built item, saying Kit cannot open one.</param>
 /// <param name="scheduled"><c>KIT_PIPELINE_SCHEDULED</c> (BEH-ORCH-4): also start the agent's scheduled cards at spec, one per project at a time. Off by default: each starts runs on the owner's subscription.</param>
 /// <param name="merger">Merges a built item's pull request once its checks pass (BEH-ORCH-10); null stops such an item, saying Kit cannot merge.</param>
@@ -228,13 +228,50 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         }
     }
 
+    private static readonly System.Text.RegularExpressions.Regex ProjectLine = new(
+        $@"^#[{CorpusParser.Ws}]*kit:project[{CorpusParser.Ws}]+([a-z0-9-]+)[{CorpusParser.Ws}]*\z", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// BEH-ORCH-15: whether the pipeline is on for <paramref name="app"/>. The switch is the <c># kit:pipeline on|off</c>
+    /// line in the app's PROJECT's primary file (a secondary file carries <c># kit:project &lt;name&gt;</c>; an app with none is
+    /// its own project). With no line, the starting value: on when <c>projects</c> names the app or is unset. A corpus that
+    /// cannot be read leaves the starting value too, and says so.
+    /// </summary>
+    private bool On(string app)
+    {
+        try
+        {
+            var project = app;
+            foreach (var line in corpora.ReadText(app).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
+            {
+                if (ProjectLine.Match(line) is { Success: true } m)
+                {
+                    project = m.Groups[1].Value;
+                    break;
+                }
+            }
+
+            var src = project == app ? corpora.ReadText(app) : corpora.ReadText(project);
+            if (PipelineDirective.Read(src) is { } on)
+            {
+                return on;
+            }
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: reading {app}'s pipeline switch threw {e.GetType().Name}; using the starting value");
+        }
+
+        return PipelineDirective.StartsOn(projects, app);
+    }
+
     /// <summary>
     /// A note was left on <paramref name="app"/>: queue a triage of its notes, unless one is already queued (that
-    /// one will read this note too), then start whatever may start. A project not in <c>projects</c> queues nothing.
+    /// one will read this note too), then start whatever may start. A project whose pipeline is off queues nothing.
     /// </summary>
     public void NoteLeft(string app)
     {
-        if (projects is not null && !projects.Contains(app))
+        if (!On(app))
         {
             return;
         }
@@ -276,7 +313,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
         lock (gate)
         {
-            foreach (var app in recorded.Where(a => projects is null || projects.Contains(a)))
+            foreach (var app in recorded.Where(On))
             {
                 bool waiting;
                 try
@@ -301,7 +338,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
     /// <summary>
     /// BEH-ORCH-11: reloads the open tickets as work items, so a restart does not lose them. A ticket whose project is
-    /// not in <c>projects</c>, whose bundle cannot be read, or which the pipeline already holds is left out. A store that
+    /// whose pipeline is off, whose bundle cannot be read, or which the pipeline already holds is left out. A store that
     /// cannot be read resumes none. Starts nothing itself: <see cref="Resume"/> does that once everything is loaded.
     /// </summary>
     private void ResumeTickets()
@@ -321,7 +358,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         {
             foreach (var ticket in open)
             {
-                if ((projects is not null && !projects.Contains(ticket.Project)) || items.Any(i => i.Project == ticket.Project && i.Slug == ticket.Slug))
+                if (!On(ticket.Project) || items.Any(i => i.Project == ticket.Project && i.Slug == ticket.Slug))
                 {
                     continue;
                 }
@@ -1670,7 +1707,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     /// </summary>
     public void ScheduleChanged(string app)
     {
-        if (!scheduled || (projects is not null && !projects.Contains(app)))
+        if (!scheduled || !On(app))
         {
             return;
         }
@@ -1699,7 +1736,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             IEnumerable<string> apps;
             try
             {
-                apps = projects ?? (IEnumerable<string>)ticketStore.Open().Select(t => t.Project).Distinct(StringComparer.Ordinal).ToList();
+                apps = ticketStore.Open().Select(t => t.Project).Distinct(StringComparer.Ordinal).Where(On).ToList();
             }
             catch (Exception e)
             {
@@ -1801,7 +1838,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     private bool QueueScheduled(string app)
     {
         if (!scheduled
-            || (projects is not null && !projects.Contains(app))
+            || !On(app)
             || items.Any(i => i.Project == app && i.Stage == PipelineStage.Triage && i.Status == WorkItemStatus.Queued)
             || items.Any(i => i.Project == app && scheduledSlugs.Contains((app, i.Slug)) && i.Status is WorkItemStatus.Queued or WorkItemStatus.Running))
         {
@@ -1889,7 +1926,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             IEnumerable<string> apps;
             try
             {
-                apps = projects ?? (IEnumerable<string>)corpora.Corpora();
+                apps = corpora.Corpora().Where(On).ToList();
             }
             catch (Exception e)
             {
@@ -2441,7 +2478,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     /// <summary>
     /// BEH-ORCH-16 slice 3: <paramref name="author"/> replied <paramref name="body"/> on <paramref name="app"/>'s ticket
     /// <paramref name="slug"/>. The reply goes on its thread; on a blocked ticket the first agent can still change, it
-    /// wakes a triage, as a note does, which reads it and updates the ticket. A project not in <c>projects</c> wakes nothing.
+    /// wakes a triage, as a note does, which reads it and updates the ticket. A project whose pipeline is off wakes nothing.
     /// </summary>
     public Reply Replied(string app, string slug, string author, string body)
     {
@@ -2465,7 +2502,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             }
             if (ticket.BlockedBecause is null
                 || ticket.State is not (TicketState.New or TicketState.Ready or TicketState.Planned)
-                || (projects is not null && !projects.Contains(app)))
+                || !On(app))
             {
                 return Reply.Commented;
             }

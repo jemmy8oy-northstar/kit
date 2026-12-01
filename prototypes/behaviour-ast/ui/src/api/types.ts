@@ -119,6 +119,11 @@ export interface ProjectSummary {
    */
   promote?: 'self'
   /**
+   * Whether Kit's agents work this project (BEH-ORCH-15): its primary file's `# kit:pipeline on|off`,
+   * else the starting value from KIT_PIPELINE_PROJECTS. `true` when on; absent, never false, when off.
+   */
+  pipeline?: boolean
+  /**
    * `"maintained"` when the project is kept going, not worked towards (BEH-NARR-2): its primary
    * file carries `# kit:goal maintained`. Absent, never false or null, otherwise.
    */
