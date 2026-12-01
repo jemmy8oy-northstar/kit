@@ -40,6 +40,16 @@ public sealed class PipelineSilence(Pipeline pipeline, TimeSpan? interval = null
                 {
                     await Console.Error.WriteLineAsync($"kit: the pipeline's goal driver failed — {e.GetType().Name}");
                 }
+
+                // BEH-ORCH-13: the scheduled review, the one timed job (BEH-ORCH-3's exception); each project's own cadence line is its switch.
+                try
+                {
+                    pipeline.ReviewTick();
+                }
+                catch (Exception e)
+                {
+                    await Console.Error.WriteLineAsync($"kit: the pipeline's scheduled review look failed — {e.GetType().Name}");
+                }
             }
         }
         catch (OperationCanceledException)
