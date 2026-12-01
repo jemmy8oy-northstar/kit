@@ -21,5 +21,6 @@ Test plan:
 - BEH-ADJ-2: an owner-defined behaviour on the same thing replaces the assumed line; the assumed line is gone, not kept beside it.
 - BEH-ADJ-2: the supersession reports no conflict:BothSides, so it is not treated as a BEH-RESOLVE-2 conflict.
 - BEH-ADJ-2: an assumed behaviour with no owner behaviour on it is still reported review:Assumed and is not dropped.
+- BEH-ADJ-2: the merged assumed behaviour is also flagged unreviewed, as BEH-ADJ-1 flags an inference, so it stays in the review queue until the owner decides.
 - BEH-ADJ-2: the card has a test mapping in kit.tests.json naming the C# test, so `kit check kit` passes.
 - BEH-ADJ-2: the kit-ui.beh card with the same id keeps its own mapping in kit-ui.tests.json, unchanged by this work item.
