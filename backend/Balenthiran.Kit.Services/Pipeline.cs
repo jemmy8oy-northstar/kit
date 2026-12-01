@@ -1384,6 +1384,13 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             ? (TrainPrefix + SplitRepoAt(repoAt).Base, t.Riders.Select(r => r.Url).ToList())
             : null;
 
+    // BEH-ORCH-18: the work item a train's test run is shown under in Runs, "train: <slug>, <slug>, …" for the tickets riding it,
+    // lead first; null when the ticket leads no train that is out for testing. Called with the gate held.
+    private string? TrainWorkItem((string App, string Slug) lead, string repoAt) =>
+        trains.TryGetValue(repoAt, out var t) && t.Lead == lead && !t.Passed
+            ? "train: " + string.Join(", ", t.Riders.Select(r => r.Key.Slug))
+            : null;
+
     private static (string Repo, string Base) SplitRepoAt(string repoAt) =>
         (repoAt[..repoAt.LastIndexOf('@')], repoAt[(repoAt.LastIndexOf('@') + 1)..]);
 
@@ -2262,7 +2269,8 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             var test = item.Stage == PipelineStage.Test
                 ? TestCommandFor(item.Project, TrainLedBy((item.Project, item.Slug), repoAt)?.Branch ?? TriageStage.Branch(bundle.Slug), testing[(item.Project, item.Slug)])
                 : null;
-            return Enqueue(index, item, repoAt, text, [], bundle, test);
+            var shownAs = item.Stage == PipelineStage.Test ? TrainWorkItem((item.Project, item.Slug), repoAt) : null;
+            return Enqueue(index, item, repoAt, text, [], bundle, test, shownAs);
         }
 
         // BEH-ORCH-16 slice 3: his replies on blocked tickets first, so a long run of notes cannot crowd them out.
@@ -2324,7 +2332,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     }
 
     /// <summary>Hands a run of <paramref name="item"/>'s stage to the pool and records it; Stopped when the pool will not take it.</summary>
-    private WorkItem Enqueue(int index, WorkItem item, string repoAt, string task, IReadOnlyList<string> notes, ContextBundle? given, TestCommand? test = null)
+    private WorkItem Enqueue(int index, WorkItem item, string repoAt, string task, IReadOnlyList<string> notes, ContextBundle? given, TestCommand? test = null, string? shownAs = null)
     {
         // The merge job's run is the one that resolves a conflict, and Runs shows it so.
         // A fix run of a red head (claude-code-bot#151) is the merge job's too, and is shown as what it is.
@@ -2335,7 +2343,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         var now = (clock ?? TimeProvider.System).GetUtcNow();
         var token = AgentTokens.Mint();
         var run = runs.Create(owner, item.Project, Orchestrator.ModelFor(item.Stage, models, given?.Flag), AgentTokens.Hash(token), now,
-            item.Stage == PipelineStage.Triage ? null : item.Slug, stage);
+            item.Stage == PipelineStage.Triage ? null : shownAs ?? item.Slug, stage);
         try
         {
             pool.Enqueue(run, token, repoAt[..at], task, repoAt[(at + 1)..], Orchestrator.TurnsFor(item.Stage, turns ?? StageTurnSettings.Defaults), Orchestrator.SecondsFor(item.Stage), test);
