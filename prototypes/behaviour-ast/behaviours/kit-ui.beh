@@ -1777,6 +1777,7 @@ behaviour BEH-ORCH-13 "A stronger model reviews the pipeline on a timer the user
   contract my assumption (built): the timer is the pipeline's existing 10-minute look (PipelineSilence), the one timed job BEH-ORCH-3 allows. A project is due when no review run (stage review, work item "scheduled-review") has started within its period, read from the run store so a restart does not start one early
   contract my assumption (built): a review run that fails still counts as that period's run, so a broken runner cannot loop a review every ten minutes
   contract my assumption (built): the review runs on the review model (opus), is given the project's open tickets in its task, and writes each finding as a note (from: agent) appended to the project's notes file and committed straight to the base branch; it changes no code, spec or test and opens no pull request. Ticket age is not stored, so "neglected" is judged from state: blocked, stopped, or still new, ready or planned
+  contract known cost (claude-code-bot#151): notes pushed by a run do not wake triage, as a note left through Kit does. The review's findings are triaged at the next restart or with the next note he leaves, so they wait rather than being lost
 
 behaviour BEH-ORCH-14 "A run that outlives its time limit fails and frees its runner, so one hung run cannot hold the pipeline"
   in FEAT-AGENT-PIPELINE
