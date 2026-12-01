@@ -1204,3 +1204,9 @@ Let’s streamline the ui the top nav bar doesn’t need to have global epics an
 Streamline it. Also those two buttons can be inline with the menu.
 
 Then when in a project view the tabs can be inline with the project name, maybe we could even use a menu or a burger to make this better ux in mobile.
+
+## 2026-12-01 23:05Z
+
+<!-- from: note-button -->
+
+Notifications is a feature for me this should be visible in the new top level menu (but not for other users)
