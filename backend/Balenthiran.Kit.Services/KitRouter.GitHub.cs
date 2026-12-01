@@ -238,6 +238,30 @@ public sealed partial class KitRouter
         }
     }
 
+    /// <summary>
+    /// <c>GET /api/github/lovable-repos</c> (BEH-LOVABLE-1): the repos onboarding can start from, read with the
+    /// caller's own installation. No link answers 404 as the health route does; a GitHub that cannot be read
+    /// says so in <c>gitHubError</c>, never as an empty list.
+    /// </summary>
+    private KitResponse LovableReposOf(string? who)
+    {
+        if (userProjects is null || who is null || users is null || LinkOf(who) is not { } link)
+        {
+            return Json(404, new ApiError { Error = "no-github", Reason = "no GitHub is connected for this session, so there is no repo of yours to read" });
+        }
+
+        try
+        {
+            // Sync over async, as Commit does: the host has no synchronisation context to deadlock on.
+            var found = userProjects.LovableReposAsync(link.Installation, link.Account).GetAwaiter().GetResult();
+            return Json(200, new LovableRepoList { Repos = found.Select(r => new LovableRepo { FullName = r.FullName, Url = r.Url, PushedAt = r.PushedAt }).ToList() });
+        }
+        catch (GitHubReadException e)
+        {
+            return Json(200, new LovableRepoList { Repos = [], GitHubError = e.Message });
+        }
+    }
+
     private DateTimeOffset Now() => (clock ?? TimeProvider.System).GetUtcNow();
 
     /// <summary><c>expires.signature</c>: names no one, but only verifies for the user it was made for.</summary>
