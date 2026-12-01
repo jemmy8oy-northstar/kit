@@ -1144,6 +1144,48 @@ public class PipelineTests
         Assert.Equal(WorkItemStatus.Done, Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting").Status);
     }
 
+    // A spec flagged and revised by its review: the build run is given a bundle carrying both lines.
+    private static PoolClaim SpeccedAndRevised(Rig rig)
+    {
+        rig.FinishWith(Triaged(rig), new { slug = "list-sorting", text = Specced("list-sorting", flag: "two cards may conflict") });
+        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = Specced("list-sorting", flag: "two cards may conflict").Replace("Cards:", "Review: revised — build the first card\nCards:") });
+        var build = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the implement stage", build.Task);
+        return build;
+    }
+
+    [Fact]
+    public void A_build_that_raises_a_new_flag_is_reviewed_though_the_spec_review_line_is_still_in_its_bundle()
+    {
+        // claude-code-bot#151, kit#964: implement stopped before any code with a new high flag and kept the design
+        // review's line; the pipeline opened a pull request of the bundle alone.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting", flag: "stopped before any code: the card waits on another (level: high)").Replace("Cards:", "Review: revised — build the first card\nCards:") });
+
+        Assert.Empty(rig.Pulls.Asked);
+        var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Review, PipelineStage.Implement), (item.Stage, item.ReviewedStage));
+        var review = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the review stage", review.Task);
+        Assert.DoesNotContain("Review: revised — build the first card", review.Task);
+        Assert.Contains("A Review line already in the file answered an earlier flag: replace it", review.Task);
+    }
+
+    [Fact]
+    public void A_build_that_keeps_the_reviewed_flag_opens_its_pull_request_without_another_review()
+    {
+        // The other side of the seam: the flag the spec review already answered is not reviewed twice.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting", flag: "two cards may conflict").Replace("Cards:", "Review: revised — build the first card\nCards:") });
+
+        Assert.Contains("Review: revised — build the first card", Assert.Single(rig.Pulls.Asked).Body);
+        Assert.Equal(WorkItemStatus.Done, Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting").Status);
+    }
+
     [Fact]
     public void A_pull_request_github_would_not_open_or_kit_cannot_open_stops_the_built_item_with_the_reason()
     {
