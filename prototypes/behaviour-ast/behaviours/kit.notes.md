@@ -1210,3 +1210,9 @@ Then when in a project view the tabs can be inline with the project name, maybe 
 <!-- from: note-button -->
 
 Notifications is a feature for me this should be visible in the new top level menu (but not for other users)
+
+## 2026-12-01 23:06Z
+
+<!-- from: note-button -->
+
+The pipelines view needs to be streamlined currently it is just so much text. Not process able at all would be good to see some graphic maybe each stage as bubble or something a ball idk with this size or colour changing by pressure idk just an idea. Not clear at all what is going on atm
