@@ -152,11 +152,14 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     private readonly Dictionary<(string App, string Slug), int> tries = [];
 
     // BEH-ORCH-19: a block a run made, not a decision: the run failed or was lost, changed nothing, or reported no bundle; or
-    // a test run failed or was lost. Resume tries such a ticket again rather than waiting for a reply. Not a review run's: a
-    // ticket comes back at the state it reached, so its review would not be what ran again. A genuinely red pull request is
-    // tested once more per restart; a built ticket has no other way out of a block (a reply wakes only new, ready, planned).
+    // a test run failed or was lost. Resume tries such a ticket again rather than waiting for a reply. A genuinely red pull
+    // request is tested once more per restart; a built ticket has no other way out of a block (a reply wakes only new, ready,
+    // planned). claude-code-bot#151: a review RUN that failed is retried too (its verdict is never "the review run failed").
+    // The ticket comes back at the state it reached, so its stage runs again and is reviewed again: one more run, where
+    // before it stayed blocked for good. Measured 2026-12-01: four tickets were blocked on 2026-11-25 13:31Z when every run
+    // failed within seconds (an outage before usage limits were told apart), and had stayed blocked since.
     private static readonly System.Text.RegularExpressions.Regex RetryableBlock =
-        new(@"^(the (context|spec|build|design|implement) run (failed|left the bundle unchanged|reported no bundle for its work item)|the project's tests failed at |the test run was lost"
+        new(@"^(the (context|spec|build|design|implement|review) run (failed|left the bundle unchanged|reported no bundle for its work item)|the project's tests failed at |the test run was lost"
             // claude-code-bot#151: a conflict is dev moving under the branch, not a decision; its resolve run may now succeed.
             + @"|the conflict-resolution run failed|its pull request was not merged: (it has a conflict with its base branch|it still conflicts with its base|its base kept moving)"
             // claude-code-bot#151: a red head is a run's to fix, like a conflict.
@@ -168,7 +171,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     // reset. Such a ticket is still planned, so a reply wakes its triage; it waits for that instead. A lost TEST run is
     // still retried: it is capped at 30 minutes, and a built ticket has no reply path out of a block.
     private static readonly System.Text.RegularExpressions.Regex LostEveryTime =
-        new(@"^the (context|spec|build|design|implement) run failed \(lost\), \d+ runs in a row$");
+        new(@"^the (context|spec|build|design|implement|review) run failed \(lost\), \d+ runs in a row$");
 
     /// <summary>BEH-ORCH-19: whether <paramref name="because"/> is a block a run made rather than one that needs a person.</summary>
     public static bool Retryable(string? because) =>
@@ -1921,6 +1924,77 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         }
 
         return slug;
+    }
+
+    /// <summary>
+    /// BEH-ORCH-13: the one exception to the no-timer rule (BEH-ORCH-3). For each project whose pipeline is on and whose
+    /// primary file has a <c># kit:review daily|every-two-days|weekly</c> line, queues one review run on the stronger model
+    /// (<see cref="StageModelSettings.Review"/>) when none has started within that period. No line is off, the default, and
+    /// starts nothing. The last review is read from the run store (a run of stage review named
+    /// <see cref="ScheduledReviewStage.WorkItem"/>), so a restart does not start another early. The run writes notes on the
+    /// project and changes no code; nothing waits on its end. Returns the projects a run was queued for.
+    /// </summary>
+    public IReadOnlyList<string> ReviewTick()
+    {
+        var queued = new List<string>();
+        lock (gate)
+        {
+            if (Holding())
+            {
+                return queued;
+            }
+
+            IReadOnlyList<string> apps;
+            IReadOnlyList<IAgentRun> before;
+            try
+            {
+                apps = corpora.Corpora().Where(On).ToList();
+                before = runs.List();
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"kit: listing the projects for the scheduled review threw {e.GetType().Name}");
+                return queued;
+            }
+
+            var now = Now;
+            foreach (var app in apps)
+            {
+                try
+                {
+                    if (ReviewDirective.Period(ReviewDirective.Read(corpora.ReadText(app))) is not { } period
+                        || before.Any(r => r.Project == app && r.Stage == "review" && r.WorkItem == ScheduledReviewStage.WorkItem && now - r.Started < period)
+                        || RepoAtOf(app) is not { } repoAt)
+                    {
+                        continue;
+                    }
+
+                    var (repo, branch) = SplitRepoAt(repoAt);
+                    var open = OpenTickets(app).Where(t => t.State != TicketState.Merged).ToList();
+                    var task = ScheduledReviewStage.BuildTask(app, corpora.RelativeNotesPath(app), branch, now, open);
+                    var token = AgentTokens.Mint();
+                    var run = runs.Create(owner, app, models.Review, AgentTokens.Hash(token), now, ScheduledReviewStage.WorkItem, "review");
+                    try
+                    {
+                        pool.Enqueue(run, token, repo, task, branch, Orchestrator.TurnsFor(PipelineStage.Review, turns ?? StageTurnSettings.Defaults), null, null);
+                    }
+                    catch (Exception e)
+                    {
+                        Console.Error.WriteLine($"kit: queuing {app}'s scheduled review threw {e.GetType().Name}");
+                        runs.SetStatus(run.Id, AgentRunStatus.Failed, now);
+                        continue;
+                    }
+
+                    queued.Add(app);
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine($"kit: the scheduled review could not read {app} ({e.GetType().Name})");
+                }
+            }
+        }
+
+        return queued;
     }
 
     /// <summary>

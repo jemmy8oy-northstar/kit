@@ -1763,7 +1763,6 @@ behaviour BEH-ORCH-13 "A stronger model reviews the pipeline on a timer the user
   source defined kit-ui.notes.md#2026-11-07-0132
   review approved
   priority 4
-  pending
   actor engineer
   when opens page:KitSettings
   then sees region:KitMain
@@ -1773,6 +1772,12 @@ behaviour BEH-ORCH-13 "A stronger model reviews the pipeline on a timer the user
   contract my assumption: it has its own switch, off until he turns it on, because it spends his subscription, as each BEH-ORCH-11 job does
   contract his answer (kit-ui.notes.md#2026-11-15-1251): "Yes, on Settings as its own row, next to the pipeline. The cadence can be set per project."
   contract my assumption: the row lists each project with its own cadence (off, daily, every two days, weekly), and every project starts off
+  contract my assumption (built): the cadence is a "# kit:review off|daily|every-two-days|weekly" line in the project's primary file, like kit:depth; no line is off. Settings → the project's Scheduled review row writes it (POST /api/projects/<app>/review, operator only) and each project's own Settings page shows its own row, as the Pipeline row does
+  contract my assumption (built): the review needs the project's pipeline on as well as a cadence, because it is part of the pipeline
+  contract my assumption (built): the timer is the pipeline's existing 10-minute look (PipelineSilence), the one timed job BEH-ORCH-3 allows. A project is due when no review run (stage review, work item "scheduled-review") has started within its period, read from the run store so a restart does not start one early
+  contract my assumption (built): a review run that fails still counts as that period's run, so a broken runner cannot loop a review every ten minutes
+  contract my assumption (built): the review runs on the review model (opus), is given the project's open tickets in its task, and writes each finding as a note (from: agent) appended to the project's notes file and committed straight to the base branch; it changes no code, spec or test and opens no pull request. Ticket age is not stored, so "neglected" is judged from state: blocked, stopped, or still new, ready or planned
+  contract known cost (claude-code-bot#151): notes pushed by a run do not wake triage, as a note left through Kit does. The review's findings are triaged at the next restart or with the next note he leaves, so they wait rather than being lost
 
 behaviour BEH-ORCH-14 "A run that outlives its time limit fails and frees its runner, so one hung run cannot hold the pipeline"
   in FEAT-AGENT-PIPELINE
@@ -1904,7 +1909,8 @@ behaviour BEH-ORCH-19 "A run that failed, was lost or changed nothing is tried a
   contract measured 2026-11-20: a ticket was blocked by the first run of its stage that failed, was lost or left its bundle unchanged, and only a reply from him unblocked it. Several were blocked within four minutes of each other on 2026-11-16 and had stayed blocked since
   contract my assumption: a context, spec, build or review run that fails, is lost, reports no bundle or leaves the bundle unchanged is queued at the same stage again, up to 2 more times. After the third the ticket is blocked, and the block says where the last run stopped and how many ran: "the build run failed (claude exit 1), 3 runs in a row"
   contract my assumption: a lost test run says nothing about the tests, so its ticket goes back to built and the merge job tests it again, rather than being blocked as "tests failed". After 3 lost in a row it is blocked, "the test run was lost, 3 runs in a row". A train whose test run was lost is built again; its riders are not sent the single way
-  contract my assumption: when Kit starts, a ticket blocked by a context, spec or build run (it failed, changed nothing or reported no bundle) or by a test run (failed or lost) gets one more go, with a comment saying so. A ticket blocked for a person to decide stays blocked until he replies. A review run's block is not retried, as the ticket comes back at the state it reached and its review would not be what ran
+  contract my assumption: when Kit starts, a ticket blocked by a context, spec or build run (it failed, changed nothing or reported no bundle) or by a test run (failed or lost) gets one more go, with a comment saying so. A ticket blocked for a person to decide stays blocked until he replies
+  contract my assumption (claude-code-bot#151, 2026-12-01): a review RUN that failed, was lost or left the bundle unchanged is retried at a restart too; a review's verdict is never worded that way. The ticket comes back at the state it reached, so its stage runs again and is reviewed again: one more run, where before it stayed blocked for good. Measured: four tickets blocked on 2026-11-25 13:31Z, when every run failed within seconds, had no way back
   contract known cost: a pull request whose tests really fail is tested once more at each restart, and each release is a restart. A built ticket has no other way out of a block, as a reply wakes only new, ready and planned tickets
   contract my assumption: when Kit starts, a run that has been going since more than a lease before the start is counted lost at once, instead of getting a fresh lease from each restart. Each release restarts Kit, so runs days old stayed "running since before Kit last started" on Runs → Now
   contract built (Pipeline.TryAgain, Pipeline.Retryable, RunnerPool.Forgotten): retries are counted in memory per ticket and reset when a run moves it on

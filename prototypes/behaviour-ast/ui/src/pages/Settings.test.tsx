@@ -315,6 +315,33 @@ describe('Pipeline switch (BEH-ORCH-15)', () => {
   })
 })
 
+describe('Scheduled review (BEH-ORCH-13)', () => {
+  const james = { required: true, signedIn: true, accounts: true, user: 'james', operator: true }
+  const projects = [
+    { app: 'kit', project: 'kit', reviewCadence: 'weekly' },
+    { app: 'snip-it', project: 'snip-it' },
+  ]
+
+  it('BEH-ORCH-13: opening the settings page (KitSettings) shows the scheduled review row in KitMain, with this project\'s own cadence, off for a new project', async () => {
+    vi.stubGlobal('fetch', server([james], undefined, projects).fn)
+    render(<SignIn>{projectPage}</SignIn>)
+    expect(await screen.findByRole('heading', { name: 'Scheduled review' })).toBeInTheDocument()
+    const select = await screen.findByRole('combobox', { name: 'snip-it: scheduled review' })
+    expect(select).toHaveValue('off')
+    expect(screen.queryByRole('combobox', { name: 'kit: scheduled review' })).not.toBeInTheDocument()
+    expect(Array.from((select as HTMLSelectElement).options).map((o) => o.text)).toEqual(['Off', 'Daily', 'Every two days', 'Weekly'])
+  })
+
+  it('BEH-ORCH-13: choosing a cadence posts it for that project alone, and says so', async () => {
+    const s = server([james], { status: 200, body: { app: 'snip-it' } }, projects)
+    vi.stubGlobal('fetch', s.fn)
+    render(<SignIn>{projectPage}</SignIn>)
+    fireEvent.change(await screen.findByRole('combobox', { name: 'snip-it: scheduled review' }), { target: { value: 'every-two-days' } })
+    expect(await screen.findByText('A stronger model will now review snip-it every two days.')).toBeInTheDocument()
+    expect(s.posted).toEqual([{ path: '/api/projects/snip-it/review', body: { cadence: 'every-two-days' } }])
+  })
+})
+
 describe('When specs conflict (BEH-CONFLICT-2)', () => {
   const james = { required: true, signedIn: true, accounts: true, user: 'james', operator: true }
   const projects = [

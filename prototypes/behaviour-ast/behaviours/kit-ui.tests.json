@@ -914,6 +914,14 @@
     { "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs", "title": "Reading_a_users_files_fetches_only_the_wanted_blobs_and_each_sha_once" },
     { "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs", "title": "A_file_read_that_times_out_or_a_repo_with_too_many_files_is_a_read_failure_not_a_crash" }
   ],
+  "BEH-ORCH-13": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx", "title": "BEH-ORCH-13: opening the settings page (KitSettings) shows the scheduled review row in KitMain, with this project's own cadence, off for a new project" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx", "title": "BEH-ORCH-13: choosing a cadence posts it for that project alone, and says so" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_a_project_with_no_review_line_is_off_and_starts_no_review" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_a_due_project_gets_one_review_run_on_the_stronger_model_and_not_another_within_its_period" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_the_review_task_asks_for_notes_and_changes_no_code" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_the_cadence_is_set_per_project_and_every_project_starts_off" }
+  ],
   "BEH-LOVABLE-1": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: opening the projects page (KitProjects) shows the onboarding entry in KitMain" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: with no Lovable repo found, the entry says so and that Lovable's GitHub sync must be on" },
@@ -1089,6 +1097,7 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_a_build_run_that_changed_nothing_is_run_again_and_a_good_one_then_opens_the_pull_request" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_with_no_retries_a_lost_build_run_blocks_at_once_and_says_it_was_lost" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_after_a_restart_a_ticket_a_run_blocked_is_tried_again_and_one_waiting_on_a_person_is_not" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_after_a_restart_a_ticket_a_failed_review_run_blocked_runs_its_stage_again" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_only_a_block_a_run_made_is_retryable" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_a_built_ticket_blocked_by_a_conflict_comes_back_after_a_restart_and_gets_a_resolve_run" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_a_lost_test_run_leaves_the_ticket_built_and_the_next_merge_look_tests_it_again" },

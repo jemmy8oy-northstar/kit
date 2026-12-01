@@ -77,5 +77,10 @@ public sealed class ProjectSummary : IProjectSummary
 
     bool IProjectSummary.Pipeline => Pipeline == true;
 
+    // BEH-ORCH-13: "daily", "every-two-days" or "weekly" when this project's primary file carries `# kit:review ...`; absent when off (the default).
+    [JsonPropertyOrder(16)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReviewCadence { get; init; }
+
     ICoverageSummary IProjectSummary.Coverage => Coverage;
 }

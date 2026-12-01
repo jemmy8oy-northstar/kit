@@ -1,5 +1,5 @@
 import type {
-  ActivityFeed, AgentRunList, Binding, BindResult, CompletionList, ConflictMode, DepthMode, FeatureSwitches, IdleItem, IdleSetting, NewBehaviour, NoteList, NoteOrigin, NoteResult, NotificationFeed, PipelineItemList, ProjectDetail, TicketList, ProjectListBody, WakeSetting,
+  ActivityFeed, AgentRunList, Binding, BindResult, CompletionList, ConflictMode, DepthMode, FeatureSwitches, IdleItem, IdleSetting, NewBehaviour, NoteList, NoteOrigin, NoteResult, NotificationFeed, PipelineItemList, ProjectDetail, ReviewCadence, TicketList, ProjectListBody, WakeSetting,
   LovableRepoList, PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
 } from './types'
 
@@ -340,6 +340,15 @@ export function setPromote(project: string, promote: boolean): Promise<WriteResu
  */
 export function setPipeline(project: string, pipeline: boolean): Promise<WriteResult> {
   return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/pipeline`, { pipeline })
+}
+
+/**
+ * Choose how often a stronger model reviews this project's pipeline (BEH-ORCH-13): named, not toggled.
+ * Any cadence but `off` writes the `# kit:review` line in the project's own corpus; `off`, the default,
+ * removes it. Operator only.
+ */
+export function setReviewCadence(project: string, cadence: ReviewCadence): Promise<WriteResult> {
+  return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/review`, { cadence })
 }
 
 /**
