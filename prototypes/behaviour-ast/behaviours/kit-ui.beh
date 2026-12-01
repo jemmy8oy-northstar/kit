@@ -1765,6 +1765,8 @@ behaviour BEH-ORCH-15 "The pipeline is switched on and off per project, and star
   contract his note (kit.notes.md#2026-11-15-1247): "Pipelines are run on projects independently. Pipeline can be switched on and off for individual projects. Let's start with all off but on for kit"
   contract my assumption: today the list is the KIT_PIPELINE_PROJECTS setting, which production sets to kit and kit-ui. This card moves it to a row per project on that project's Settings page, saved in Kit, with KIT_PIPELINE_PROJECTS read once as the starting values
   contract my assumption: "kit" means kit and kit-ui, which both live in the kit repo; every other project starts off
+  contract my assumption: the switch is a # kit:pipeline on|off line in the project's primary file, written from its Settings page like # kit:promote self, so each change is a commit he can see. No line means the starting value: on when KIT_PIPELINE_PROJECTS names the project (or it is unset), else off
+  contract built (PipelineDirective, Pipeline.On, POST /api/projects/{app}/pipeline, ProjectSettings row)
 
 behaviour BEH-ORCH-16 "A ticket is not a spec card: the first agent turns new input into a spec change on a branch and one ticket, and asks its questions on that ticket"
   in FEAT-AGENT-PIPELINE

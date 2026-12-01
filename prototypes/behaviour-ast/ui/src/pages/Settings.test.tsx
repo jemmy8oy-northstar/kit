@@ -281,6 +281,40 @@ describe('Promotion to main (BEH-SETTINGS-4)', () => {
   })
 })
 
+describe('Pipeline switch (BEH-ORCH-15)', () => {
+  const james = { required: true, signedIn: true, accounts: true, user: 'james', operator: true }
+  const projects = [
+    { app: 'kit', project: 'kit', pipeline: true },
+    { app: 'snip-it', project: 'snip-it', pipeline: false },
+    { app: 'on-already', project: 'on-already', pipeline: true },
+  ]
+
+  it("shows this project's switch, off where the pipeline is", async () => {
+    vi.stubGlobal('fetch', server([james], undefined, projects).fn)
+    render(<SignIn>{projectPage}</SignIn>)
+    expect(await screen.findByRole('heading', { name: 'Pipeline' })).toBeInTheDocument()
+    expect(await screen.findByRole('switch', { name: 'snip-it: pipeline' })).not.toBeChecked()
+    expect(screen.queryByRole('switch', { name: 'kit: pipeline' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Kit's agents triage, build and merge this project's work/)).toBeInTheDocument()
+  })
+
+  it('posts the named state when the switch is flipped, and says so', async () => {
+    const s = server([james], { status: 200, body: { app: 'snip-it' } }, projects)
+    vi.stubGlobal('fetch', s.fn)
+    render(<SignIn>{projectPage}</SignIn>)
+    fireEvent.click(await screen.findByRole('switch', { name: 'snip-it: pipeline' }))
+    expect(await screen.findByText('The pipeline is now on for snip-it.')).toBeInTheDocument()
+    expect(s.posted).toEqual([{ path: '/api/projects/snip-it/pipeline', body: { pipeline: true } }])
+  })
+
+  it("shows the server reason when the pipeline switch can't be changed", async () => {
+    vi.stubGlobal('fetch', server([james], { status: 403, body: { error: 'not-yours', reason: 'not yours to change' } }, projects).fn)
+    render(<SignIn>{projectPage}</SignIn>)
+    fireEvent.click(await screen.findByRole('switch', { name: 'snip-it: pipeline' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('not yours to change')
+  })
+})
+
 describe('When specs conflict (BEH-CONFLICT-2)', () => {
   const james = { required: true, signedIn: true, accounts: true, user: 'james', operator: true }
   const projects = [
