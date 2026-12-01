@@ -424,6 +424,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 if (!again)
                 {
                     items.Add(item);
+                    Adopt(items.Count - 1, bundle);
                     continue;
                 }
 
@@ -431,6 +432,44 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 Add(item);
                 SayTryingAgain(ticket, "after a restart");
             }
+        }
+    }
+
+    /// <summary>
+    /// claude-code-bot#151: a design or build run still going when Kit restarted (each release is one) is the item's run
+    /// again, so its report moves the item on. Before this the item was queued afresh, and the same stage ran twice: the
+    /// pool held the second run until the first ended, the first one's report was then dropped (no run of that id was
+    /// started), and the second built over a branch the first had already pushed. A run that never reports is lost at its
+    /// lease (RunnerPool.Forgotten), and that ends the item as any lost run does. Other stages hold state a restart
+    /// forgets (a test's commit, a review's stage), so they are queued again as before. Called with the gate held.
+    /// </summary>
+    private void Adopt(int index, ContextBundle bundle)
+    {
+        var item = items[index];
+        if (item is not { Status: WorkItemStatus.Queued, Stage: PipelineStage.Design or PipelineStage.Implement })
+        {
+            return;
+        }
+
+        try
+        {
+            var stage = item.Stage.ToString().ToLowerInvariant();
+            var live = runs.List()
+                .Where(r => r.Status == AgentRunStatus.Running && r.Project == item.Project && r.WorkItem == item.Slug && r.Stage == stage)
+                .OrderByDescending(r => r.Started)
+                .FirstOrDefault();
+            if (live is null || RepoDirective.Read(corpora.ReadText(item.Project)).Repo is not { } repoAt)
+            {
+                return;
+            }
+
+            started[live.Id] = (index, [], bundle, repoAt);
+            items[index] = Orchestrator.Start(item);
+        }
+        catch (Exception e)
+        {
+            // Nothing adopted: the item stays queued and its stage runs again, as before.
+            Console.Error.WriteLine($"kit: looking for {item.Project} {item.Slug}'s run from before the restart threw {e.GetType().Name}");
         }
     }
 
