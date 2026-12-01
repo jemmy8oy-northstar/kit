@@ -35,17 +35,15 @@ describe('EPIC-ONBOARD: the epic is in scope and holds the Lovable feature', () 
     expect(body).toContain('  in EPIC-ONBOARD')
   })
 
-  it('EPIC-ONBOARD: BEH-LOVABLE-1 is the one card under that feature', () => {
-    const [header, ...body] = block('behaviour', 'BEH-LOVABLE-1')
-    expect(header, 'BEH-LOVABLE-1 is not declared in kit-ui.beh').toBeTruthy()
-    expect(body).toContain('  in FEAT-ONBOARD-LOVABLE')
-    const cards = corpus.split('\n').filter((l) => /^behaviour BEH-LOVABLE-/.test(l))
-    expect(cards).toHaveLength(1)
+  it('EPIC-ONBOARD: every Lovable card sits under that feature, each declared once', () => {
+    const ids = corpus.split('\n').filter((l) => /^behaviour BEH-LOVABLE-/.test(l)).map((l) => l.split(' ')[1])
+    expect(ids).toEqual(['BEH-LOVABLE-1', 'BEH-LOVABLE-2'])
+    for (const id of ids) expect(block('behaviour', id).slice(1)).toContain('  in FEAT-ONBOARD-LOVABLE')
   })
 })
 
-// The entry, the repo source and the ownership rule are built and tested in pages/Projects.test.tsx
-// and LovableReposTests.cs. Pending: the first-spec writer, the next slice.
-describe('BEH-LOVABLE-1: a user can onboard an existing app built in Lovable onto Kit', () => {
-  it.todo('BEH-LOVABLE-1: onboarding produces a first spec of unreviewed cards; none is approved by default')
+// BEH-LOVABLE-1's entry, repo source and ownership rule are built and tested in pages/Projects.test.tsx
+// and LovableReposTests.cs. Pending: the first-spec writer, BEH-LOVABLE-2.
+describe('BEH-LOVABLE-2: onboarding a Lovable repo writes a first spec as unreviewed cards', () => {
+  it.todo('BEH-LOVABLE-2: onboarding produces a first spec of unreviewed cards; none is approved by default')
 })

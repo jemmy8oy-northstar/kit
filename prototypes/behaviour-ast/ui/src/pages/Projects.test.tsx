@@ -374,7 +374,7 @@ describe('BEH-LOVABLE-1: a user can onboard an existing app built in Lovable ont
     expect(asked).toContain('/api/github/lovable-repos')
   })
 
-  it('BEH-LOVABLE-1: with no Lovable repo found, the entry says so and that Lovable\'s GitHub sync must be on', async () => {
+  it("BEH-LOVABLE-1: with no Lovable repo found, the entry says so and that Lovable's GitHub sync must be on", async () => {
     mockRoutes({ repos: [] })
     renderProjects(ann)
 
