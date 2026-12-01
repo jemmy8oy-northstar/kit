@@ -89,3 +89,8 @@
 - `repoFiles` (README source for BEH-FEAT-8) is typed in `api/types.ts` but no backend code serves it, so the description does not appear in production until the server sends `repoFiles`.
 - Only one panel is mounted at a time, except the notes panel (hidden) for its bar count. Rendering every panel put a project's behaviours in the DOM twice.
 - Local gate setup: `dotnet` at `/tmp/dotnet`, ICU from deb `libicu72` and procps from deb `procps`, unpacked into `/tmp/localpkgs/root`. Put `/tmp/localpkgs/root/bin` on PATH and `/tmp/localpkgs/root/usr/lib/aarch64-linux-gnu` on `LD_LIBRARY_PATH`. `dotnet build backend/Balenthiran.Kit.slnx` first, then `--no-build` for the tests and for `check`.
+
+## Chat's in-hand state (BEH-CHAT-19)
+- The Chat's in-hand block only ever holds his moves: `mine()` in `ui/src/inbox.ts` keeps `ownerOf === 'james'`. So Queue and Done never appear there; their words come from `COLUMN_TITLE` in `ui/src/board.ts`, which the Board also uses.
+- Approve and Skip take the item off the block (BEH-CHAT-3), so the approved item's new column is not shown there. Undo brings it back with its earlier label.
+- The UI lives at `prototypes/behaviour-ast/ui/`, not `ui/`. Its job: `npm ci && npm run lint && npm run build && npm test`.
