@@ -1,6 +1,7 @@
 # Notes show a triage tag once triaged
 Work-item: notes-show-triage-tag
 Flag: the earlier wording was wrong: BEH-TICKET-6 in kit.beh already covers this, so no card is added; the cited note 2026-11-24 22:45Z is not in kit.notes.md or any file in the repo, so its wording is taken from the Context below, and the mark is stored beside the note, which touches how Kit stores his notes (level: high)
+Review: agreed — checked: BEH-TICKET-6 is in kit.beh with the tag, triage-sets-it and stored-beside-the-note assumptions as unreviewed contracts, so the user can deny the storage choice there; the 2026-11-24 22:45Z note is indeed absent from kit.notes.md, and the card and Context carry its wording, so nothing here needs a decision before building
 Cards:
 - BEH-TICKET-6
 Notes:
