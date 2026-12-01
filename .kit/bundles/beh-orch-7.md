@@ -1,6 +1,7 @@
 # The runner that takes Kit's runs is a C# program, as Kit is
 Work-item: beh-orch-7
 Flag: the C# worker must keep the pool token out of the container that runs the CLI, as the claimer sidecar does today (kit#701, runner/claimer.js). Context reads as one loop with no say on that, and the card's when/then is a KitRuns page check that tests no runner code (level: high)
+Review: escalated — the flag holds. The test plan's first line only checks that the run's environment lacks KIT_RUNNER_POOL_TOKEN, but a single C# loop in the CLI's container still holds the token where the run can read it (same user, /proc/<pid>/environ). That loses the sidecar split from kit#701. With Files empty and the card's when/then a KitRuns page check, no test reaches the runner either. Decision needed: does the C# worker stay a separate claimer sidecar that holds the pool token and hands the CLI container only the run's own token (as runner/claimer.js does), or may it be one process beside the CLI? And should BEH-ORCH-7's when/then be restated as runner checks? Silence: keep the split. The C# worker replaces runner/claimer.js as the sidecar and holds the pool token; the CLI container gets only the claim file and run token. Record this as an unreviewed contract, add a test that the CLI container cannot read the pool token, and leave the card's when/then as it is, with a review request asking for it to be restated.
 Cards:
 - BEH-ORCH-7
 Notes:
