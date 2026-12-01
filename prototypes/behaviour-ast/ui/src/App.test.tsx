@@ -274,13 +274,15 @@ describe('BEH-SPACE-5: the main navigation keeps only the global places above pr
 
   async function expectTabBar(page: string, current: string) {
     window.history.pushState({}, '', `/projects/snip-it/${page}`)
-    stubAll()
+    // BEH-SPACE-6: the bar holds the project's own tabs, Principles included for a project that has some.
+    stubKitServer({ ...snipIt, principles: [{ name: 'Readability', text: 'a human can read it', global: false, at: 'x:1' }] })
     render(<App />)
 
     const nav = await screen.findByRole('navigation', { name: 'This project' })
-    for (const name of ['Overview', 'Inbox', 'Runs', 'Notes', 'Settings']) {
+    for (const name of ['Overview', 'Features', 'Questions', 'Inbox', 'Runs', 'Notes', 'Schedule', 'Settings']) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
     }
+    expect(await within(nav).findByRole('link', { name: 'Principles' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/projects/snip-it')
     expect(within(nav).getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/projects/snip-it/runs')
     expect(within(nav).getByRole('link', { name: current })).toHaveAttribute('aria-current', 'page')

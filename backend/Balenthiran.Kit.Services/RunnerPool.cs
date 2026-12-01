@@ -35,7 +35,7 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
     /// <summary>The failure a lost run is recorded with (BEH-ORCH-14).</summary>
     public const string LostFailure = "lost";
 
-    private sealed record Item(string RunId, string Token, string Repo, string Task, string? BaseBranch, int? MaxTurns, int? MaxSeconds);
+    private sealed record Item(string RunId, string Token, string Repo, string Task, string? BaseBranch, int? MaxTurns, int? MaxSeconds, TestCommand? Test);
 
     private readonly object gate = new();
     private readonly List<Item> queue = [];
@@ -88,13 +88,13 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
     /// <summary>
     /// Holds <paramref name="run"/> for the next runner that asks. Memory only. <paramref name="maxTurns"/> (BEH-ORCH-5)
     /// is the run's turn limit and <paramref name="maxSeconds"/> (BEH-ORCH-17) its time limit; none means the runner
-    /// keeps its own.
+    /// keeps its own. <paramref name="test"/> (BEH-ORCH-18 slice 2) is a test run's suite as a command, run with no model call.
     /// </summary>
-    public void Enqueue(IAgentRun run, string token, string repo, string task, string? baseBranch, int? maxTurns = null, int? maxSeconds = null)
+    public void Enqueue(IAgentRun run, string token, string repo, string task, string? baseBranch, int? maxTurns = null, int? maxSeconds = null, TestCommand? test = null)
     {
         lock (gate)
         {
-            queue.Add(new Item(run.Id, token, repo, task, baseBranch, maxTurns, maxSeconds));
+            queue.Add(new Item(run.Id, token, repo, task, baseBranch, maxTurns, maxSeconds, test));
         }
 
         Signal();
@@ -209,7 +209,8 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
             repoByRun[run.Id] = item.Repo;
             handedOutAt[run.Id] = Now;
             limitOf[run.Id] = item.MaxSeconds;
-            return new PoolClaim(run.Id, item.Token, item.Repo, item.Task, item.BaseBranch, run.Model, item.MaxTurns, run.Stage, item.MaxSeconds);
+            return new PoolClaim(run.Id, item.Token, item.Repo, item.Task, item.BaseBranch, run.Model, item.MaxTurns, run.Stage, item.MaxSeconds,
+                item.Test?.Command, item.Test?.Branch, item.Test?.Sha);
         }
 
         return null;

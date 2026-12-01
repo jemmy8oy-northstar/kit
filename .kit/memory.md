@@ -82,3 +82,10 @@
 - The project tab row is `ProjectNav`. Pages under a project wrap in `InProject` (App.tsx). Chat and the board take the row from their `?project=` query, and only when it names one project. The project overview, runs, inbox and settings render it themselves.
 - `kit.notes.md#2026-11-25-1916`, cited by BEH-NAV-4, is not in kit.notes.md. The card was built from its contracts as written.
 - Integration branch is `dev`, not `main`. A work branch cut from an older dev is missing the BEH-SPACE-6 tab row, so merge `origin/dev` before building on it.
+
+## Project page and its bar (BEH-FEAT-1/6/7/8, BEH-SPACE-6, bundle project-page-tabs-and-overview)
+- The project page has no tab row. Its Features, Questions, Notes, Schedule, Principles and Architecture are entries in `ProjectNav` and pick the page with `?tab=`; no `?tab` is the overview (`Project.tsx`, `Overview`, `ProjectPanels`).
+- `ProjectNav` loads the project's files itself (`filesOf`) for the Questions count and for Principles/Architecture visibility, so it works on the runs, inbox and settings pages too. The Notes count only shows on the project page, which passes `open`.
+- `repoFiles` (README source for BEH-FEAT-8) is typed in `api/types.ts` but no backend code serves it, so the description does not appear in production until the server sends `repoFiles`.
+- Only one panel is mounted at a time, except the notes panel (hidden) for its bar count. Rendering every panel put a project's behaviours in the DOM twice.
+- Local gate setup: `dotnet` at `/tmp/dotnet`, ICU from deb `libicu72` and procps from deb `procps`, unpacked into `/tmp/localpkgs/root`. Put `/tmp/localpkgs/root/bin` on PATH and `/tmp/localpkgs/root/usr/lib/aarch64-linux-gnu` on `LD_LIBRARY_PATH`. `dotnet build backend/Balenthiran.Kit.slnx` first, then `--no-build` for the tests and for `check`.

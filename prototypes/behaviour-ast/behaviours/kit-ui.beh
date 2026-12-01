@@ -540,6 +540,7 @@ behaviour BEH-FEAT-1 "A project shows its top-level features, then its untagged 
   contract top level is every feature and every behaviour with no `in` line
   contract a feature card names its title and how many behaviours sit anywhere beneath it, each counted once
   contract a project with no features shows its behaviours as it always has
+  contract my assumption: the Overview tab shows six top-level features at most, then a View all features button that opens the Features tab (kit.notes.md#2026-11-28-0945Z); the whole top level stays on the Features tab
 
 behaviour BEH-FEAT-2 "A feature shows its child features, its behaviours, and every parent as a tag"
   in FEAT-FEATURE
@@ -601,6 +602,7 @@ behaviour BEH-FEAT-6 "A project's features and questions are two tabs, features 
   contract features is the selected tab unless the url says ?tab=questions, so a link can open on the questions
   contract the questions tab carries the count of conflicts and questions waiting, so nothing waits unseen behind it
   contract the ask box sits above the tabs; the notes are a tab of their own (BEH-FEAT-7)
+  contract my assumption: the two tabs now sit in the project tab bar (BEH-SPACE-6, kit.notes.md#2026-11-28-0941Z), so each is a page of its own; ?tab=questions still opens the questions
 
 # ═══ His Kit notes, 2026-10-16 07:13–07:30Z ════════════════════════════════════
 # "Let's leverage the tab view more", "Are ui/ux/logic implementation even treated
@@ -624,6 +626,19 @@ behaviour BEH-FEAT-7 "The describe box sits above the tabs, and notes are a tab 
   contract the Notes tab holds the notes needing an answer, the open notes and the edits waiting to land; its label counts the open notes
   contract the schedule is a tab, and so are principles when the project has any
   contract asking for a behaviour opens the Notes tab, so the note just left is in view
+  contract my assumption: the Notes tab moves into the project tab bar with the others (BEH-SPACE-6, kit.notes.md#2026-11-28-0941Z); the describe box stays on the page under that bar
+
+behaviour BEH-FEAT-8 "A project's overview says what the project is, under its top-level features, as GitHub's readme sits under its files"
+  in FEAT-PROJECT
+  source defined kit.notes.md#2026-11-28-0942Z
+  review unreviewed
+  priority 4
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitProjectFeatures
+  contract my assumption: the features come first and the description after them, as the 2026-11-28 09:42Z note asks ("top level features is actually good and then maybe an overview of what the project actually is")
+  contract my assumption: the description is the README.md at the root of the project's repo, shown as read and never parsed as a spec line, so it cannot refuse a corpus
+  contract my assumption: a project with no README shows no description, and its overview is its features alone
 
 behaviour BEH-NOTE-9 "Notes are listed newest first, ten at a time"
   in FEAT-NOTES
@@ -1847,6 +1862,8 @@ behaviour BEH-ORCH-18 "The merge job merges a private repo's built tickets as a 
   contract built, slice 1 (Pipeline.TrainTickAsync, IMergeTrain over GitHub's REST API): with KIT_PIPELINE_JOB_MERGE=on, each merge look first merges any train whose test passed, then builds a train for each repo@base with no train and at least 2 built tickets that may ride. The test run is the lead rider's ticket (stage test), told the branch kit/train/<base>, the commit, and the pull requests riding. While a train is out, no project with a rider on it merges or tests anything alone. Trains, and the tickets sent the single way, are held in memory: a restart forgets them and the next look builds again
   contract my assumption: slice 1 guards, from a blind review. A passed train is merged only if every rider is still a built ticket, because a train missing one was not the tested tree. A base that cannot be read keeps the train waiting, not rebuilt, so no test run is paid for twice. A train whose lead is no longer in its test run is dropped. While a train is out, every project on its repo holds its single merges. Known limits: the base is checked once before the riders are merged, not between them, and a rider that will not merge leaves the ones before it merged, a prefix of the train that was tested only as part of the whole
   contract my assumption: Runs → Now shows a train's test run as stage test with its work item "train: <slug>, <slug>, …", so he can see what is riding on it
+  contract built, slice 2 (TestDirective, runner/entrypoint.sh): the "# kit:test <command>" line is read from the project's primary file, as kit:pipeline is. A test run of that project (single or train) carries the command, branch and commit in its claim, and the runner runs the command at that commit with no model call and no token or git credential. Exit 0 passes; any other exit is "verdict exit 1", the same red a fix run answers; a SIGKILL or SIGTERM (out of memory, eviction) or the time limit is not a verdict. A runner image older than this ignores the fields and runs the agent's test task, which is unchanged
+  contract my assumption: Kit's own corpus gets no kit:test line yet, because the runner image has no .NET SDK, so the command would have to install one in every test run. Adding the line (or the SDK to the image) is the next step, and the image is his (packaging, #83)
 
 behaviour BEH-ORCH-19 "A run that failed, was lost or changed nothing is tried again before its ticket is blocked"
   in FEAT-AGENT-PIPELINE
@@ -3795,7 +3812,7 @@ behaviour BEH-SPACE-6 "A project's pages share one tab bar, as on GitHub, so its
   contract "I currently have no way to access it." (about a project's Runs page, claude-code-bot#151)
   contract "Please take inspiration from GitHub and restructure this site to closer match this navigation wise, nav bar, project tabs etc" (claude-code-bot#151)
   contract my assumption: one tab bar, headed by the project's name, sits at the top of a project's overview, runs, inbox and settings pages, so leaving the overview never strands him
-  contract my assumption: the tabs are Overview, Chat, Inbox, Board, Runs, Notes and Settings, each shown on the same conditions as the links they replace (Chat, Inbox and Board when their feature is on; Runs not for a signed-in account that is not the operator, BEH-USERS-9)
+  contract my assumption: the tabs are Overview, Features, Questions, Chat, Inbox, Board, Runs, Health, Notes, Schedule, Principles, Architecture and Settings, each shown on the same conditions as the links they replace (Chat, Inbox and Board when their feature is on; Runs not for a signed-in account that is not the operator, BEH-USERS-9; Health when FEAT-HEALTH is on; Architecture only when the project has decisions, BEH-ARCH-1); Features, Questions, Notes, Schedule, Principles and Architecture move up from the project page's own tabs, and Principles shows only when the project has any (kit.notes.md#2026-11-28-0941Z); the project page has no tab row of its own, so the bar is its only one
   contract my assumption: the current tab is underlined and marked aria-current; the bar scrolls sideways on a phone rather than wrapping
   contract my assumption: this slice does not restructure the global header; that is a later step of the same note
   contract built (ProjectNav): a navigation "This project" of tabs at the top of the project, runs, inbox and settings pages
