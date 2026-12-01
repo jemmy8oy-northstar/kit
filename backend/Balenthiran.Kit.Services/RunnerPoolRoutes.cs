@@ -105,7 +105,7 @@ public sealed class RunnerPoolRoutes(RunnerPool pool, IAgentRunStore store, stri
         if (b.TryGetProperty("failure", out var f) && f.ValueKind != JsonValueKind.Null)
         {
             if (s.GetString() != AgentRunStatus.Failed || f.ValueKind != JsonValueKind.String
-                || f.GetString() is not { Length: <= 64 } text || !(FailurePattern.IsMatch(text) || UsageLimit.ResetOf(text) is not null))
+                || f.GetString() is not { } text || !AcceptsFailure(text))
             {
                 return Error(400, "bad-failure", "failure is only for a failed report, and is a step and an exit code, like \"clone exit 128\", or \"limit exit 1 resets 2026-11-25T13:00:00Z\"");
             }
@@ -223,6 +223,13 @@ public sealed class RunnerPoolRoutes(RunnerPool pool, IAgentRunStore store, stri
     }
 
     private static readonly System.Text.RegularExpressions.Regex FailurePattern = new("^[a-z]+ exit [0-9]{1,3}$");
+
+    /// <summary>
+    /// Whether a failed report may give <paramref name="text"/> as its reason: a step and an exit code, or the usage
+    /// limit and when it resets. Public so the runner's own reasons are tested against it, not against a copy.
+    /// </summary>
+    public static bool AcceptsFailure(string text) =>
+        text.Length <= 64 && (FailurePattern.IsMatch(text) || UsageLimit.ResetOf(text) is not null);
 
     /// <summary>Most bundles one report may carry.</summary>
     public const int MaxBundles = 50;

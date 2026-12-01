@@ -61,13 +61,18 @@ const postFinished = async (token, body) => {
   return r.status;
 };
 
-/** Ends a claim the runner never reported, so Kit releases the project now rather than when the token expires. */
+/**
+ * Ends a claim the runner never reported, so Kit releases the project now rather than when the token expires.
+ * The reason must be one Kit accepts (a step and an exit code, RunnerPoolRoutes.AcceptsFailure): anything else is a
+ * 400, and the run then held Kit's slot for its whole lease. A 409 means Kit already ended the run, so the claim is
+ * over here too: keeping it would refuse every later claim until the pod restarts.
+ */
 const abandon = async reason => {
   const held = outstanding;
   if (!held) return;
   try {
     const status = await postFinished(held.token, JSON.stringify({ status: "failed", failure: reason }));
-    if (status === 200) outstanding = null;
+    if ((status === 200 || status === 409) && outstanding === held) outstanding = null;
     console.error(`kit-claimer: ${held.id} reported failed (${reason}), Kit answered ${status}`);
   } catch (e) {
     console.error(`kit-claimer: could not report ${held.id} (${reason}): ${e.message}`);
@@ -80,7 +85,7 @@ const server = http.createServer(async (req, res) => {
     const path = (req.url || "").split("?")[0];
 
     if (path === "/next") {
-      if (outstanding && Date.now() - outstanding.at > maxAgeMs) await abandon("pod stopped reporting");
+      if (outstanding && Date.now() - outstanding.at > maxAgeMs) await abandon("claim exit 124");
       if (outstanding || claiming) return send(res, 409, '{"error":"a claim is outstanding"}');
       claiming = true;
       try {
@@ -119,7 +124,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 const stop = async () => {
-  await abandon("pod stopped");
+  await abandon("pod exit 143");
   process.exit(0);
 };
 process.on("SIGTERM", stop);
