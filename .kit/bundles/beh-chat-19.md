@@ -1,11 +1,13 @@
 # The chat shows the state of the item it is showing him
 Work-item: beh-chat-19
 Flag: "the state" is read as the board column (columnOf in ui/src/board.ts: Review requested, Proposed, Backlog, Queue, Blocked, In progress, Done, Denied), not the raw review state; he may want the raw state or the pending/built flag instead, and Files is empty so the card's Chat page files are not listed (level: high)
+Review: revised — the board column is the reading the card's own assumption asks for ("the state the board shows"), and that assumption is already an unreviewed contract he can deny, so no decision is needed; added ui/src/board.ts (columnOf) to Files, the chat-in-hand files are left for the implement stage to find
 Cards:
 - BEH-CHAT-19
 Notes:
 - kit.notes.md#2026-11-15-1250
 Files:
+- ui/src/board.ts
 Context:
 Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-CHAT-19. Its contracts:
 - his note (kit.notes.md#2026-11-15-1250): "When in chat you should see the state of the top of stack item that you are being shown"
