@@ -1635,6 +1635,15 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             return Stop(item, $"the {stage} run left no list of what was built");
         }
 
+        // claude-code-bot#151: a flag this run raised or rewrote has not been reviewed, whatever Review line an earlier
+        // stage's review left in the bundle. kit#964's implement stopped before any code with a high flag, kept the design
+        // review's "Review: revised" line, and so went straight to a pull request holding only its bundle.
+        if (item.Stage != PipelineStage.Review && bundle.Flag is { } raised && bundle.Review is not null
+            && !string.Equals(raised.Trim(), given.Flag?.Trim(), StringComparison.Ordinal))
+        {
+            bundle = bundle with { Review = null };
+        }
+
         bundles[(item.Project, item.Slug)] = bundle;
         tries.Remove((item.Project, item.Slug));
         return Orchestrator.Advance(item, new StageResult(item.Stage, true, bundle, null));
