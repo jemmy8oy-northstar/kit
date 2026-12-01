@@ -1216,3 +1216,9 @@ Notifications is a feature for me this should be visible in the new top level me
 <!-- from: note-button -->
 
 The pipelines view needs to be streamlined currently it is just so much text. Not process able at all would be good to see some graphic maybe each stage as bubble or something a ball idk with this size or colour changing by pressure idk just an idea. Not clear at all what is going on atm
+
+## 2026-12-01 23:07Z
+
+<!-- from: note-button -->
+
+Kit when you click project currently there are massive cards not easy to find the project that you want to get to maybe we could refine this ux
