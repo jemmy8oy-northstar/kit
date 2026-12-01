@@ -140,7 +140,7 @@ public sealed class TestTitleReader : ITestTitleReader
                     continue;
                 }
 
-                output.Add(new TestTitle { File = file, Line = line, Raw = q.Groups[2].Value, Style = isEach ? "each" : "title" });
+                output.Add(new TestTitle { File = file, Line = line, Raw = DecodeJsLiteral(q.Groups[1].Value, q.Groups[2].Value), Style = isEach ? "each" : "title" });
             }
 
             return output;
@@ -253,6 +253,71 @@ public sealed class TestTitleReader : ITestTitleReader
         }
 
         return JsCallHead.Matches(output.ToString()).Count;
+    }
+
+    // A title is matched by its string VALUE: `it('Lovable\'s sync')` is titled `Lovable's sync`.
+    // A template with `${` is not a constant, so it stays as written, as it always did.
+    private static string DecodeJsLiteral(string quote, string body)
+    {
+        if (!body.Contains('\\', StringComparison.Ordinal) || (quote == "`" && body.Contains("${", StringComparison.Ordinal)))
+        {
+            return body;
+        }
+
+        var sb = new StringBuilder(body.Length);
+        for (var i = 0; i < body.Length; i++)
+        {
+            var c = body[i];
+            if (c != '\\' || i + 1 >= body.Length)
+            {
+                sb.Append(c);
+                continue;
+            }
+
+            var e = body[++i];
+            switch (e)
+            {
+                case 'n': sb.Append('\n'); break;
+                case 't': sb.Append('\t'); break;
+                case 'r': sb.Append('\r'); break;
+                case 'b': sb.Append('\b'); break;
+                case 'f': sb.Append('\f'); break;
+                case 'v': sb.Append('\v'); break;
+                case '0' when i + 1 >= body.Length || !char.IsAsciiDigit(body[i + 1]): sb.Append('\0'); break;
+                case 'x' when TryHex(body, i + 1, 2, out var x): sb.Append((char)x); i += 2; break;
+                case 'u' when i + 1 < body.Length && body[i + 1] == '{':
+                    var close = body.IndexOf('}', i + 2);
+                    if (close > i + 2 && TryHex(body, i + 2, close - i - 2, out var cp) && cp <= 0x10FFFF)
+                    {
+                        sb.Append(char.ConvertFromUtf32(cp is >= 0xD800 and <= 0xDFFF ? 0xFFFD : cp));
+                        i = close;
+                    }
+                    else
+                    {
+                        sb.Append('u');
+                    }
+
+                    break;
+                case 'u' when TryHex(body, i + 1, 4, out var u): sb.Append((char)u); i += 4; break;
+                case '\r': if (i + 1 < body.Length && body[i + 1] == '\n') { i++; } break;
+                case '\n' or '\u2028' or '\u2029': break;
+                default: sb.Append(e); break; // \' \" \\ \` and any identity escape
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private static bool TryHex(string s, int at, int len, out int value)
+    {
+        value = 0;
+        if (len < 1 || len > 8 || at + len > s.Length)
+        {
+            return false;
+        }
+
+        return int.TryParse(s.AsSpan(at, len), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out value)
+            && !s.AsSpan(at, len).ContainsAny('+', '-', ' ');
     }
 
     // Past one balanced bracket group or template literal, quoted text opaque. -1 if it never closes.
