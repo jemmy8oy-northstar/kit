@@ -7,6 +7,18 @@ import type { Behaviour, ProjectSummary } from './api/types'
  */
 export type Column = 'review' | 'proposed' | 'backlog' | 'queue' | 'blocked' | 'in-progress' | 'done' | 'denied'
 
+/** The words the board names each column by. The chat says a card's column the same way (BEH-CHAT-19). */
+export const COLUMN_TITLE: Record<Column, string> = {
+  review: 'Review requested',
+  proposed: 'Proposed',
+  backlog: 'Backlog',
+  queue: 'Queue',
+  blocked: 'Blocked',
+  'in-progress': 'In progress',
+  done: 'Done',
+  denied: 'Denied',
+}
+
 /**
  * BEH-BOARD-21: a denied card is kept findable under Denied. It is deliberately not a result of
  * {@link columnOf}, which stays null for it: Denied is a place to find a card, never work.

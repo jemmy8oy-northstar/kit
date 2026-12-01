@@ -1446,6 +1446,7 @@ behaviour BEH-USERS-12 "Each project's spec lives in a hidden .kit/ directory in
   review approved
   priority 2
   pending
+  needs-context "Kit's move waits on your kit#919 (CI reads .kit/). Will you merge it? Once you do, I move Kit's spec the next wake. If you never do, Kit's own spec stays in prototypes/ and this card stays parked; nothing else here is left to build."
   actor engineer
   when opens page:KitProjects
   then sees region:KitMain
@@ -1470,10 +1471,10 @@ behaviour BEH-USERS-12 "Each project's spec lives in a hidden .kit/ directory in
   contract done 2026-11-15: balenthiran.co.uk, language-vocab, tracks, whos-accountable, earnyourbeers and snip-it each have their spec in .kit/ on dev, copied unchanged from kit/hosted. kit#797 now lists all seven repos in KIT_PROJECTS; it is his as a helm change. Before kit's copies are deleted, each .kit/ is re-synced from kit/hosted in case he left a note in kit's copy meanwhile
   contract my assumption: notes move with the spec, so each project keeps its notes in its own repo under .kit/ and the kit repo holds none of them (kit.notes.md#2026-11-15-1300)
   contract his note on this card (kit-ui.notes.md, 2026-11-16 22:56Z): "I think this is ready now". Triage set it aside as naming no card, a defect fixed under BEH-ORCH-1, so it is recorded here for the work item spec-moves-to-project-kit-dir to read. Its needs-context question (merge kit#797) is removed: he merged it on 2026-11-15
-  contract my assumption (2026-12-01): kit's move takes kit, kit-ui, kit-hosted and ideas with their sidecars into kit's .kit/. The pilot and trial corpora (macro-metrics, james-habits-app, longlist, trial-*) stay in prototypes/behaviour-ast/behaviours as they are, so the image, the entrypoint and the clone are unchanged, and the old KIT_PROJECTS entry still reads them. Kit then writes kit's spec through the Contents API, as for the seven projects that moved before it
+  contract my assumption (2026-12-01): kit's move is slice 3 of docs/design/feature-tree.md: kit.beh, kit-ui.beh and kit-hosted.beh become one tree under kit's .kit/features/, and their sidecars move into .kit/. The pilot and trial corpora (macro-metrics, james-habits-app, longlist, trial-*) stay in prototypes/behaviour-ast/behaviours, so the image, the entrypoint and the clone are unchanged, and the old KIT_PROJECTS entry still reads them. Kit then writes kit's spec through the Contents API, as for the seven projects that moved before it
   contract found 2026-12-01: after that, kit/hosted has two writers: the Contents API and the pod's clone, whose catch-up merges dev in and pushes every poll. The clone never read kit/hosted back, so its first catch-up after an API write would be refused and every later one too, and kit/hosted would stop getting dev
   contract built: before it merges dev, the clone's catch-up fast-forwards to the remote kit/hosted. That is never a rebase or a reset: a clone holding commits the remote lacks is left as it is and says so
-  contract my assumption: the order is that clone fix first, then his helm and CI change (a `kit@kit/hosted:.kit` KIT_PROJECTS entry, harmless while .kit/ has no .beh, and CI's two checks reading .kit/ once kit.beh is there), and only once both are live the move itself, in one commit, with the tests that read kit's live spec. Copying first would put kit's spec in two places in one repo, which Kit refuses
+  contract my assumption: the order is that clone fix first (kit#953), then his two platform PRs: kit#952, a `kit@kit/hosted:.kit` KIT_PROJECTS entry that is harmless while .kit/ holds no spec, and kit#919, CI's gate reading .kit/ once .kit/features/ holds a .kit file. Only once kit#952 is live does the move land, in one commit, with the tests that read kit's live spec: dev reaches kit/hosted by itself, so a move merged early would drop kit off the list. Copying first would put kit's spec in two places in one repo, which Kit refuses
 
 feature FEAT-AGENT-PIPELINE "A cheap model does the work in short stages, and a stronger model only reviews what it flags"
   in EPIC-KIT-USERS
@@ -1605,7 +1606,6 @@ behaviour BEH-ORCH-6 "When the bot wakes, it reads how the pipeline did and fixe
   source defined kit#714
   review approved
   priority 3
-  pending
   contract approved by him 2026-11-14. I read that as yes to the question this card carried, whether the bot gets a read-only key for Runs. The key is an auth change, so I build it and he merges it. He can deny it
   contract his Runs screenshot (kit#803, 2026-11-14) is the screenshot route this card offered until the key exists. The weakest stage it shows is triage: two runs today finished, pushed no bundle, and will be paid for again (BEH-ORCH-1)
   actor engineer
@@ -1617,6 +1617,8 @@ behaviour BEH-ORCH-6 "When the bot wakes, it reads how the pipeline did and fixe
   contract my assumption: reports from production wait on the Backlog until the pipeline does the work of real users
   contract built: each pipeline run records its work item (agent_runs.work_item, null for triage), and Runs sums an item's runs, tokens and cost in one row (kit#751)
   contract built: with KIT_BOT_READ_TOKEN set, a GET carrying "Authorization: Bearer <that token>" is read as the operator, so the bot reads Runs, the pipeline and the projects with no session; it never writes, a wrong token is the same 401 as none, unset changes nothing, and a session cookie wins over it. The token comes from a `kit-bot-read` secret he creates
+  contract built, the wake loop (2026-12-01): the loop is the bot's, so it lives in the bot's repo, not in Kit. Each wake, claude-code-bot's tools/kit-pipeline.js reads Runs and the pipeline with the key and names the worst failure, grouped by work item, stage and reason; a work item failing the same way 3 times in the window, a run never reaped, two live runs on one item, and the stopped items by reason. The bot fixes the class it names in Kit's stages, checks or layout. Its first reading found tab-row-scroll-lock's build lost 12 times in 72 hours
+  contract my assumption: Kit's own PipelineFeedback.Weakest (kit#948), which nothing in Kit called, is deleted. The implement stage is now told that code only its own test calls is not built, and to flag a card whose work is not code in its repo instead
 
 behaviour BEH-ORCH-8 "A note is never lost when the pipeline cannot run, and a restart does not pay to triage it twice"
   in FEAT-AGENT-PIPELINE
@@ -3391,12 +3393,14 @@ behaviour BEH-CHAT-19 "The chat shows the state of the item it is showing him"
   source defined kit.notes.md#2026-11-15-1250
   review unreviewed
   priority 3
-  pending
   actor engineer
   when opens page:KitChat
   then sees region:KitMain
   contract his note (kit.notes.md#2026-11-15-1250): "When in chat you should see the state of the top of stack item that you are being shown"
   contract my assumption: the state is the one the board shows for that item (for example pending, approved, blocked, built), next to its id, and it updates when he answers the item from the chat
+  contract my assumption: the state is the board column's words (Review requested, Proposed, Backlog, Queue, Blocked, In progress, Done, Denied), read with the item's schedule place as the board reads it
+  contract my assumption: he acts on an item in the chat by taking it off the block, so after Approve or Skip the block shows the next item's state and the approved item's new column is not shown there; Undo brings it back with its earlier state
+  contract my assumption: the chat holds only items that are his move, so Queue and Done are labelled from the board's own column titles and never show in the block
 
 # His 2026-11-02 17:47Z note: robustness when specs conflict. Backlog ideas only, in his
 # words: "priority is still getting ready for users". BEH-CONFLICT-3 is built (2026-11-03).

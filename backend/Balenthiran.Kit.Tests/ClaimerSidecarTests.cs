@@ -256,6 +256,32 @@ public sealed class ClaimerSidecarTests : IDisposable
         Assert.Contains("r2", next.Body);
     }
 
+    /// <summary>
+    /// The runner only asks /next once it has finished, so a runner hung outside its agent's timeout never asks.
+    /// The sidecar must give the claim up by itself, or Kit reaps it at its lease as a bare "lost" with no reason.
+    /// </summary>
+    [Fact]
+    public async Task A_claim_whose_runner_never_asks_again_is_reported_failed_by_the_sidecar_itself()
+    {
+        _claims.Enqueue((200, ClaimJson("r1", "run-tok-1")));
+        StartClaimer(env: "1");
+        await Post("/next");
+
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < deadline)
+        {
+            lock (_seen) if (_seen.Any(s => s.Path.EndsWith("/finished"))) break;
+            await Task.Delay(100);
+        }
+
+        lock (_seen)
+        {
+            var report = Assert.Single(_seen, s => s.Path.EndsWith("/finished"));
+            Assert.Equal("run-tok-1", report.Key);
+            Assert.Equal("{\"status\":\"failed\",\"failure\":\"claim exit 124\"}", report.Body);
+        }
+    }
+
     [Fact]
     public async Task A_claim_unreported_past_the_limit_is_reported_failed_and_the_pod_claims_again()
     {
