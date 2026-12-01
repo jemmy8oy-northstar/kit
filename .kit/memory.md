@@ -57,3 +57,7 @@
 - The project's Inbox, Runs and Settings are the global pages given a project: `<Inbox only>`, `<Runs only>`, `<ProjectSettings>` at `/projects/:app/{inbox,runs,settings}`. The Inbox filter comes from the `only` prop, not the `?project=` url, so a project's page cannot inherit another project's filter. `Queue` is keyed on the project so switching project remounts it.
 - Per-project promotion, conflict and depth moved off the global Settings page; their rows are filtered by `ofProject` in `Settings.tsx`.
 - The bundle called the Inbox assertion "in Project.test.tsx"; the main-navigation Inbox assertions were in `FeatureGate.test.tsx`.
+
+## Note triage tag (BEH-TICKET-6, bundle notes-show-triage-tag)
+- "Triaged" on a note is the BEH-ORCH-8 sorted-notes store, keyed by `Pipeline.KeyOf(at, text)`. `Pipeline.IsTriaged(app, note)` reads it and the notes GET route sets `Note.Triaged` (omitted from JSON when false). Nothing is written to `<app>.notes.md` for it, and a user cannot set it by typing the word.
+- Only `note` and `request` kinds can carry it; bells and resolutions are never triaged.

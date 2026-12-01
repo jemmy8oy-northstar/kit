@@ -74,6 +74,8 @@ public class PipelineTests
 
         public RunnerPoolRoutes Routes { get; }
 
+        public string NotesFile => Path.Combine(root, "demo.notes.md");
+
         public void Note(string text, string kind = "note", string? behaviour = null)
         {
             var r = Router.Route("POST", "/api/projects/demo/notes", body: behaviour is null ? Json(new { text, kind }) : Json(new { text, kind, behaviour }));
@@ -4484,6 +4486,89 @@ public class PipelineTests
         Assert.Equal(["list-export", "list-sorting"], tickets.Select(t => t.Slug).OrderBy(s => s, StringComparer.Ordinal));
         Assert.Equal(2, tickets.Select(t => TriageStage.Branch(t.Slug)).Distinct().Count());
         Assert.Equal(["kit/work/list-export", "kit/work/list-sorting"], tickets.Select(t => TriageStage.Branch(t.Slug)).OrderBy(s => s, StringComparer.Ordinal));
+    }
+
+    // ---- a note triage has taken shows a triage tag (BEH-TICKET-6) ---------------------------------
+
+    // The Notes page's read of the project's notes, as the route serves it.
+    private static List<JsonElement> NotesOf(Rig rig) =>
+        JsonSerializer.SerializeToElement(rig.Router.Route("GET", "/api/projects/demo/notes").Body, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            .GetProperty("notes").EnumerateArray().ToList();
+
+    private static bool TriagedTag(JsonElement note) => note.TryGetProperty("triaged", out var t) && t.GetBoolean();
+
+    [Fact]
+    public void BEH_TICKET_6_a_note_triage_has_not_reached_shows_no_triage_tag_and_keeps_its_source_tag()
+    {
+        using var rig = new Rig();
+        rig.Router.Route("POST", "/api/projects/demo/notes", body: Json(new { text = "the list should sort by date", from = "chat" }));
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.False(TriagedTag(note));
+        Assert.Equal("chat", note.GetProperty("from").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_6_a_note_triage_turned_into_a_bundle_shows_the_triage_tag_beside_its_source_tag()
+    {
+        using var rig = new Rig();
+        rig.Router.Route("POST", "/api/projects/demo/notes", body: Json(new { text = "the list should sort by date", from = "chat" }));
+
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.True(TriagedTag(note));
+        Assert.Equal("chat", note.GetProperty("from").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_6_a_note_triage_set_aside_shows_the_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("test");
+
+        Assert.Null(rig.Claim());
+        Assert.True(TriagedTag(Assert.Single(NotesOf(rig))));
+    }
+
+    [Fact]
+    public void BEH_TICKET_6_a_note_triage_put_in_the_backlog_shows_the_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("it would be nice to export the list as csv someday");
+
+        rig.FinishWith(Assert.IsType<PoolClaim>(rig.Claim()), new { slug = TriageStage.Backlog, text = BundleText(TriageStage.Backlog, "an idea for later") });
+
+        Assert.True(TriagedTag(Assert.Single(NotesOf(rig))));
+    }
+
+    [Fact]
+    public void BEH_TICKET_6_the_triage_mark_is_stored_beside_the_note_and_the_note_text_is_byte_identical()
+    {
+        using var rig = new Rig();
+        rig.Note("the list should sort by date");
+        var bytesBefore = File.ReadAllBytes(rig.NotesFile);
+        var textBefore = NotesOf(rig)[0].GetProperty("text").GetString();
+
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
+
+        // The mark lives in the triaged-notes store, keyed by the note; the notes file is not edited.
+        Assert.Equal(bytesBefore, File.ReadAllBytes(rig.NotesFile));
+        Assert.Single(rig.Sorted.Read("demo"));
+        var note = Assert.Single(NotesOf(rig));
+        Assert.True(TriagedTag(note));
+        Assert.Equal(textBefore, note.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_6_a_note_the_user_writes_with_the_word_Triaged_in_its_text_shows_no_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("Triaged: the list should sort by date");
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.False(TriagedTag(note));
+        Assert.Equal("Triaged: the list should sort by date", note.GetProperty("text").GetString());
     }
 
     [Fact]

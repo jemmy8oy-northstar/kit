@@ -30,6 +30,11 @@ public sealed class Note : INote
     [JsonPropertyOrder(8)]
     public string? From { get; init; }
 
+    /// <summary>BEH-TICKET-6: set by the router from the pipeline's record of triaged notes. Left out of the JSON when false, so an untriaged note's shape is unchanged.</summary>
+    [JsonPropertyOrder(9)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Triaged { get; set; }
+
     IReadOnlyList<INoteEntry> INote.Thread => Thread;
 
     IReadOnlyList<string> INote.Questions => Questions;

@@ -342,7 +342,7 @@ public sealed partial class KitRouter(
 
             var known = corpora.Corpora();
             return known.Contains(app, StringComparer.Ordinal)
-                ? Json(200, new NoteList { App = app, File = corpora.RelativeNotesPath(app), Notes = Notes.Parse(corpora.ReadNotesText(app)) })
+                ? Json(200, new NoteList { App = app, File = corpora.RelativeNotesPath(app), Notes = TriagedNotes(app) })
                 : Json(404, new ApiError { Error = "no-such-project", Reason = $"no corpus named '{app}'", Known = known.ToList() });
         }
 
@@ -1717,6 +1717,18 @@ public sealed partial class KitRouter(
         at + 2 < s.Length && Uri.IsHexDigit(s[at + 1]) && Uri.IsHexDigit(s[at + 2])
             ? Convert.ToByte(s.Substring(at + 1, 2), 16)
             : null;
+
+    /// <summary>BEH-TICKET-6: <paramref name="app"/>'s notes, each marked triaged when the pipeline's record says a triage took it.</summary>
+    private List<Note> TriagedNotes(string app)
+    {
+        var notes = Notes.Parse(corpora.ReadNotesText(app));
+        foreach (var note in notes)
+        {
+            note.Triaged = pipeline?.IsTriaged(app, note) == true;
+        }
+
+        return notes;
+    }
 
     private static KitResponse Json(int status, object body) => new() { Status = status, ContentType = "application/json", Body = body };
 }

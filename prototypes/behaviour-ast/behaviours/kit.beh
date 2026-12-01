@@ -548,3 +548,4 @@ behaviour BEH-TICKET-6 "A note shows a triage tag once triage has taken it"
   contract my assumption: a note carries a triage tag once triage has turned it into a bundle, set it aside or put it in the backlog; a note triage has not reached shows no triage tag
   contract my assumption: the triage tag is shown on the Notes page beside the note's source tag, and it is set by triage, never typed by the user
   contract my assumption: the triage mark is stored beside the note, not written into the note's own text, so the note is not edited to show it
+  contract my assumption: the mark is the triaged-notes record BEH-ORCH-8 already keeps, keyed by the note's date and text, so no line is written into the notes file; a bell or a resolution never shows the tag

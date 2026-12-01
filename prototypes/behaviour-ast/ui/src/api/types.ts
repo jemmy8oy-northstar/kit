@@ -548,6 +548,8 @@ export type NoteOrigin = 'chat' | 'note-button' | 'agent'
 export interface Note {
   /** Where it came from (BEH-NOTE-15); absent or null when it did not say, which shows no tag. */
   from?: NoteOrigin | null
+  /** BEH-TICKET-6: triage has taken this note (a bundle, a set-aside or a backlog item); absent when it has not. */
+  triaged?: boolean
   /** UTC, to the minute: `2026-10-10 20:41Z`. */
   at: string
   /**

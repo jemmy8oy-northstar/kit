@@ -14,6 +14,16 @@ Context:
 - The note asks that a note show a triage tag once triage has taken it. Only the Notes page shows it, beside the existing source tag (chat, note button, agent), which kit-ui's BEH-NOTE-15 already covers.
 - Triage sets the tag; the user does not type it. Where the mark is stored (a line beside the note, or elsewhere) is the builder's choice; the note's own text is not edited.
 - Untriaged notes show no tag. Kit already has triage (BEH-TICKET-2), so the tag is set when triage makes a bundle, a set-aside or a backlog item from the note.
+Built:
+- BEH_TICKET_6_a_note_triage_has_not_reached_shows_no_triage_tag_and_keeps_its_source_tag (PipelineTests.cs)
+- BEH_TICKET_6_a_note_triage_turned_into_a_bundle_shows_the_triage_tag_beside_its_source_tag (PipelineTests.cs)
+- BEH_TICKET_6_a_note_triage_set_aside_shows_the_triage_tag (PipelineTests.cs)
+- BEH_TICKET_6_a_note_triage_put_in_the_backlog_shows_the_triage_tag (PipelineTests.cs)
+- BEH_TICKET_6_the_triage_mark_is_stored_beside_the_note_and_the_note_text_is_byte_identical (PipelineTests.cs)
+- BEH_TICKET_6_a_note_the_user_writes_with_the_word_Triaged_in_its_text_shows_no_triage_tag (PipelineTests.cs)
+- "shows a \"Triaged\" tag beside the source tag of a note triage has taken, and none on one it has not" (NotesPanel.test.tsx)
+- "a note whose text says \"Triaged\" shows no triage tag: only triage sets it" (NotesPanel.test.tsx)
+- Whole suite: 2188 backend tests and 650 UI tests ran (plus lint, build and both Stage-0 gates), all passed.
 Test plan:
 - BEH-TICKET-6: a note triage has not reached shows no triage tag on the Notes page, and still shows its source tag if it has one.
 - BEH-TICKET-6: a note triage turned into a bundle shows the triage tag beside its source tag.

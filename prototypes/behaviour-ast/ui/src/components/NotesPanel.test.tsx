@@ -397,6 +397,29 @@ describe('note anchors (BEH-NOTE-10)', () => {
   })
 })
 
+describe('BEH-TICKET-6: a note triage has taken shows a triage tag', () => {
+  it('shows a "Triaged" tag beside the source tag of a note triage has taken, and none on one it has not', async () => {
+    server([
+      note('2026-10-09 08:00Z', null, 'triaged into a bundle', { from: 'chat', triaged: true }),
+      note('2026-10-09 09:00Z', null, 'not triaged yet', { from: 'chat' }),
+      note('2026-10-09 10:00Z', null, 'triaged, but it did not say where from', { triaged: true }),
+    ])
+    render(<NotesPanel app="demo" />)
+
+    expect(await screen.findByText('triaged into a bundle')).toBeInTheDocument()
+    expect(screen.getAllByText('Triaged', { selector: 'span' })).toHaveLength(2)
+    expect(screen.getAllByText('from chat', { selector: 'span' })).toHaveLength(2)
+  })
+
+  it('a note whose text says "Triaged" shows no triage tag: only triage sets it', async () => {
+    server([note('2026-10-09 08:00Z', null, 'Triaged')])
+    render(<NotesPanel app="demo" />)
+
+    expect(await screen.findByText('Triaged', { selector: 'p, pre, div' })).toBeInTheDocument()
+    expect(screen.queryByText('Triaged', { selector: 'span' })).not.toBeInTheDocument()
+  })
+})
+
 describe('BEH-NOTE-15: a note says where it came from', () => {
   it('shows a muted "from" tag for a note that carries an origin, and none for one that does not', async () => {
     server([
