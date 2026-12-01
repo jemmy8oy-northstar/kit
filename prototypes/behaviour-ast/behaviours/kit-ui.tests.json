@@ -1253,6 +1253,16 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_the_resolve_task_says_how_to_resolve_each_shared_kind_of_file" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_conflict_names_the_head_commit_it_was_found_at" }
   ],
+  "BEH-ORCH-6": [
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_The_bot_key_reads_runs_as_the_operator" },
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_The_bot_key_reads_the_pipeline_and_the_projects_with_no_session" },
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_The_bot_key_refuses_a_post_put_or_delete_and_writes_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_A_wrong_bearer_is_the_same_401_as_none" },
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_With_no_key_set_a_bearer_changes_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_A_session_cookie_wins_over_the_bearer" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_runs_json_carries_each_runs_work_item" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_implement_task_says_code_only_its_test_calls_is_not_built" }
+  ],
   "BEH-ORCH-12": [
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_12_a_private_repos_pull_request_with_no_actions_run_asks_for_a_test_of_its_head" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_12_a_private_repos_pull_request_is_merged_at_exactly_the_commit_a_kit_test_passed_at" },
