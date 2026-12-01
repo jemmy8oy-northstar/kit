@@ -1791,6 +1791,7 @@ behaviour BEH-ORCH-16 "A ticket is not a spec card: the first agent turns new in
   review approved
   priority 1
   pending
+  needs-context "Last step of the ticket board: Kit's open cards were most likely never turned into tickets, because it already had some. Shall I turn every open card without a ticket into one, then hide the spec columns? New tickets may start pipeline runs. If you're silent by 2026-12-08, I leave the spec columns up and call this card built."
   actor engineer
   when opens page:KitBoard
   then sees region:KitMain
@@ -1821,6 +1822,8 @@ behaviour BEH-ORCH-16 "A ticket is not a spec card: the first agent turns new in
   contract my assumption: the reply's author on the thread is his sign-in name (@operator on a Kit with no password), and Kit's own comments are "kit"
   contract built: the separate context job is gone: PipelineStage.Context, KIT_PIPELINE_JOB_CONTEXT and ContextStage are deleted, never having been switched on in production
   contract built: the jobs carry his names. The spec stage is design and the build stage is implement, in the pipeline, the task each agent is given, Runs, and their switches (KIT_PIPELINE_JOB_DESIGN, KIT_PIPELINE_JOB_IMPLEMENT, KIT_STAGE_MODEL_DESIGN, KIT_STAGE_MODEL_IMPLEMENT, KIT_STAGE_TURNS_DESIGN, KIT_STAGE_TURNS_IMPLEMENT). Runs from before the rename show under the new names
+  contract built (last slice, first half): the board leads with the tickets of every project it shows, in their state columns, not only a project's own board. On the all-projects board each ticket names its project and takes its project's colour, and its card links and reply go to that project. A project's own board shows only its tickets, unnamed. The spec columns stay below them
+  contract my assumption: the spec columns do not go yet. BEH-TICKET-9 writes a project's open cards as tickets only when it has no tickets, so kit, which already had pipeline tickets before that migration was built, most likely had none of its open cards written (read from the code; the ticket store is not readable to me). Hiding kit's spec columns now would take its Queue off every page. The second half is: write each open card that has no ticket as one, then draw no spec columns for a project whose open cards all have tickets
 
 behaviour BEH-ORCH-17 "Runs shows what each stage is working on now, how long it has run, and when it is given up as hung"
   in FEAT-AGENT-PIPELINE

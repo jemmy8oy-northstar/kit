@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { Badge, Button, Card } from '@jemmy8oy-northstar/design-system'
 import { ApiError, fetchProject, replyOnTicket } from '../api/client'
 import { useReloadableResource, useResource } from '../hooks/useResource'
-import { featuresOfTicket, loadTickets, MAX_REPLY, openTickets, ticketColumns } from '../tickets'
+import { featuresOfTicket, loadProjectTickets, MAX_REPLY, openTickets, ticketColumns } from '../tickets'
+import { hueOf } from '../board'
 import type { Behaviour } from '../api/types'
 import ResourceView from './Resource'
 
@@ -15,6 +16,11 @@ async function loadSpecs(app: string): Promise<Behaviour[]> {
     if (e instanceof ApiError && (e.status === 401 || e.status === 403 || e.status === 404)) return []
     throw e
   }
+}
+
+/** Each named project's specs, for the features its tickets touch. */
+async function loadAllSpecs(apps: string[]): Promise<Map<string, Behaviour[]>> {
+  return new Map(await Promise.all(apps.map(async (app) => [app, await loadSpecs(app)] as const)))
 }
 
 /** BEH-ORCH-16 slice 3: his answer to what blocked a ticket, which wakes the first agent on it. */
@@ -53,21 +59,24 @@ function ReplyForm({ app, slug, onSent }: { app: string; slug: string; onSent: (
 }
 
 /**
- * A project's open tickets (BEH-ORCH-16 slice 4): what the pipeline is working on, which ones are blocked and why,
- * and each one's thread, where Kit asks its questions. The operator's only: anyone else is refused, and sees nothing.
- * A blocked ticket takes his reply under its thread (slice 3).
+ * The ticket board (BEH-ORCH-16, BEH-TICKET-6): the open tickets of the projects named, in their state columns, where
+ * Kit asks its questions. With more than one project, each ticket says whose it is. The operator's only: anyone else
+ * is refused, and sees nothing. A blocked ticket takes his reply under its thread (slice 3).
  */
-export default function Tickets({ app }: { app: string }) {
-  const { resource, reload } = useReloadableResource(() => loadTickets(app), [app])
-  // BEH-TICKET-7: the features a ticket touches come from the project's specs, read once for the board.
-  const detail = useResource(() => loadSpecs(app), [app])
-  const behaviours = detail.state === 'ready' ? detail.value : []
+export default function Tickets({ apps }: { apps: string[] }) {
+  const key = apps.join(',')
+  const { resource, reload } = useReloadableResource(() => loadProjectTickets(apps), [key])
+  // BEH-TICKET-7: the features a ticket touches come from each project's specs, read once for the board.
+  const detail = useResource(() => loadAllSpecs(apps), [key])
+  const specs = detail.state === 'ready' ? detail.value : new Map<string, Behaviour[]>()
+  const many = apps.length > 1
   return (
     <ResourceView resource={resource}>
-      {(list) => {
-        if (!list || !list.on) return null
-        const open = openTickets(list.tickets)
-        const columns = ticketColumns(list.tickets)
+      {({ on, tickets }) => {
+        // No project here runs the pipeline, or none is shown to this user: no section.
+        if (!on) return null
+        const open = openTickets(tickets)
+        const columns = ticketColumns(tickets)
         return (
           <section aria-labelledby="board-tickets" className="tickets">
             <h2 id="board-tickets">
@@ -83,8 +92,8 @@ export default function Tickets({ app }: { app: string }) {
                   </h4>
                   <ul className="cards">
                     {column.tickets.map((t) => (
-                      <li key={t.slug} data-ticket={t.slug}>
-                        <Card className="board-card">
+                      <li key={`${t.app}/${t.slug}`} data-ticket={t.slug}>
+                        <Card className={many ? `board-card hue-${hueOf(t.app)}` : 'board-card'}>
                           <h3>
                             {t.title} <span className="muted id">{t.slug}</span>
                           </h3>
@@ -94,26 +103,27 @@ export default function Tickets({ app }: { app: string }) {
                             <Badge tone="neutral">{t.state}</Badge>
                             <Badge tone={t.priority === 1 ? 'danger' : 'neutral'}>P{t.priority}</Badge>
                           </div>
-                          {featuresOfTicket(t, behaviours).length > 0 && (
-                      <p aria-label="Features touched">
-                        {featuresOfTicket(t, behaviours).map((id, i) => (
-                          <Fragment key={id}>
-                            {i > 0 && ', '}
-                            <span>{id}</span>
-                          </Fragment>
-                        ))}
-                      </p>
-                    )}
-                    {/* BEH-TICKET-1: the behaviours the ticket changes, as the ticket's own list. */}
-                    {t.cards.length > 0 && (
+                          {featuresOfTicket(t, specs.get(t.app) ?? []).length > 0 && (
+                            <p aria-label="Features touched">
+                              {featuresOfTicket(t, specs.get(t.app) ?? []).map((id, i) => (
+                                <Fragment key={id}>
+                                  {i > 0 && ', '}
+                                  <span>{id}</span>
+                                </Fragment>
+                              ))}
+                            </p>
+                          )}
+                          {/* BEH-TICKET-1: the behaviours the ticket changes, as the ticket's own list. */}
+                          {t.cards.length > 0 && (
                             <ul aria-label="Specs touched" className="ticket-specs">
                               {t.cards.map((id) => (
                                 <li key={id}>
-                                  <Link to={`/projects/${encodeURIComponent(app)}/behaviours/${encodeURIComponent(id)}`}>{id}</Link>
+                                  <Link to={`/projects/${encodeURIComponent(t.app)}/behaviours/${encodeURIComponent(id)}`}>{id}</Link>
                                 </li>
                               ))}
                             </ul>
                           )}
+                          {many && <p className="muted">{t.app}</p>}
                           {t.pullRequest?.startsWith('https://') && (
                             <p>
                               <a href={t.pullRequest}>Pull request</a>
@@ -137,7 +147,7 @@ export default function Tickets({ app }: { app: string }) {
                               </ol>
                             </details>
                           )}
-                          {t.blockedBecause && <ReplyForm app={app} slug={t.slug} onSent={reload} />}
+                          {t.blockedBecause && <ReplyForm app={t.app} slug={t.slug} onSent={reload} />}
                         </Card>
                       </li>
                     ))}
