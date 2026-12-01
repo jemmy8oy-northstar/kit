@@ -14,6 +14,12 @@ public static class ImplementStage
     public const string BuiltHeading = "Built:";
 
     /// <summary>
+    /// BEH-ORCH-6, 2026-12-01: code only its own test calls is not built. kit#948 met the test plan line "the wake logic
+    /// names the weakest stage" with a function nothing in Kit called, because the wake it named is the bot's, not Kit's.
+    /// </summary>
+    public const string Reachable = "Code counts as built only when something a user or a job reaches calls it (a route, a job, a page). A function that only its test calls is not built: wire it in, or, when what the card asks for is not code in this repo, add a Flag saying so and write no code for it.";
+
+    /// <summary>
     /// The task for an implement run of <paramref name="bundle"/> in <paramref name="project"/>. The bundle is carried
     /// whole when it fits a run's task, and otherwise the run is told to read it first. THROWS for a bundle with no
     /// test plan: there is nothing to build from.
@@ -33,7 +39,7 @@ public static class ImplementStage
         sb.Append("1. Check out branch ").Append(branch).Append(" from origin. Every change below goes on it.\n");
         sb.Append("2. Read the bundle below, the spec cards it names under Cards and the files it lists under Files. Search beyond them only when the bundle is wrong.\n");
         sb.Append("3. Write the tests under \"").Append(DesignStage.TestPlanHeading).Append("\" first, each naming its card id the way the tests around it do. Run them and see them fail.\n");
-        sb.Append("4. Write the code until those tests pass, then run ").Append(TestStage.WholeSuite).Append(", and make it pass. Change nothing the cards do not ask for.\n");
+        sb.Append("4. Write the code until those tests pass, then run ").Append(TestStage.WholeSuite).Append(", and make it pass. Change nothing the cards do not ask for. ").Append(Reachable).Append('\n');
         sb.Append("5. In ").Append(path).Append(", at the end of Context add a line \"").Append(BuiltHeading)
             .Append("\" and under it one \"- \" line per test you wrote, then one line saying how many tests the whole suite ran and that it passed.\n");
         sb.Append("6. If you are unsure of what you built and the bundle has no Flag line, add one line \"Flag: <one-line reason>\" straight after the Work-item line, so a stronger model reviews it. ").Append(FlagLevels.Guidance).Append('\n');
