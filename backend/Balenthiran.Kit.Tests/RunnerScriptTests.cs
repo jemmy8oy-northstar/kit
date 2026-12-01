@@ -985,6 +985,186 @@ public class RunnerScriptTests
         }
     }
 
+    // ── entrypoint.sh: a project's own suite, run with no model (BEH-ORCH-18 slice 2) ─────────
+
+    private sealed record Suite(Ran Ran, string Sha, string Failure, string Pushed, bool ClaudeRan, string Env);
+
+    // Real git and a real origin (as BundleStubs). The command runs inside the clone; claude, if it is ever started, leaves a mark.
+    // sha and branch default to origin's main head and "main"; KIT_TEST_COMMAND is the command.
+    private static Suite SuiteRun_(Rig rig, string command, Func<string, string>? sha = null, string branch = "main", string? stage = "test", Dictionary<string, string>? more = null)
+    {
+        rig.BundleStubs();
+        var origin = System.IO.Path.Combine(rig.Root, "origin.git");
+        var env = new Dictionary<string, string> { ["PATH"] = rig.Bin + ":" + Environment.GetEnvironmentVariable("PATH"), ["HOME"] = rig.Home };
+        var head = Run("git", ["--git-dir", origin, "rev-parse", "main"], env).Stdout.Trim();
+        var mark = System.IO.Path.Combine(rig.Rec, "claude.ran");
+        File.WriteAllText(System.IO.Path.Combine(rig.Rec, "claude.json"), JsonSerializer.Serialize(new { result = $"KIT-TEST: PASS {head}" }));
+        Executable(System.IO.Path.Combine(rig.Bin, "claude"), "#!/bin/sh", "touch '" + mark + "'", "cat '" + System.IO.Path.Combine(rig.Rec, "claude.json") + "'");
+        var failure = System.IO.Path.Combine(rig.Rec, "failure.txt");
+        var seen = System.IO.Path.Combine(rig.Rec, "suite.env");
+        var extra = new Dictionary<string, string>
+        {
+            ["KIT_TASK"] = $"run the tests at {head}",
+            ["KIT_FAILURE_FILE"] = failure,
+            ["KIT_TEST_COMMAND"] = command.Replace("$SEEN", "'" + seen + "'"),
+            ["KIT_TEST_BRANCH"] = branch,
+            ["KIT_TEST_SHA"] = sha?.Invoke(head) ?? head,
+            ["GITHUB_TOKEN"] = "gh-secret",
+            ["CLAUDE_CODE_OAUTH_TOKEN"] = "oauth-secret",
+        };
+        if (stage is not null) extra["KIT_STAGE"] = stage;
+        foreach (var (k, v) in more ?? []) extra[k] = v;
+        var ran = rig.Entrypoint(extra);
+        var pushed = Run("git", ["--git-dir", origin, "for-each-ref", "refs/heads/kit/run-r1"], env).Stdout.Trim();
+        return new Suite(ran, head, File.Exists(failure) ? File.ReadAllText(failure) : "", pushed, File.Exists(mark), File.Exists(seen) ? File.ReadAllText(seen) : "");
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_test_run_with_a_command_runs_it_at_the_commit_with_no_model_and_passes_on_exit_0_pushing_nothing()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "git rev-parse HEAD > $SEEN && test -f README && echo left > dirty.txt");
+
+        Assert.True(s.Ran.Status == 0, s.Ran.Stderr);
+        Assert.False(s.ClaudeRan, "a run with the project's own command must not start the model");
+        Assert.Equal(s.Sha, s.Env.Trim());
+        Assert.Equal("", s.Failure);
+        Assert.Equal("", s.Pushed);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_that_fails_fails_the_run_at_the_verdict_step_like_a_red_agent_verdict()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "exit 3");
+
+        Assert.Equal(1, s.Ran.Status);
+        Assert.Equal("verdict exit 1\n", s.Failure);
+        Assert.False(s.ClaudeRan);
+        Assert.Equal("", s.Pushed);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_killed_by_a_signal_is_not_a_red_verdict()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "kill -9 $$");
+
+        Assert.Equal(137, s.Ran.Status);
+        Assert.Equal("suite exit 137\n", s.Failure);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_that_outlives_the_limit_fails_at_the_time_step()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "sleep 30", more: new() { ["KIT_RUN_MAX_SECONDS"] = "1", ["KIT_RUN_KILL_AFTER"] = "1" });
+
+        Assert.Equal(124, s.Ran.Status);
+        Assert.Equal("time exit 124\n", s.Failure);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_the_command_is_given_no_token_and_no_git_credential_helper()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "env > $SEEN");
+
+        Assert.True(s.Ran.Status == 0, s.Ran.Stderr);
+        foreach (var name in new[] { "KIT_RUN_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "GIT_CONFIG_COUNT", "GIT_CONFIG_VALUE_0" })
+        {
+            Assert.DoesNotContain("\n" + name + "=", "\n" + s.Env);
+        }
+
+        foreach (var secret in new[] { "run-secret", "gh-secret", "oauth-secret" })
+        {
+            Assert.DoesNotContain(secret, s.Env);
+        }
+
+        Assert.Contains("\nKIT_RUN_ID=r1", "\n" + s.Env);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_commit_that_is_not_a_full_lowercase_hash_or_a_bad_branch_refuses_the_run_before_the_command()
+    {
+        foreach (var (sha, branch) in new (Func<string, string>, string)[]
+        {
+            (h => h[..39], "main"),
+            (h => h.ToUpperInvariant(), "main"),
+            (h => h[..39] + "g", "main"),
+            (_ => "", "main"),
+            (h => h, "bad..branch"),
+            (h => h, "-x"),
+        })
+        {
+            using var rig = new Rig();
+
+            var s = SuiteRun_(rig, "touch $SEEN", sha, branch);
+
+            Assert.Equal(64, s.Ran.Status);
+            Assert.Equal("fetch exit 64\n", s.Failure);
+            Assert.Equal("", s.Env);
+            Assert.False(s.ClaudeRan);
+        }
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_commit_the_branch_does_not_have_fails_the_run_at_the_fetch_step_not_as_a_red_verdict()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "touch $SEEN", _ => new string('a', 40));
+
+        Assert.NotEqual(0, s.Ran.Status);
+        Assert.StartsWith("fetch exit ", s.Failure);
+        Assert.Equal("", s.Env);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_on_a_run_of_another_stage_is_ignored_and_the_agent_works_as_before()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "touch $SEEN", stage: "build");
+
+        Assert.True(s.Ran.Status == 0, s.Ran.Stderr);
+        Assert.True(s.ClaudeRan);
+        Assert.Equal("", s.Env);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BEH_ORCH_18_The_pool_gives_a_run_the_claims_test_command_branch_and_commit_only_when_it_has_them(bool has)
+    {
+        using var rig = new Rig();
+        var sha = new string('c', 40);
+        var claim = has
+            ? new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", null, "test", null, "./ci.sh \"a b\" && echo $X", "kit/train/dev", sha)
+            : new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", null, "test");
+        rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
+
+        var r = rig.Pool();
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var seen = rig.KitRunEnv();
+        if (has)
+        {
+            // The stub claimer hands the JSON over inside single quotes, so the command here has none; quoting and $ still survive.
+            Assert.Equal(("./ci.sh \"a b\" && echo $X", "kit/train/dev", sha), (seen["KIT_TEST_COMMAND"], seen["KIT_TEST_BRANCH"], seen["KIT_TEST_SHA"]));
+        }
+        else
+        {
+            Assert.False(seen.ContainsKey("KIT_TEST_COMMAND"), "a run with no command must not be given an empty one");
+            Assert.False(seen.ContainsKey("KIT_TEST_SHA"));
+        }
+    }
+
     // ── the rig ──────────────────────────────────────────────────────────────────────────────
 
     private sealed record Ran(int Status, string Stdout, string Stderr);

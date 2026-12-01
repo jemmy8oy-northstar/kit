@@ -16,6 +16,11 @@
 #   KIT_MAX_TURNS     optional  turn limit (default: 100)
 #   KIT_RUN_MAX_SECONDS optional  wall-clock limit on the agent, in seconds (default: 6600, under the claimer's 7200)
 #   KIT_STAGE         optional  the pipeline stage; "test" (BEH-ORCH-12) makes the script check the agent's verdict line and never push
+#   KIT_TEST_COMMAND  optional  with KIT_STAGE=test only (BEH-ORCH-18 slice 2): the project's suite as one shell command, from its
+#                               "# kit:test" line. The script runs it at KIT_TEST_SHA (fetched from KIT_TEST_BRANCH) instead of
+#                               starting claude, and passes on its exit code; a non-zero exit is "verdict exit 1", as a red agent verdict
+#   KIT_TEST_BRANCH   with KIT_TEST_COMMAND  the branch the commit under test is on
+#   KIT_TEST_SHA      with KIT_TEST_COMMAND  the commit under test, 40 lowercase hex
 #   CLAUDE_CODE_OAUTH_TOKEN optional  James's subscription token (`claude setup-token`); see below
 #   KIT_USAGE_FILE    optional  where to write Claude Code's usage JSON when the run is on the subscription
 #   KIT_COST_FILE     optional  where to write the dollar cost the run's result reports (total_cost_usd), a JSON number (BEH-COST-1)

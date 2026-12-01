@@ -10,6 +10,3 @@ namespace Balenthiran.Kit.Services;
 /// </summary>
 public sealed record PoolClaim(string Id, string Token, string Repo, string Task, string? BaseBranch, string Model, int? MaxTurns = null, string? Stage = null, int? MaxSeconds = null,
     string? TestCommand = null, string? TestBranch = null, string? TestSha = null);
-
-/// <summary>BEH-ORCH-18 slice 2: the suite a test run runs as a command (<see cref="TestDirective"/>), and the branch and commit it runs it at.</summary>
-public sealed record TestCommand(string Command, string Branch, string Sha);
