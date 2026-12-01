@@ -29,6 +29,18 @@ describe('layout', () => {
     expect(nav).toMatch(/overflow-x:\s*auto/)
   })
 
+  it('scrolls the project tab row sideways only, with no transform that could move it (BEH-NAV-4)', () => {
+    // The project tab row is `.tabs.project-nav`. Its own rule is matched exactly, so the `.tabs` rules
+    // (the board's views, the feature tabs) and `.app main > * + .tabs` do not stand in for it.
+    const at = css.match(/(?:^|\n)\.project-nav \{[^}]*\}/)
+    expect(at, 'no rule for .project-nav').not.toBeNull()
+    const nav = at![0]
+    expect(nav).toMatch(/overflow-x:\s*auto/)
+    expect(nav).toMatch(/overflow-y:\s*hidden/)
+    expect(nav).not.toMatch(/overflow-y:\s*(auto|scroll)/)
+    expect(nav).not.toMatch(/transform|translate/)
+  })
+
   it('gives the board the whole window, and no column under 15rem on a wide screen (BEH-BOARD-19)', () => {
     expect(rule(css, '.app:has(.board)')).toMatch(/max-width:\s*none/)
     const wide = css.indexOf('@media (min-width: 60rem)', css.indexOf('.board {'))
