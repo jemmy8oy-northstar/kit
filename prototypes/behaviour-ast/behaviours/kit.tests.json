@@ -787,6 +787,32 @@
       }
     }
   ],
+  "BEH-ADJ-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_an_assumed_behaviour_with_no_owner_approval_merges_and_reports_assumed"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_the_merged_assumed_line_keeps_the_contract_my_assumption_prefix"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_an_owner_behaviour_on_the_same_thing_replaces_the_assumed_line_quietly"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_a_supersession_is_not_reported_as_a_conflict_but_the_same_disagreement_between_owners_still_is"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_an_assumed_behaviour_with_no_owner_behaviour_on_it_is_still_reported_and_not_dropped"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_a_merged_assumed_behaviour_stays_unreviewed_so_it_stays_in_the_queue"
+    }
+  ],
   "BEH-UI-1": [
     {
       "file": "backend/Balenthiran.Kit.Tests/RoutesConformanceTests.cs",
@@ -1454,7 +1480,10 @@
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the global top bar on the epic board page holds only the epic board, the ticket board, the projects list and Settings, with no project views in it (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "opening a project shows its views as a tab row beneath the top bar, and the tab for the current page is marked active (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the tab row appears on every page under a project (spec, notes, chat, runs, health, settings), and every tab stays inside that project (BEH-NAV-4)" },
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the project tab row changes only the layout: the project page keeps its heading, its tab row and its behaviours (BEH-NAV-4)" }
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the project tab row changes only the layout: the project page keeps its heading, its tab row and its behaviours (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "scrolls the project tab row sideways only, with no transform that could move it (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "shows the project tabs in order, with the current page marked, for a signed-in operator with every flag on (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "leaves Runs out for a signed-in non-operator, and the other tabs stay in order (BEH-NAV-4, BEH-USERS-9)" }
   ],
   "BEH-TICKET-7": [
     { "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx", "title": "still shows a ticket that names no epic, on the ticket board (BEH-TICKET-7)" },

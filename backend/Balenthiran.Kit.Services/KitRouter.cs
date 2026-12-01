@@ -302,6 +302,12 @@ public sealed partial class KitRouter(
             return Json(403, new ApiError { Error = "not-yours", Reason = "this project is not in your GitHub" });
         }
 
+        // BEH-LOVABLE-1: the signed-in user's own repos that Lovable has synced and Kit has no corpus for.
+        if (pathname == "/api/github/lovable-repos")
+        {
+            return LovableReposOf(UserOf(cookie));
+        }
+
         // BEH-WELCOME-1: the test health of a repo in the signed-in user's own GitHub.
         var health = GitHubHealthRoute.Match(pathname);
         if (health.Success)

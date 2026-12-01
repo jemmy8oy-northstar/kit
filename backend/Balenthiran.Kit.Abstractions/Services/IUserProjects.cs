@@ -22,4 +22,12 @@ public interface IUserProjects
     /// when GitHub could not be read, or listed only part of the tree.
     /// </summary>
     Task<IReadOnlyDictionary<string, string>> FilesAsync(long installation, string fullName, Func<string, bool> wanted, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// BEH-LOVABLE-1: the repos of <paramref name="installation"/> that Lovable's GitHub sync has written to,
+    /// that are owned by <paramref name="account"/> (the account the installation is on), and that carry no
+    /// <c>.beh</c> file, so a repo is in this list or in <see cref="ProjectsAsync"/>, never both. Throws
+    /// <see cref="Exceptions.GitHubReadException"/> when GitHub could not be read.
+    /// </summary>
+    Task<IReadOnlyList<ILovableRepo>> LovableReposAsync(long installation, string account, CancellationToken cancellationToken = default);
 }

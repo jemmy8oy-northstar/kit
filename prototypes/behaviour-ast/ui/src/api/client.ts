@@ -1,6 +1,6 @@
 import type {
   ActivityFeed, AgentRunList, Binding, BindResult, CompletionList, ConflictMode, DepthMode, FeatureSwitches, IdleItem, IdleSetting, NewBehaviour, NoteList, NoteOrigin, NoteResult, NotificationFeed, PipelineItemList, ProjectDetail, TicketList, ProjectListBody, WakeSetting,
-  PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
+  LovableRepoList, PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
 } from './types'
 
 // One fetcher, one rule: a failed request must produce a message, never an
@@ -187,6 +187,11 @@ export function chatTurn(app: string, behaviour: string | null, messages: Triage
 export function fetchGitHubHealth(fullName: string): Promise<SummaryCoverage> {
   const [owner, repo] = fullName.split('/')
   return get<SummaryCoverage>(`/api/github/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/health`)
+}
+
+/** BEH-LOVABLE-1: the signed-in user's own repos that Lovable's GitHub sync has written to and that Kit has no corpus for. */
+export function fetchLovableRepos(): Promise<LovableRepoList> {
+  return get<LovableRepoList>('/api/github/lovable-repos')
 }
 
 /** Ask the server to stop pushing to this device (BEH-NOTIFY-3). A POST: Kit serves GET and POST only. */
