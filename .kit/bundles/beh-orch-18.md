@@ -1,6 +1,7 @@
 # The merge job merges a private repo's built tickets as a train: one test run for several pull requests
 Work-item: beh-orch-18
 Flag: the slice 1 wording "The rest get one test run at the train's head" does not say whether "the rest" are the riders after the lead or every rider, and the test plan reads it as the lead's ticket carrying the one run for all riders (level: low)
+Review: agreed — "the rest" follows "one that conflicts leaves the train", so it means every rider still on the train after conflicters drop out; the built note (test run is the lead rider's ticket, told the riders) and the test plan agree, so the plan reading stands
 Cards:
 - BEH-ORCH-18
 Notes:
