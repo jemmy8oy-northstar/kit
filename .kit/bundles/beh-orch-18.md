@@ -1,0 +1,51 @@
+# The merge job merges a private repo's built tickets as a train: one test run for several pull requests
+Work-item: beh-orch-18
+Flag: the slice 1 wording "The rest get one test run at the train's head" does not say whether "the rest" are the riders after the lead or every rider, and the test plan reads it as the lead's ticket carrying the one run for all riders (level: low)
+Review: agreed — "the rest" follows "one that conflicts leaves the train", so it means every rider still on the train after conflicters drop out; the built note (test run is the lead rider's ticket, told the riders) and the test plan agree, so the plan reading stands
+Cards:
+- BEH-ORCH-18
+Notes:
+- claude-code-bot#145
+Files:
+Context:
+Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-ORCH-18. Its contracts:
+- his ask (claude-code-bot#145, 2026-11-19): "maybe we can think about how we can speed up a big stack of merges. Maybe grouping and creating stacked PRs would be useful?"
+- his answer (claude-code-bot#145, 2026-11-19 20:30Z): "Merge train sounds like a good approach, I feel like a lot of this can be deterministic let's do it"
+- measured 2026-11-19: kit had 22 kit/work pull requests open. Each merge moves dev, so the next one must be brought up to date and tested again. One at a time, that is one test run of about 10 minutes per pull request, back to back, plus a wait for the project to be free
+- my assumption: a train belongs to a repo and its base branch, not to a project, because kit and kit-ui both merge into jemmy8oy-northstar/kit@dev, and two trains on one branch would each make the other stale. It applies only where Kit tests the pull requests itself (a private repo, BEH-ORCH-12). A public repo's Actions CI already tests each one for free
+- my assumption: a public repo rides too when none of the pull requests has an Actions run at its head, because then Kit tests them (BEH-ORCH-12), as it does kit's while kit is public with CI only for main (claude-code-bot#145). One with a run sends the repo the single way, as before
+- my assumption: slice 1. A merge look takes up to 5 built, unblocked, unmerged tickets on that repo and branch, top priority first, and builds the branch kit/train/<base> from the base head through GitHub's API, with no agent: it merges each pull request's head in turn. One that conflicts leaves the train and goes the single way (update, resolve run, BEH-ORCH-11 slice 7b). The rest get one test run at the train's head, the same test stage as BEH-ORCH-12 on another branch
+- my assumption: slice 1, on a pass. Kit merges each rider through its own pull request, in train order, at the exact head commit it rode at. It does this only while the base is still the commit the train was built on. Merging the same commits in the same order onto the same base gives the tree that was tested, so nothing reaches the base except through a pull request (kit#118), and Kit never writes the base branch itself. If the base moved, nothing is merged and the next look builds the train again. If a rider will not merge (its head moved, or it was closed), it and the riders after it go the single way
+- my assumption: slice 1, on a fail. No ticket is stopped on the train's say-so. Its tickets go back to the single way, where each is tested alone and only the one whose own test fails is stopped, as now. Halving the train to find the culprit is slice 3, if failures turn out to be common
+- my assumption: slice 2, the deterministic half. A project may name its suite as a "# kit:test <command>" directive. A test run on such a project runs that command on the runner with no model call and passes on exit 0. That is faster, free, and decided by the exit code rather than by an agent's last line. A project with no directive keeps the agent test run
+- built, slice 1 (Pipeline.TrainTickAsync, IMergeTrain over GitHub's REST API): with KIT_PIPELINE_JOB_MERGE=on, each merge look first merges any train whose test passed, then builds a train for each repo@base with no train and at least 2 built tickets that may ride. The test run is the lead rider's ticket (stage test), told the branch kit/train/<base>, the commit, and the pull requests riding. While a train is out, no project with a rider on it merges or tests anything alone. Trains, and the tickets sent the single way, are held in memory: a restart forgets them and the next look builds again
+- my assumption: slice 1 guards, from a blind review. A passed train is merged only if every rider is still a built ticket, because a train missing one was not the tested tree. A base that cannot be read keeps the train waiting, not rebuilt, so no test run is paid for twice. A train whose lead is no longer in its test run is dropped. While a train is out, every project on its repo holds its single merges. Known limits: the base is checked once before the riders are merged, not between them, and a rider that will not merge leaves the ones before it merged, a prefix of the train that was tested only as part of the whole
+- my assumption: Runs → Now shows a train's test run as stage test with its work item "train: <slug>, <slug>, …", so he can see what is riding on it
+- built, slice 2 (TestDirective, runner/entrypoint.sh): the "# kit:test <command>" line is read from the project's primary file, as kit:pipeline is. A test run of that project (single or train) carries the command, branch and commit in its claim, and the runner runs the command at that commit with no model call and no token or git credential. Exit 0 passes; any other exit is "verdict exit 1", the same red a fix run answers; a SIGKILL or SIGTERM (out of memory, eviction) or the time limit is not a verdict. A runner image older than this ignores the fields and runs the agent's test task, which is unchanged
+- my assumption: Kit's own corpus gets no kit:test line yet, because the runner image has no .NET SDK, so the command would have to install one in every test run. Adding the line (or the SDK to the image) is the next step, and the image is his (packaging, #83)
+Built:
+- BEH_ORCH_18_a_train_test_run_is_shown_as_the_work_item_of_the_tickets_riding_it
+- BEH_ORCH_18_a_restart_forgets_the_train_and_the_next_look_builds_it_again
+- BEH_ORCH_18_a_rider_whose_head_moved_is_refused_and_the_riders_after_it_go_the_single_way
+Whole suite: 2379 C# tests (Release, dotnet test ./backend) and 698 UI tests (vitest) ran and all passed; lint, build and both spec gates (kit, kit-ui) pass too.
+Test plan:
+- BEH-ORCH-18: built private tickets on one repo ride one train, and one test run tests the train (PipelineTests: built_tickets_on_one_private_repo_ride_one_train_and_one_test_run_tests_it)
+- BEH-ORCH-18: the train's test run is told the branch kit/train/<base>, the train head commit, and the pull requests riding (PipelineTests: built_tickets_on_one_private_repo_ride_one_train_and_one_test_run_tests_it, which asserts the branch and head in the claim)
+- BEH-ORCH-18: only a test run carries a test command in its claim; other stages carry none (PipelineTests: only_a_test_run_carries_a_command)
+- BEH-ORCH-18: a project with no "# kit:test" line keeps the agent test run and carries no command (PipelineTests: a_test_run_of_a_project_with_no_test_line_carries_no_command)
+- BEH-ORCH-18: a project with the line gets the command, branch and commit in its test run's claim (PipelineTests: a_test_run_of_a_project_with_a_test_line_carries_the_command_...)
+- BEH-ORCH-18: a train's test run on a project with the line runs the command at the train head (PipelineTests: a_trains_test_run_with_a_test_line_runs_the_command_...)
+- BEH-ORCH-18: the directive is read from the project's primary file, as kit:pipeline is (PipelineTests: a_ticket_on_an_app_reads_the_test_line_from_its_projects_primary_file)
+- BEH-ORCH-18: an unreadable primary file falls back to the agent test run (PipelineTests: a_primary_file_that_cannot_be_read_falls_back_to_the_agents_test_run)
+- BEH-ORCH-18: the directive parser takes the first well-formed "# kit:test <command>" line, trims it, handles BOM and CRLF, and rejects bare, misspelt, indented, mid-line or control-character forms and over-long commands (TestDirectiveTests: the Theory cases and the length-limit test)
+- BEH-ORCH-18: a repo refused a train once is asked again at the next look (PipelineTests: a_repo_refused_a_train_once_is_asked_again_at_the_next_look)
+- BEH-ORCH-18: with only the merge job on, a train's lead gets the project's next free slot (PipelineTests: with_only_the_merge_job_on_a_train_gets_its_lead_projects_next_free_slot)
+- BEH-ORCH-18: a passed train merges each rider in order at the commit it rode at (PipelineTests: a_train_that_passed_merges_each_pull_request_in_order_...)
+- BEH-ORCH-18: a base that moved after the build merges nothing and the train is built again (PipelineTests: a_base_that_moved_after_the_train_was_built_...)
+- BEH-ORCH-18: a passed train whose base cannot be read waits, and one whose rider changed merges nothing (PipelineTests: a_passed_train_whose_base_cannot_be_read_waits_...)
+- BEH-ORCH-18: a failed train stops no ticket and its riders go the single way (PipelineTests: a_train_that_failed_stops_no_ticket_and_its_riders_go_the_single_way)
+- BEH-ORCH-18: a train whose test run was lost is built again and its riders are not sent the single way (PipelineTests: BEH_ORCH_19_a_train_whose_test_run_was_lost_... ; map under BEH-ORCH-19 or BEH-ORCH-18 as the owner decides)
+- BEH-ORCH-18: a rider that conflicts leaves the train, and a public repo gets no train (PipelineTests: a_rider_that_conflicts_leaves_the_train_and_a_public_repo_gets_none)
+- BEH-ORCH-18: gap (no test found in the list above or by grep of the UI tests): Runs -> Now shows a train's test run as stage test with work item "train: <slug>, <slug>, ..." (needs a UI test in Runs.test.tsx, or a claim-level test for the work item text)
+- BEH-ORCH-18: gap (not found in the list above): a restart forgets the in-memory train and the next look builds it again
+- BEH-ORCH-18: gap (not found in the list above): a rider whose head moved since the build is refused and the riders after it go the single way (the conflict case is covered, the moved-head case is not named)
