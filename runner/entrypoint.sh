@@ -16,6 +16,11 @@
 #   KIT_MAX_TURNS     optional  turn limit (default: 100)
 #   KIT_RUN_MAX_SECONDS optional  wall-clock limit on the agent, in seconds (default: 6600, under the claimer's 7200)
 #   KIT_STAGE         optional  the pipeline stage; "test" (BEH-ORCH-12) makes the script check the agent's verdict line and never push
+#   KIT_TEST_COMMAND  optional  with KIT_STAGE=test only (BEH-ORCH-18 slice 2): the project's suite as one shell command, from its
+#                               "# kit:test" line. The script runs it at KIT_TEST_SHA (fetched from KIT_TEST_BRANCH) instead of
+#                               starting claude, and passes on its exit code; a non-zero exit is "verdict exit 1", as a red agent verdict
+#   KIT_TEST_BRANCH   with KIT_TEST_COMMAND  the branch the commit under test is on
+#   KIT_TEST_SHA      with KIT_TEST_COMMAND  the commit under test, 40 lowercase hex
 #   CLAUDE_CODE_OAUTH_TOKEN optional  James's subscription token (`claude setup-token`); see below
 #   KIT_USAGE_FILE    optional  where to write Claude Code's usage JSON when the run is on the subscription
 #   KIT_COST_FILE     optional  where to write the dollar cost the run's result reports (total_cost_usd), a JSON number (BEH-COST-1)
@@ -230,6 +235,14 @@ export GIT_CONFIG_VALUE_0="!$helper"
 
 work="$(mktemp -d "$scratch/run.XXXXXX")"
 
+# claude-code-bot#151: the agent's home and temp live on the run's scratch disk, not on /home/runner. The tasks tell
+# the agent to install what the project needs, and a .NET SDK (~660MB) or Playwright's browsers (~960MB) land under
+# HOME. /home/runner is a 512Mi emptyDir and /work a 3Gi one, and going past an emptyDir's sizeLimit evicts the
+# whole pod (the likely end of tab-row-scroll-lock's 12 lost builds, 11-28 to 12-01): nothing reports, and Kit counts
+# the run lost only when its lease runs out. Both go with the run's own directory when it ends. Set after the credential helper, which needs nothing from HOME.
+export HOME="$work/home" TMPDIR="$work/tmp"
+mkdir -p "$HOME" "$TMPDIR"
+
 step=clone
 echo "kit-run[$KIT_RUN_ID]: cloning $KIT_REPO"
 git clone --quiet "https://github.com/${KIT_REPO}.git" "$work/repo"
@@ -242,6 +255,63 @@ if [ -n "${KIT_BASE_BRANCH:-}" ]; then
 fi
 branch="kit/run-${KIT_RUN_ID}"
 git checkout --quiet -b "$branch"
+
+# BEH-ORCH-18 slice 2: a test run of a project that names its suite (# kit:test <command>) runs that command at the commit
+# under test, with no model call, and passes on its exit code alone. Kit sends the command, branch and commit only with
+# stage test. A runner older than this never reads them and runs the agent's task, which says the same thing in words.
+# Fail-closed like the agent's verdict: it passes only on exit 0 at exactly KIT_TEST_SHA, and it pushes nothing.
+if [ "${KIT_STAGE:-}" = test ] && [ -n "${KIT_TEST_COMMAND:-}" ]; then
+  step=fetch
+  sha="${KIT_TEST_SHA:-}"
+  case "$sha" in
+    *[!0-9a-f]*) sha="" ;;
+  esac
+  if [ "${#sha}" -ne 40 ]; then
+    echo "kit-run[$KIT_RUN_ID]: KIT_TEST_SHA must be a full lowercase commit hash" >&2
+    exit 64
+  fi
+  if ! git check-ref-format --branch "${KIT_TEST_BRANCH:-}" > /dev/null 2>&1; then
+    echo "kit-run[$KIT_RUN_ID]: KIT_TEST_BRANCH is not a branch name" >&2
+    exit 64
+  fi
+  git fetch --quiet origin "refs/heads/${KIT_TEST_BRANCH}"
+  git checkout --quiet --detach "$sha"
+  [ "$(git rev-parse HEAD)" = "$sha" ] || exit 1
+
+  step=verdict
+  echo "kit-run[$KIT_RUN_ID]: running the project's test command at $sha, no model: $KIT_TEST_COMMAND"
+  # The command needs no model, no Kit credential and no GitHub, so it is given none of them: no token, and no credential
+  # helper for git. This is a courtesy, not a sandbox (the command runs as this script's user, as the agent would); it
+  # keeps a suite that shells out to git or claude from reaching anything by accident. Bounded, and its process group
+  # killed after, exactly as the agent's run is below.
+  started=$SECONDS
+  kill_after="${KIT_RUN_KILL_AFTER:-30}"
+  status=0
+  env -u KIT_RUN_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u GITHUB_TOKEN \
+    -u GIT_CONFIG_COUNT -u GIT_CONFIG_KEY_0 -u GIT_CONFIG_VALUE_0 \
+    timeout --kill-after="$kill_after" "$max_seconds" bash -c "$KIT_TEST_COMMAND" < /dev/null &
+  suite=$!
+  wait "$suite" || status=$?
+  kill -KILL -- "-$suite" 2>/dev/null || true
+  if [ "$status" -eq 124 ] || { [ "$status" -eq 137 ] && [ $((SECONDS - started)) -ge "$max_seconds" ]; }; then
+    step=time
+    echo "kit-run[$KIT_RUN_ID]: the test command ran out of time (${max_seconds}s)" >&2
+    exit 124
+  fi
+  # Killed by a signal (out of memory, say) says nothing about the tests, so it is not the red verdict a fix run answers.
+  # Only SIGKILL (the OOM killer's) and SIGTERM (eviction) count: a suite may itself exit 255 or 130 on a failure, and that is red.
+  if [ "$status" -eq 137 ] || [ "$status" -eq 143 ]; then
+    step=suite
+    echo "kit-run[$KIT_RUN_ID]: the test command was killed (exit $status)" >&2
+    exit "$status"
+  fi
+  if [ "$status" -ne 0 ]; then
+    echo "kit-run[$KIT_RUN_ID]: the test command failed (exit $status) at $sha" >&2
+    exit 1
+  fi
+  echo "kit-run[$KIT_RUN_ID]: tests passed at $sha; nothing pushed"
+  exit 0
+fi
 
 step=process
 # The process is served by Kit so a fix reaches every run at once. The route is public, so

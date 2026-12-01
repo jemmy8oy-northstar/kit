@@ -4,7 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Project from './Project'
 import { noNotes } from '../test/noNotes'
 import { SessionContext } from '../components/session'
-import type { SessionState } from '../api/types'
+import { FlagsContext, type Flags } from '../components/flags'
+import type { Feature, SessionState } from '../api/types'
 import snipIt from '../test/fixtures/project-snip-it.json'
 import habits from '../test/fixtures/project-james-habits-app.json'
 
@@ -62,7 +63,8 @@ describe('Project', () => {
   })
 
   it('shows conflicts, with what is held and who challenges it', async () => {
-    renderApp(habits, 'james-habits-app')
+    // Conflicts are waiting on him, so they sit under the Questions tab (BEH-FEAT-6).
+    renderApp(habits, 'james-habits-app', '?tab=questions')
 
     // Scoped to the conflict card: the challenger's id is also a behaviour in
     // the list below, so an unscoped query matches twice and proves nothing
@@ -110,47 +112,149 @@ describe('Project', () => {
 
 // ── BEH-FEAT-6: features and questions are two tabs, features first ─────────
 
-describe('the project tabs', () => {
+// ── the project bar and its tabs (BEH-SPACE-6, BEH-FEAT-1/6/7/8) ─────────────
+// The project's Features, Questions, Notes, Schedule, Principles and Architecture are entries in the
+// one bar with its other views (BEH-SPACE-6), not a second tab row on the page. The overview is what
+// the project is: its features first, then its description (BEH-FEAT-1, BEH-FEAT-8).
+
+const ON: Flags = { switches: null, isOn: () => true, reload: () => {} }
+const flagsOff = (...off: string[]): Flags => ({ switches: null, isOn: (f: string) => !off.includes(f), reload: () => {} })
+
+/** renderApp, with the feature flags and the open notes chosen. */
+function renderIn(body: unknown, app: string, search = '', { flags = ON, notes = [] as unknown[] } = {}) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith(`/${app}/notes`) && (init?.method ?? 'GET') === 'GET') {
+        return { ok: true, status: 200, statusText: 'OK', json: async () => ({ app, file: `${app}.notes.md`, notes }) }
+      }
+      return noNotes(url, init) ?? { ok: true, status: 200, statusText: 'OK', json: async () => body }
+    }),
+  )
+  return render(
+    <FlagsContext.Provider value={flags}>
+      <MemoryRouter initialEntries={[`/projects/${app}${search}`]}>
+        <Routes>
+          <Route path="/projects/:app" element={<Project />} />
+        </Routes>
+      </MemoryRouter>
+    </FlagsContext.Provider>,
+  )
+}
+
+const feat = (id: string, title: string): Feature => ({ id, title, in: [], at: `snip-it.beh:${id}` })
+const seven = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'].map((t, i) => feat(`FEAT-N${i + 1}`, t))
+const decision = {
+  id: 'ADR-DATA-1',
+  title: 'Specs are files',
+  part: 'data',
+  chosen: 'text files in git',
+  considered: [],
+  because: ['he reviews a diff'],
+  review: { state: 'unreviewed', note: null },
+  source: { origin: 'defined', ref: null },
+  at: 'x.beh:1',
+}
+
+describe('the project bar and its tabs', () => {
   const waiting = habits.conflicts.length + habits.questions.length
+  const barNames = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.textContent)
 
-  it('opens on Features, with the questions a tap away and counted', async () => {
-    renderApp(habits, 'james-habits-app')
+  it('BEH-SPACE-6: the project bar lists its views in one nav labelled This project, in order, with Health on under its flag', async () => {
+    renderIn(snipIt, 'snip-it')
 
-    const features = await screen.findByRole('tab', { name: 'Features' })
-    expect(features).toHaveAttribute('aria-selected', 'true')
-    const questions = screen.getByRole('tab', { name: `Questions ${waiting}` })
-    expect(questions).toHaveAttribute('aria-selected', 'false')
-    // Hidden, not merely below: role queries skip a hidden panel, so this fails
-    // if the sheet is still on screen under the features.
+    const nav = await screen.findByRole('navigation', { name: 'This project' })
+    expect(barNames(nav)).toEqual(['Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Runs', 'Health', 'Notes', 'Schedule', 'Settings'])
+  })
+
+  it('BEH-SPACE-6: Health leaves the bar while FEAT-HEALTH is off, and the rest stay', async () => {
+    renderIn(snipIt, 'snip-it', '', { flags: flagsOff('FEAT-HEALTH') })
+
+    const nav = await screen.findByRole('navigation', { name: 'This project' })
+    expect(barNames(nav)).not.toContain('Health')
+    expect(barNames(nav)).toContain('Notes')
+  })
+
+  it('BEH-SPACE-6: the project page has no tab row of its own, only the bar', async () => {
+    const first = renderIn(habits, 'james-habits-app')
+    await screen.findByRole('navigation', { name: 'This project' })
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    first.unmount()
+
+    renderIn(habits, 'james-habits-app', '?tab=questions')
+    expect(await screen.findByRole('heading', { name: 'Problems in the spec' })).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+  })
+
+  it('BEH-SPACE-6: Principles and Architecture are in the bar only for a project that has them', async () => {
+    const first = renderIn(snipIt, 'snip-it')
+    const bare = await screen.findByRole('navigation', { name: 'This project' })
+    expect(barNames(bare)).not.toContain('Principles')
+    expect(barNames(bare)).not.toContain('Architecture')
+    first.unmount()
+
+    renderIn({ ...snipIt, principles: [{ name: 'Readability', text: 'a human can read it', global: false, at: 'x:1' }], decisions: [decision] }, 'snip-it')
+    const full = await screen.findByRole('navigation', { name: 'This project' })
+    expect(await within(full).findByRole('link', { name: 'Principles' })).toBeInTheDocument()
+    expect(await within(full).findByRole('link', { name: 'Architecture' })).toBeInTheDocument()
+  })
+
+  it('BEH-SPACE-6: ?tab=architecture opens the decisions, and its bar entry is the current one', async () => {
+    renderIn({ ...snipIt, decisions: [decision] }, 'snip-it', '?tab=architecture')
+
+    expect(await screen.findByText('Chosen: text files in git')).toBeVisible()
+    expect(screen.getByText('Unreviewed suggestion')).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'This project' })
+    expect(await within(nav).findByRole('link', { name: 'Architecture' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('BEH-FEAT-6: the overview is the default, ?tab=questions still opens Questions, and its bar entry carries the waiting count', async () => {
+    const first = renderIn(habits, 'james-habits-app')
+    const nav = await screen.findByRole('navigation', { name: 'This project' })
+    expect(await within(nav).findByRole('link', { name: `Questions ${waiting}` })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('heading', { name: 'Problems in the spec' })).not.toBeInTheDocument()
-    expect(screen.getByRole('tabpanel', { name: 'Features' })).toBeVisible()
+    first.unmount()
+
+    renderIn(habits, 'james-habits-app', '?tab=questions')
+    expect(await screen.findByRole('heading', { name: 'Problems in the spec' })).toBeInTheDocument()
+    const again = screen.getByRole('navigation', { name: 'This project' })
+    expect(await within(again).findByRole('link', { name: `Questions ${waiting}` })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('switches to Questions on a tap, and back', async () => {
-    renderApp(habits, 'james-habits-app')
-
-    fireEvent.click(await screen.findByRole('tab', { name: `Questions ${waiting}` }))
-    expect(screen.getByRole('heading', { name: 'Problems in the spec' })).toBeInTheDocument()
-    expect(screen.getByRole('tabpanel', { name: `Questions ${waiting}` })).toBeVisible()
-    expect(screen.queryByRole('tabpanel', { name: 'Features' })).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Features' }))
-    expect(screen.queryByRole('heading', { name: 'Problems in the spec' })).not.toBeInTheDocument()
-  })
-
-  it('opens on Questions from a link carrying ?tab=questions', async () => {
-    renderApp(habits, 'james-habits-app', '?tab=questions')
-
-    expect(await screen.findByRole('tab', { name: `Questions ${waiting}` })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('heading', { name: 'Problems in the spec' })).toBeInTheDocument()
-  })
-
-  it('CONTROL: with nothing waiting the tab carries no count and says so when opened', async () => {
+  it('BEH-FEAT-6: with nothing waiting, the Questions page says so and its bar entry carries no count', async () => {
     expect(snipIt.questions.length + snipIt.conflicts.length).toBe(0)
-    renderApp(snipIt, 'snip-it', '?tab=questions')
+    renderIn(snipIt, 'snip-it', '?tab=questions')
 
-    expect(await screen.findByRole('tab', { name: 'Questions' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByText('Nothing is waiting on you.')).toBeVisible()
+    expect(await screen.findByText('Nothing is waiting on you.')).toBeVisible()
+    const nav = screen.getByRole('navigation', { name: 'This project' })
+    expect(await within(nav).findByRole('link', { name: 'Questions' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('BEH-FEAT-1: the overview lists at most six top-level features, in order, and a seventh is not shown', async () => {
+    renderIn({ ...snipIt, features: seven }, 'snip-it')
+
+    const region = await screen.findByRole('region', { name: 'Features' })
+    expect(within(region).getAllByRole('link').map((a) => a.textContent)).toEqual(['One', 'Two', 'Three', 'Four', 'Five', 'Six'])
+    expect(screen.queryByRole('link', { name: 'Seven' })).not.toBeInTheDocument()
+  })
+
+  it('BEH-FEAT-1: View all features is shown when there are features, and opens the whole top level, more than six', async () => {
+    renderIn({ ...snipIt, features: seven }, 'snip-it')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'View all features' }))
+    const region = await screen.findByRole('region', { name: 'Features' })
+    expect(within(region).getAllByRole('link').map((a) => a.textContent)).toEqual(seven.map((f) => f.title))
+    const nav = screen.getByRole('navigation', { name: 'This project' })
+    expect(within(nav).getByRole('link', { name: 'Features' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('BEH-FEAT-1: a project with no features still lists its behaviours, and has no View all features button', async () => {
+    renderIn(habits, 'james-habits-app')
+
+    expect(await screen.findByRole('heading', { name: 'Behaviours' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'View all features' })).not.toBeInTheDocument()
   })
 
   it('leads the Questions tab with what Kit is asking him, above the problems, and counts it (BEH-SHEET-2)', async () => {
@@ -170,7 +274,8 @@ describe('the project tabs', () => {
     renderApp(body, 'snip-it', '?tab=questions')
 
     // snip-it has no conflicts and no sheet, so the count is the two asks alone.
-    expect(await screen.findByRole('tab', { name: 'Questions 2' })).toHaveAttribute('aria-selected', 'true')
+    const bar = await screen.findByRole('navigation', { name: 'This project' })
+    expect(await within(bar).findByRole('link', { name: 'Questions 2' })).toHaveAttribute('aria-current', 'page')
     const section = screen.getByRole('heading', { name: 'Kit is asking you' }).closest('section')!
     const items = within(section).getAllByRole('listitem')
     expect(items.map((li) => li.querySelector('.ask')!.textContent)).toEqual(['Invite-only? I would start invite-only.', 'Which colour?'])
@@ -238,56 +343,83 @@ describe('the project tabs', () => {
   })
 
   // BEH-FEAT-7 (his note 2026-10-16 07:13Z): "Let's leverage the tab view more".
-  it('keeps only the describe box above the tabs; notes and the schedule are tabs of their own', async () => {
-    renderApp(snipIt, 'snip-it')
+  it('BEH-FEAT-7: above the tabs there is only the describe box, and no tablist sits on the overview', async () => {
+    renderIn(snipIt, 'snip-it')
 
     expect(await screen.findByLabelText('Describe what should happen')).toBeVisible()
-    expect(screen.getByRole('tab', { name: 'Schedule' })).toBeInTheDocument()
-    // Hidden behind the Notes tab until it is picked.
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    // Notes is a page of its own: hidden on the overview until its entry is picked.
     expect(screen.queryByRole('region', { name: 'Notes' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Notes' }))
-    expect(screen.getByRole('region', { name: 'Notes' })).toBeVisible()
-    expect(screen.queryByRole('tabpanel', { name: 'Features' })).not.toBeInTheDocument()
   })
 
-  it('opens on Notes from ?tab=notes, and has no Principles tab for a project with none', async () => {
-    expect(snipIt).not.toHaveProperty('principles')
-    renderApp(snipIt, 'snip-it', '?tab=notes')
+  it('BEH-FEAT-7: the Notes entry in the bar counts open notes, and ?tab=notes opens Notes', async () => {
+    const open = (at: string, text: string) => ({ at, kind: 'note', behaviour: null, resolves: null, text, thread: [], questions: [] })
+    const first = renderIn(snipIt, 'snip-it', '', { notes: [open('2026-10-23 00:10Z', 'one'), open('2026-10-23 00:11Z', 'two')] })
+    const nav = await screen.findByRole('navigation', { name: 'This project' })
+    expect(await within(nav).findByRole('link', { name: 'Notes 2' })).toBeInTheDocument()
+    first.unmount()
 
-    expect(await screen.findByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByRole('tab', { name: 'Principles' })).not.toBeInTheDocument()
+    renderIn(snipIt, 'snip-it', '?tab=notes')
+    expect(await screen.findByRole('region', { name: 'Notes' })).toBeVisible()
+    const again = screen.getByRole('navigation', { name: 'This project' })
+    // No open notes, so the entry carries no count.
+    expect(within(again).getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('CONTROL: a project with principles has the tab, and an unknown ?tab falls back to Features', async () => {
-    renderApp({ ...snipIt, principles: [{ name: 'Readability', text: 'a human can read it', global: false, at: 'x:1' }] }, 'snip-it', '?tab=nonsense')
+  it('BEH-FEAT-7: a project with principles has a Principles entry, and an unknown ?tab falls back to the overview', async () => {
+    renderIn({ ...snipIt, principles: [{ name: 'Readability', text: 'a human can read it', global: false, at: 'x:1' }] }, 'snip-it', '?tab=nonsense')
 
-    expect(await screen.findByRole('tab', { name: 'Principles' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Features' })).toHaveAttribute('aria-selected', 'true')
+    const nav = await screen.findByRole('navigation', { name: 'This project' })
+    expect(await within(nav).findByRole('link', { name: 'Principles' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('has an Architecture tab only for a project with decisions (BEH-ARCH-1)', async () => {
+  it('has an Architecture entry only for a project with decisions (BEH-ARCH-1)', async () => {
     expect(snipIt).not.toHaveProperty('decisions')
-    const { unmount } = renderApp(snipIt, 'snip-it')
-    await screen.findByRole('tab', { name: 'Notes' })
-    expect(screen.queryByRole('tab', { name: 'Architecture' })).not.toBeInTheDocument()
-    unmount()
+    const first = renderIn(snipIt, 'snip-it')
+    await screen.findByRole('navigation', { name: 'This project' })
+    await screen.findByRole('heading', { name: 'snip-it', level: 1 })
+    expect(screen.queryByRole('link', { name: 'Architecture' })).not.toBeInTheDocument()
+    first.unmount()
 
-    const decision = {
-      id: 'ADR-DATA-1',
-      title: 'Specs are files',
-      part: 'data',
-      chosen: 'text files in git',
-      considered: [],
-      because: ['he reviews a diff'],
-      review: { state: 'unreviewed', note: null },
-      source: { origin: 'defined', ref: null },
-      at: 'x.beh:1',
-    }
-    renderApp({ ...snipIt, decisions: [decision] }, 'snip-it', '?tab=architecture')
-
-    expect(await screen.findByRole('tab', { name: 'Architecture' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByText('Chosen: text files in git')).toBeInTheDocument()
+    renderIn({ ...snipIt, decisions: [decision] }, 'snip-it', '?tab=architecture')
+    expect(await screen.findByText('Chosen: text files in git')).toBeInTheDocument()
     expect(screen.getByText('Unreviewed suggestion')).toBeInTheDocument()
+  })
+})
+
+describe('BEH-FEAT-8: the overview says what the project is, under its features', () => {
+  const readme = (text: string) => [{ path: 'README.md', text }]
+
+  it('BEH-FEAT-8: the description comes after the features, and is the README at the repo root, shown as read text', async () => {
+    renderIn(
+      { ...snipIt, features: [feat('FEAT-N1', 'One')], repoFiles: [{ path: 'docs/README.md', text: 'not this one' }, ...readme('Snip-it cuts clips.\n\nIt keeps them.')] },
+      'snip-it',
+    )
+
+    const features = await screen.findByRole('region', { name: 'Features' })
+    const about = await screen.findByRole('region', { name: 'About this project' })
+    expect(within(about).getByText('Snip-it cuts clips.')).toBeVisible()
+    expect(within(about).getByText('It keeps them.')).toBeVisible()
+    expect(screen.queryByText('not this one')).not.toBeInTheDocument()
+    expect(features.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('BEH-FEAT-8: a project with no README shows no description, and its overview is its features alone', async () => {
+    renderIn({ ...snipIt, features: [feat('FEAT-N1', 'One')] }, 'snip-it')
+
+    await screen.findByRole('region', { name: 'Features' })
+    expect(screen.queryByRole('region', { name: 'About this project' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Behaviours in no feature' })).not.toBeInTheDocument()
+  })
+
+  it('BEH-FEAT-8: a README with a spec-looking line creates no card, and the corpus still loads', async () => {
+    renderIn({ ...snipIt, repoFiles: readme('behaviour BEH-GHOST-1 "a ghost card"\n') }, 'snip-it')
+
+    expect(await screen.findByRole('heading', { name: 'snip-it', level: 1 })).toBeInTheDocument()
+    expect(screen.getByText('8 behaviours')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'a ghost card' })).not.toBeInTheDocument()
+    expect(screen.getByText('behaviour BEH-GHOST-1 "a ghost card"')).toBeVisible()
   })
 })
 
@@ -424,7 +556,7 @@ describe('the question sheet', () => {
     )
     await waitFor(() => expect(screen.getByLabelText('Describe what should happen')).toHaveValue(''))
     // BEH-FEAT-7: asking opens the Notes tab, so the note just left is in view.
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true'))
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page'))
     expect(screen.getByRole('region', { name: 'Notes' })).toBeVisible()
   })
 
@@ -448,7 +580,7 @@ describe('BEH-SPACE-1: each project is its own space', () => {
     expect(within(nav).getByRole('link', { name: 'Chat' })).toHaveAttribute('href', '/chat?project=snip-it')
     expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute('href', '/board?project=snip-it')
     fireEvent.click(within(nav).getByRole('link', { name: 'Notes' }))
-    expect(await screen.findByRole('tab', { name: /Notes/, selected: true })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Notes' })).toBeVisible()
     expect(within(nav).getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
   })

@@ -69,5 +69,13 @@ public sealed class ProjectSummary : IProjectSummary
 
     string? IProjectSummary.Depth => Depth;
 
+    // BEH-ORCH-15: true when the pipeline is on for this project (its primary file's `# kit:pipeline on|off`, else the
+    // starting value); absent when off, and absent where Kit has no pipeline settings (local Kit), like Idea.
+    [JsonPropertyOrder(15)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Pipeline { get; init; }
+
+    bool IProjectSummary.Pipeline => Pipeline == true;
+
     ICoverageSummary IProjectSummary.Coverage => Coverage;
 }
