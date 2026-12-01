@@ -561,6 +561,24 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "filters to the selected projects, in the url" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "a board filtered to one project is named for it, and See every project clears the filter" }
   ],
+  "BEH-ORCH-15": [
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_the_directive_reads_the_first_well_formed_line" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_the_writer_writes_both_states_and_replaces_what_is_there" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_the_route_writes_the_line_and_the_summary_follows" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_with_no_line_the_starting_value_decides" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_the_body_must_say_true_or_false" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_a_secondary_file_is_refused_saying_where_to_set_it_and_follows_its_primary" }
+  ],
+  "BEH-ORCH-18": [
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_18_built_tickets_on_one_private_repo_ride_one_train_and_one_test_run_tests_it" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_18_a_train_that_passed_merges_each_pull_request_in_order_at_the_commit_it_rode_at" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_18_a_base_that_moved_after_the_train_was_built_merges_nothing_and_the_train_is_built_again" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_18_a_train_that_failed_stops_no_ticket_and_its_riders_go_the_single_way" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_18_a_rider_that_conflicts_leaves_the_train_and_a_public_repo_gets_none" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_18_a_test_run_of_a_project_with_a_test_line_carries_the_command_and_the_branch_and_commit_its_task_names" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_18_a_trains_test_run_with_a_test_line_runs_the_command_on_the_train_branch_at_the_train_head" },
+    { "file": "backend/Balenthiran.Kit.Tests/TestDirectiveTests.cs", "title": "BEH_ORCH_18_the_first_well_formed_line_names_the_suite" }
+  ],
   "BEH-ACTIVITY-2": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Activity.test.tsx", "title": "links an id the project has to its page and leaves an unknown id as text (BEH-ACTIVITY-2)" }
   ],

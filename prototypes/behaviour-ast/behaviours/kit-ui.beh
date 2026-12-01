@@ -1775,7 +1775,6 @@ behaviour BEH-ORCH-15 "The pipeline is switched on and off per project, and star
   source defined kit.notes.md#2026-11-15-1247
   review unreviewed
   priority 2
-  pending
   actor engineer
   when opens page:KitSettings
   then sees region:KitMain
@@ -1846,7 +1845,6 @@ behaviour BEH-ORCH-18 "The merge job merges a private repo's built tickets as a 
   source defined claude-code-bot#145
   review unreviewed
   priority 2
-  pending
   actor engineer
   when opens page:KitRuns
   then sees region:KitMain
@@ -1864,6 +1862,7 @@ behaviour BEH-ORCH-18 "The merge job merges a private repo's built tickets as a 
   contract my assumption: Runs → Now shows a train's test run as stage test with its work item "train: <slug>, <slug>, …", so he can see what is riding on it
   contract built, slice 2 (TestDirective, runner/entrypoint.sh): the "# kit:test <command>" line is read from the project's primary file, as kit:pipeline is. A test run of that project (single or train) carries the command, branch and commit in its claim, and the runner runs the command at that commit with no model call and no token or git credential. Exit 0 passes; any other exit is "verdict exit 1", the same red a fix run answers; a SIGKILL or SIGTERM (out of memory, eviction) or the time limit is not a verdict. A runner image older than this ignores the fields and runs the agent's test task, which is unchanged
   contract my assumption: Kit's own corpus gets no kit:test line yet, because the runner image has no .NET SDK, so the command would have to install one in every test run. Adding the line (or the SDK to the image) is the next step, and the image is his (packaging, #83)
+  contract my assumption: slices 1 and 2 are the card, so it is no longer pending. Slice 3 (halving a failed train) waits until failures prove common, as above, and is not owed. Kit's pipeline had opened a ticket for this card (and for BEH-ORCH-15, built but left pending) because a pending card is unbuilt to the Queue (claude-code-bot#151)
 
 behaviour BEH-ORCH-19 "A run that failed, was lost or changed nothing is tried again before its ticket is blocked"
   in FEAT-AGENT-PIPELINE
