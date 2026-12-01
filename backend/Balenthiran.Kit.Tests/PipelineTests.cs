@@ -2727,6 +2727,17 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_11_a_resumed_tickets_priority_is_kept_when_it_is_saved_again()
+    {
+        using var rig = PlanRig(Seeded("a", TicketState.Ready, 1));
+        rig.Pipeline!.JobTick(PipelineStage.Spec);
+
+        rig.FinishWith(rig.Claim()!, new { slug = "a", text = StoredPriority(Specced("a")) });
+
+        Assert.Equal((TicketState.Planned, 1), (rig.Tickets.Read("demo").Single().State, rig.Tickets.Read("demo").Single().Priority));
+    }
+
+    [Fact]
     public void BEH_ORCH_11_one_plan_tick_takes_only_the_highest_priority_ready_ticket()
     {
         using var rig = PlanRig(Seeded("a", TicketState.Ready, 3), Seeded("b", TicketState.Ready, 1), Seeded("c", TicketState.Ready, 1), Seeded("d", TicketState.Ready, 2));
