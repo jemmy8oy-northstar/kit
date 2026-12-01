@@ -44,7 +44,6 @@ public static class ServiceRegistration
         services.AddSingleton<IProjectReporter, ProjectReporter>();
         services.AddSingleton<IEngineJsonSerialiser, EngineJsonSerialiser>();
         services.AddSingleton(new SourceCheckout(settings.RepoRoot, settings.GitRepository));
-        services.AddSingleton(new PipelineStart(settings.PipelineProjects));
         services.AddSingleton<IProjectViewer, ProjectViewer>();
         services.AddSingleton<ICorpusWriter, CorpusWriter>();
         services.AddSingleton<ICorpusHistory, GitCorpusHistory>();
@@ -96,6 +95,9 @@ public static class ServiceRegistration
                 throw new InvalidOperationException("KIT_PIPELINE is on but KIT_RUNNER_POOL_TOKEN is not set: the pipeline's runs need the runner pool");
             }
 
+            // BEH-ORCH-15: the switch's starting values, for the project viewer. Registered only where a pipeline runs,
+            // so a Kit without one (local Kit) reports no switch.
+            services.AddSingleton(new PipelineStart(settings.PipelineProjects));
             // BEH-ORCH-8: the notes a triage sorted are the accounts' database when there is one; without, they die with the pod.
             services.TryAddSingleton<ITriagedNoteStore>(_ => settings.Accounts ? new PostgresTriagedNoteStore(settings.ConnectionString()!) : new MemoryTriagedNoteStore());
             // BEH-ORCH-11: so are the tickets, which hold the pipeline's work items across a restart.
