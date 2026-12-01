@@ -1,6 +1,6 @@
 # Notes show a triage tag once triaged
 Work-item: notes-show-triage-tag
-Flag: unsure which card the note belongs to; no existing card covers a triage tag on notes, so a new card sits under the triage card BEH-TICKET-2 (level: low)
+Flag: the earlier wording was wrong: BEH-TICKET-6 in kit.beh already covers this, so no card is added; the cited note 2026-11-24 22:45Z is not in kit.notes.md or any file in the repo, so its wording is taken from the Context below, and the mark is stored beside the note, which touches how Kit stores his notes (level: high)
 Cards:
 - BEH-TICKET-6
 Notes:
@@ -13,3 +13,10 @@ Context:
 - The note asks that a note show a triage tag once triage has taken it. Only the Notes page shows it, beside the existing source tag (chat, note button, agent), which kit-ui's BEH-NOTE-15 already covers.
 - Triage sets the tag; the user does not type it. Where the mark is stored (a line beside the note, or elsewhere) is the builder's choice; the note's own text is not edited.
 - Untriaged notes show no tag. Kit already has triage (BEH-TICKET-2), so the tag is set when triage makes a bundle, a set-aside or a backlog item from the note.
+Test plan:
+- BEH-TICKET-6: a note triage has not reached shows no triage tag on the Notes page, and still shows its source tag if it has one.
+- BEH-TICKET-6: a note triage turned into a bundle shows the triage tag beside its source tag.
+- BEH-TICKET-6: a note triage set aside shows the triage tag.
+- BEH-TICKET-6: a note triage put in the backlog shows the triage tag.
+- BEH-TICKET-6: the triage mark is stored beside the note; the note's own text is byte-identical before and after triage.
+- BEH-TICKET-6: a note the user writes with the word "Triaged" in its text shows no triage tag; only triage sets it.
