@@ -537,6 +537,9 @@ public class UserProjectsTests
             return Fails is { } why ? throw new GitHubReadException(why) : Task.FromResult<IReadOnlyList<IUserProject>>([.. projects]);
         }
 
+        public Task<IReadOnlyList<ILovableRepo>> LovableReposAsync(long installation, string account, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ILovableRepo>>([]);
+
         /// <summary>BEH-WELCOME-1: each repo's files, by full name; a repo not here has none.</summary>
         public Dictionary<string, Dictionary<string, string>> Files { get; init; } = [];
 
