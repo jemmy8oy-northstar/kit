@@ -3806,6 +3806,16 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_code_only_its_test_calls_is_not_built()
+    {
+        // kit#948 met "the wake names the weakest stage" with a function nothing called: the wake is the bot's.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.Reachable, task);
+        Assert.Contains("A function that only its test calls is not built", task);
+        Assert.Contains("add a Flag saying so and write no code for it", task);
+    }
+
+    [Fact]
     public void BEH_ORCH_12_build_resolve_fix_and_test_all_name_the_same_whole_suite_with_its_ci_steps()
     {
         // claude-code-bot#151: the build ran the test projects, the test run ran every CI step, and only the second ran the spec gate.
