@@ -260,6 +260,17 @@ public sealed class GitStore(
             return new GitWriteBack { Branch = target, Reason = e.Message };
         }
 
+        // BEH-USERS-12: the clone is not the only writer of its edits branch. A project whose .kit/ is in
+        // this same repo is written through the Contents API, straight onto the remote branch, so the clone
+        // falls behind it. Merging dev onto a stale HEAD makes a push the remote rejects, and every catch-up
+        // after it fails the same way. So follow the remote branch first: a fast-forward only, never a rebase
+        // or a reset, and a clone with commits the remote lacks is left alone and says so.
+        var followed = Follow(cwd, target, credential);
+        if (followed is not null)
+        {
+            return new GitWriteBack { Branch = target, Reason = followed };
+        }
+
         var fetched = Git(["fetch", "--quiet", Remote, baseBranch], cwd, credential);
         if (!fetched.Ok)
         {
@@ -292,6 +303,38 @@ public sealed class GitStore(
         return pushed.Ok
             ? new GitWriteBack { Committed = true, Pushed = true, Commit = commit, Branch = target }
             : new GitWriteBack { Committed = true, Commit = commit, Branch = target, Reason = pushed.Failure };
+    }
+
+    // Fast-forwards the clone to the remote's copy of target. Null when the clone is now level with or ahead
+    // of it, or the remote has no such branch yet (the first push creates it); otherwise why it stopped.
+    private string? Follow(string cwd, string target, IReadOnlyDictionary<string, string>? credential)
+    {
+        var listed = Git(["ls-remote", "--heads", Remote, target], cwd, credential);
+        if (!listed.Ok)
+        {
+            return listed.Failure;
+        }
+
+        if (listed.Stdout.Trim().Length == 0)
+        {
+            return null;
+        }
+
+        var fetched = Git(["fetch", "--quiet", Remote, target], cwd, credential);
+        if (!fetched.Ok)
+        {
+            return fetched.Failure;
+        }
+
+        if (Git(["merge-base", "--is-ancestor", "FETCH_HEAD", "HEAD"], cwd).Ok)
+        {
+            return null;
+        }
+
+        var forward = Git(["merge", "--quiet", "--ff-only", "FETCH_HEAD"], cwd);
+        return forward.Ok
+            ? null
+            : $"{target} moved on {Remote} and the clone cannot fast-forward to it, so it was left as it was ({forward.Failure})";
     }
 
     // Node's `error.code` names: the two a spawn reaches in practice, else .NET's own sentence.
