@@ -1303,7 +1303,6 @@ behaviour BEH-LOVABLE-1 "A user can onboard an existing app built in Lovable ont
 
 behaviour BEH-LOVABLE-2 "Onboarding a Lovable repo writes a first spec of what the app already does, as unreviewed cards"
   in FEAT-ONBOARD-LOVABLE
-  depends-on BEH-LOVABLE-1
   layer ux
   source inferred kit-ui.notes.md#2026-11-06-1804
   review unreviewed
