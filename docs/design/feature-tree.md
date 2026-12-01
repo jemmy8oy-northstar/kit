@@ -70,6 +70,11 @@ because it already treats a project as one corpus.
    `BEH-GATE-H2`) and the duplicate `FEAT-SCHEDULE`, splits the tests maps, and moves the sidecars
    into `.kit/`. CI's two gate steps become one. This happens when Kit's queue is quiet,
    because every open pull request that edits the old files will conflict with it once.
+   Two things must be live first (BEH-USERS-12). Kit has to read kit's `.kit/`: helm's
+   `KIT_PROJECTS` gains `jemmy8oy-northstar/kit@kit/hosted:.kit` (kit#952). dev reaches kit/hosted
+   by itself, so a move merged before that entry is live drops kit off the list. And the pod's
+   clone must follow kit/hosted (kit#953, built): after the move, Kit writes kit's spec through the
+   Contents API, so the clone stops being that branch's only writer.
 4. **Teach the pipeline:** stage tasks and `agent.md` point at the tree ("a card lives in the
    folder of its feature; add a new card to the file for its area"), not at one spec file.
 5. **Other projects:** each repo's flat `.kit/<app>.beh` moves to `.kit/features/`, one repo per PR.
