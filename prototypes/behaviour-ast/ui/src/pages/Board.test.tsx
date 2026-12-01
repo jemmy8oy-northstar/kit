@@ -218,10 +218,174 @@ describe('Board', () => {
 
     const section = within(await screen.findByRole('region', { name: /Tickets/ }))
     expect(section.getByRole('heading', { level: 2 })).toHaveTextContent('Tickets 2')
-    expect(section.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move the spec move-spec', 'Sort the list sorting'])
+    // BEH-UI-6: the merged ticket is in the closed column, which does not add to the open count.
+    expect(within(section.getByRole('region', { name: 'closed' })).getByRole('heading', { level: 4 })).toHaveTextContent('closed 1')
+    expect(section.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Move the spec move-spec',
+      'Sort the list sorting',
+      'Already merged gone',
+    ])
     expect(section.getByTestId('blocked-because')).toHaveTextContent('which title should the card keep?')
     expect(section.getByText('Blocked: which title should the card keep?')).toBeVisible()
     expect(section.getByRole('link', { name: 'A-2' })).toHaveAttribute('href', '/projects/alpha/behaviours/A-2')
+    tickets = {}
+  })
+
+  it('draws each ticket inside the tickets region and no ticket inside a behaviour card (BEH-TICKET-1)', async () => {
+    mockApi()
+    tickets = {
+      alpha: {
+        on: true,
+        tickets: [
+          { slug: 'sorting', title: 'Sort the list', state: 'ready', priority: 1, cards: ['A-1'], pullRequest: null, blockedBecause: null, comments: [] },
+          { slug: 'move-spec', title: 'Move the spec', state: 'new', priority: 3, cards: ['A-2'], pullRequest: null, blockedBecause: 'which title?', comments: [] },
+        ],
+      },
+    }
+    renderBoard('/board?project=alpha')
+
+    const region = await screen.findByRole('region', { name: /Tickets/ })
+    const nodes = [...region.querySelectorAll<HTMLElement>('[data-ticket]')]
+    expect(nodes.map((n) => n.dataset.ticket).sort()).toEqual(['move-spec', 'sorting'])
+    for (const node of nodes) {
+      // The ticket sits in the tickets region under its state column, and no behaviour is any ancestor of it.
+      expect(node.closest('section[aria-labelledby="board-tickets"]')).toBe(region)
+      expect(node.closest('[data-card]')).toBeNull()
+    }
+    // The behaviour cards are still on the board, and none of them holds a ticket.
+    const cards = [...document.querySelectorAll<HTMLElement>('[data-card]')]
+    expect(cards.length).toBeGreaterThan(0)
+    for (const card of cards) expect(card.querySelector('[data-ticket]')).toBeNull()
+    tickets = {}
+  })
+
+  it('lists each open ticket once, in its state column, and flags each blocked one (BEH-TICKET-6)', async () => {
+    mockApi()
+    tickets = {
+      alpha: {
+        on: true,
+        tickets: [
+          { slug: 'a', title: 'Alpha', state: 'ready', priority: 2, cards: [], pullRequest: null, blockedBecause: 'why?', comments: [] },
+          { slug: 'b', title: 'Bravo', state: 'ready', priority: 2, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+          { slug: 'c', title: 'Charlie', state: 'built', priority: 1, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+          { slug: 'd', title: 'Delta', state: 'merged', priority: 1, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+        ],
+      },
+    }
+    renderBoard('/board?project=alpha')
+
+    const section = within(await screen.findByRole('region', { name: /Tickets/ }))
+    expect(section.getByRole('heading', { level: 2 })).toHaveTextContent('Tickets 3')
+    const ready = within(section.getByRole('region', { name: 'ready' }))
+    // Blocked first within its priority, and each ticket appears once.
+    expect(ready.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Alpha a', 'Bravo b'])
+    expect(within(section.getByRole('region', { name: 'built' })).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Charlie c',
+    ])
+    expect(section.getAllByRole('heading', { level: 3 }).filter((h) => h.textContent === 'Delta d')).toHaveLength(1)
+    // The blocked ticket carries the blocked flag; the unblocked one does not.
+    const alpha = ready.getByRole('heading', { name: 'Alpha a' }).closest('.board-card') as HTMLElement
+    const bravo = ready.getByRole('heading', { name: 'Bravo b' }).closest('.board-card') as HTMLElement
+    expect(within(alpha).getByText('🚧 blocked')).toBeInTheDocument()
+    expect(within(bravo).queryByText('🚧 blocked')).not.toBeInTheDocument()
+    tickets = {}
+  })
+
+  it('shows the open tickets in one column per state, each column by priority with blocked first within a priority (BEH-UI-6)', async () => {
+    mockApi()
+    tickets = {
+      alpha: {
+        on: true,
+        tickets: [
+          { slug: 'p5', title: 'Five', state: 'ready', priority: 5, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+          { slug: 'p1', title: 'One', state: 'ready', priority: 1, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+          { slug: 'blk1', title: 'Blocked one', state: 'ready', priority: 1, cards: [], pullRequest: null, blockedBecause: 'which?', comments: [] },
+          { slug: 'n2', title: 'Newer', state: 'new', priority: 2, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+        ],
+      },
+    }
+    renderBoard('/board?project=alpha')
+
+    const section = within(await screen.findByRole('region', { name: /Tickets/ }))
+    const ready = within(section.getByRole('region', { name: 'ready' }))
+    expect(ready.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Blocked one blk1', 'One p1', 'Five p5'])
+    const fresh = within(section.getByRole('region', { name: 'new' }))
+    expect(fresh.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Newer n2'])
+    tickets = {}
+  })
+
+  it('shows each open state as a labelled column, then a closed column last for merged tickets, and no column for a state with none open (BEH-UI-6)', async () => {
+    mockApi()
+    tickets = {
+      alpha: {
+        on: true,
+        tickets: [
+          { slug: 'r1', title: 'Ready one', state: 'ready', priority: 1, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+          { slug: 'n1', title: 'New one', state: 'new', priority: 2, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+          { slug: 'm1', title: 'Merged one', state: 'merged', priority: 1, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+        ],
+      },
+    }
+    renderBoard('/board?project=alpha')
+
+    const root = await screen.findByRole('region', { name: /Tickets/ })
+    const section = within(root)
+    const columns = Array.from(root.querySelectorAll('section.ticket-column'))
+    expect(columns.map((c) => c.getAttribute('data-state'))).toEqual(['new', 'ready', 'closed'])
+    expect(section.getByRole('region', { name: 'new' })).toHaveAttribute('data-state', 'new')
+    expect(section.getByRole('region', { name: 'ready' })).toHaveAttribute('data-state', 'ready')
+    // BEH-UI-6: the merged ticket is in the closed region, which is last and holds it.
+    const closed = section.getByRole('region', { name: 'closed' })
+    expect(closed).toHaveAttribute('data-state', 'closed')
+    expect(within(closed).getByRole('heading', { level: 3 })).toHaveTextContent('Merged one m1')
+    expect(section.queryByRole('region', { name: 'planned' })).not.toBeInTheDocument()
+    expect(section.queryByRole('region', { name: 'built' })).not.toBeInTheDocument()
+    // The Tickets total still counts only the open tickets: the merged one is not among them.
+    expect(section.getByRole('heading', { level: 2 })).toHaveTextContent('Tickets 2')
+    tickets = {}
+  })
+
+  it("gives each column a visible heading with its open-ticket count, which adds up to the Tickets total (BEH-UI-6)", async () => {
+    mockApi()
+    tickets = {
+      alpha: {
+        on: true,
+        tickets: [
+          { slug: 'r1', title: 'Ready one', state: 'ready', priority: 1, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+          { slug: 'r2', title: 'Ready two', state: 'ready', priority: 2, cards: [], pullRequest: null, blockedBecause: 'which?', comments: [] },
+          { slug: 'n1', title: 'New one', state: 'new', priority: 2, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+        ],
+      },
+    }
+    renderBoard('/board?project=alpha')
+
+    const section = within(await screen.findByRole('region', { name: /Tickets/ }))
+    expect(section.getByRole('heading', { level: 2 })).toHaveTextContent('Tickets 3')
+    expect(within(section.getByRole('region', { name: 'ready' })).getByRole('heading', { level: 4 })).toHaveTextContent('ready 2')
+    expect(within(section.getByRole('region', { name: 'new' })).getByRole('heading', { level: 4 })).toHaveTextContent('new 1')
+    const counts = ['ready', 'new'].map((s) => Number(section.getByRole('region', { name: s }).querySelector('.board-count')?.textContent))
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(3)
+    tickets = {}
+  })
+
+  it('lays the state columns out as siblings in one .board container, so they sit side by side (BEH-UI-6)', async () => {
+    mockApi()
+    tickets = {
+      alpha: {
+        on: true,
+        tickets: [
+          { slug: 'r1', title: 'Ready one', state: 'ready', priority: 1, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+          { slug: 'n1', title: 'New one', state: 'new', priority: 2, cards: [], pullRequest: null, blockedBecause: null, comments: [] },
+        ],
+      },
+    }
+    renderBoard('/board?project=alpha')
+
+    const section = within(await screen.findByRole('region', { name: /Tickets/ }))
+    const ready = section.getByRole('region', { name: 'ready' })
+    const fresh = section.getByRole('region', { name: 'new' })
+    expect(ready.parentElement).toBe(fresh.parentElement)
+    expect(ready.parentElement).toHaveClass('board')
     tickets = {}
   })
 
@@ -253,12 +417,38 @@ describe('Board', () => {
     tickets = {}
   })
 
-  it('shows no Tickets section on the all-projects board, even with tickets to show', async () => {
+  it("leads the all-projects board with every project's tickets, each naming its project (BEH-ORCH-16)", async () => {
     mockApi()
-    tickets = { alpha: { on: true, tickets: [] } }
+    tickets = {
+      alpha: { on: true, tickets: [{ slug: 'a1', title: 'Alpha one', state: 'ready', priority: 2, cards: ['A-1'], pullRequest: null, blockedBecause: null, comments: [] }] },
+      beta: {
+        on: true,
+        tickets: [{ slug: 'b1', title: 'Beta one', state: 'new', priority: 1, cards: ['B-1'], pullRequest: null, blockedBecause: 'why?', comments: [] }],
+      },
+    }
     renderBoard('/board')
-    await loaded()
-    expect(screen.queryByRole('region', { name: /Tickets/ })).not.toBeInTheDocument()
+    const section = within(await screen.findByRole('region', { name: /Tickets/ }))
+    expect(section.getByRole('heading', { level: 2 })).toHaveTextContent('Tickets 2')
+    const alpha = section.getByRole('heading', { name: 'Alpha one a1' }).closest('.board-card') as HTMLElement
+    const beta = section.getByRole('heading', { name: 'Beta one b1' }).closest('.board-card') as HTMLElement
+    expect(within(alpha).getByText('alpha')).toBeInTheDocument()
+    expect(within(beta).getByText('beta')).toBeInTheDocument()
+    // Each card links into its own project, and the blocked one takes a reply sent to its own project.
+    expect(within(beta).getByRole('link', { name: 'B-1' })).toHaveAttribute('href', '/projects/beta/behaviours/B-1')
+    expect(within(beta).getByRole('textbox', { name: 'Reply on b1' })).toBeInTheDocument()
+    tickets = {}
+  })
+
+  it("shows only the filtered project's tickets on its own board, and no project name on them (BEH-ORCH-16)", async () => {
+    mockApi()
+    tickets = {
+      alpha: { on: true, tickets: [{ slug: 'a1', title: 'Alpha one', state: 'ready', priority: 2, cards: [], pullRequest: null, blockedBecause: null, comments: [] }] },
+      beta: { on: true, tickets: [{ slug: 'b1', title: 'Beta one', state: 'new', priority: 1, cards: [], pullRequest: null, blockedBecause: null, comments: [] }] },
+    }
+    renderBoard('/board?project=alpha')
+    const section = within(await screen.findByRole('region', { name: /Tickets/ }))
+    expect(section.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Alpha one a1'])
+    expect(section.queryByText('alpha')).not.toBeInTheDocument()
     tickets = {}
   })
 
@@ -419,6 +609,43 @@ describe('Board', () => {
     expect(titles).toEqual(['board-review', 'board-proposed', 'board-backlog', 'board-queue', 'board-blocked', 'board-in-progress', 'board-done', 'board-denied'])
   })
 
+  it('puts a card that waits on him in Blocked, not In progress, even with a needs-context line and nothing else (BEH-BOARD-18)', async () => {
+    details.alpha.push(beh('A-WAITS-ON-HIM', { pending: true, needsContext: 'which database' }))
+    try {
+      mockApi()
+      renderBoard()
+      await loaded()
+      await column('Blocked').findByText('A-WAITS-ON-HIM')
+
+      // Blocked sits before In progress, and what waits on him is not started, so In progress holds only the schedule's next.
+      expect(column('Blocked').getByText('A-WAITS-ON-HIM')).toBeInTheDocument()
+      expect(column('In progress').queryByText('A-WAITS-ON-HIM')).not.toBeInTheDocument()
+      expect(column('In progress').getAllByRole('listitem').map((li) => li.querySelector('.id')!.textContent)).toEqual(['A-NEXT'])
+      const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby'))
+      expect(regions.indexOf('board-blocked')).toBeLessThan(regions.indexOf('board-in-progress'))
+    } finally {
+      details.alpha.splice(-1)
+    }
+  })
+
+  it('an approved card that was paused lands in the Queue, not In progress or Backlog (BEH-BOARD-18, BEH-BOARD-25)', async () => {
+    // Approving a paused card removes its paused line (BEH-BOARD-25): it is now plain pending work.
+    details.alpha.push(beh('A-RESUMED', { pending: true, priority: 2 }))
+    try {
+      mockApi()
+      renderBoard()
+      await loaded()
+      await column('Queue').findByText('A-RESUMED')
+
+      expect(column('Queue').getByText('A-RESUMED')).toBeInTheDocument()
+      expect(column('In progress').queryByText('A-RESUMED')).not.toBeInTheDocument()
+      expect(column('Backlog').queryByText('A-RESUMED')).not.toBeInTheDocument()
+      expect(column('Queue').getByText('A-RESUMED').closest('li')!.textContent).not.toMatch(/paused/)
+    } finally {
+      details.alpha.splice(-1)
+    }
+  })
+
   it('a schedule that cannot be read says so, and its pending behaviours stay on the board in the queue', async () => {
     vi.stubGlobal(
       'fetch',
@@ -551,6 +778,34 @@ describe('Board', () => {
       const link = column('Proposed').getByRole('link', { name: 'title of A-PROPOSED' })
       await vi.waitFor(() => expect(document.activeElement).toBe(link))
       expect(scrolled).toEqual([link.closest('li')])
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
+  it('centres the card it comes back to on screen, and brings the column to its start when the card has moved (BEH-BOARD-15)', async () => {
+    const calls: { el: Element; opts: ScrollIntoViewOptions }[] = []
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element, opts?: ScrollIntoViewOptions) {
+      calls.push({ el: this, opts: opts ?? {} })
+    })
+    try {
+      mockApi()
+      const first = renderBoard('/board?project=alpha&col=proposed&card=alpha/A-PROPOSED')
+      await loaded()
+      await vi.waitFor(() => expect(calls).toHaveLength(1))
+      // Still in its column: the card is centred vertically, and the column starts at the left edge.
+      expect(calls[0].el).toBe(column('Proposed').getByRole('link', { name: 'title of A-PROPOSED' }).closest('li'))
+      expect(calls[0].opts).toMatchObject({ block: 'center', inline: 'start' })
+      first.unmount()
+
+      // Moved out of Proposed (A-BACKLOG is not there): the column is what comes into view, not the card.
+      calls.length = 0
+      renderBoard('/board?project=alpha&col=proposed&card=alpha/A-BACKLOG')
+      await loaded()
+      await vi.waitFor(() => expect(calls).toHaveLength(1))
+      expect(calls[0].el).toBe(document.querySelector('section[data-col="proposed"]'))
+      expect(calls[0].opts).toMatchObject({ inline: 'start' })
+      expect(calls[0].opts.block).not.toBe('center')
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
     }
@@ -993,50 +1248,11 @@ describe('navbar', () => {
     render(<App />)
 
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Tickets' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: 'Projects' })).not.toHaveAttribute('aria-current')
   })
 
-  it('switches between the epic, feature and behaviour views, with one Board link current on all (BEH-STAGE-8, BEH-EPIC-4)', async () => {
-    window.history.pushState({}, '', '/stages')
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (path: string) => ({
-        ok: true,
-        status: 200,
-        statusText: 'OK',
-        json: async () =>
-          path.endsWith('/api/session') ? { required: false, signedIn: true } : { projects: [] },
-      })),
-    )
-    render(<App />)
-
-    const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).queryByRole('link', { name: 'Stages' })).not.toBeInTheDocument()
-    const views = screen.getByRole('navigation', { name: 'Board view' })
-    expect(within(views).getByRole('link', { name: 'Features' })).toHaveAttribute('aria-current', 'page')
-    fireEvent.click(within(views).getByRole('link', { name: 'Behaviours' }))
-    expect(await screen.findByRole('navigation', { name: 'Board view' })).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Board view' })).getByRole('link', { name: 'Behaviours' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-    expect(window.location.pathname).toBe('/board')
-
-    // BEH-EPIC-4: epics are a third view, above features, and the Board link stays current on it.
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Board view' })).getByRole('link', { name: 'Epics' }))
-    expect(await screen.findByRole('region', { name: 'Epics' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/epics')
-    expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
-    expect(
-      within(screen.getByRole('navigation', { name: 'Board view' }))
-        .getAllByRole('link')
-        .map((a) => a.textContent),
-    ).toEqual(['Epics', 'Features', 'Behaviours'])
-  })
-
-  it('links Ideas from every page, to the Ideas project (BEH-IDEA-1)', async () => {
+  it('switches between the epic board and the ticket board, with the top bar link for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)', async () => {
     window.history.pushState({}, '', '/board')
     vi.stubGlobal(
       'fetch',
@@ -1051,7 +1267,39 @@ describe('navbar', () => {
     render(<App />)
 
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'Ideas' })).toHaveAttribute('href', '/projects/ideas')
+    expect(within(nav).getByRole('link', { name: 'Tickets' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).queryByRole('link', { name: 'Stages' })).not.toBeInTheDocument()
+    const views = screen.getByRole('navigation', { name: 'Board view' })
+    expect(within(views).getByRole('link', { name: 'Tickets' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(within(views).getByRole('link', { name: 'Epics' }))
+    expect(await screen.findByRole('region', { name: 'Epics' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/epics')
+    expect(within(nav).getByRole('link', { name: 'Epics' })).toHaveAttribute('aria-current', 'page')
+    // BEH-TICKET-6: the feature and spec views are no longer switch options.
+    expect(
+      within(screen.getByRole('navigation', { name: 'Board view' }))
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Epics', 'Tickets'])
+  })
+
+  it('Ideas leaves the top bar, and the Ideas project still opens at its URL (BEH-IDEA-1, BEH-NAV-4)', async () => {
+    window.history.pushState({}, '', '/board')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) => ({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () =>
+          path.endsWith('/api/session') ? { required: false, signedIn: true } : { projects: [] },
+      })),
+    )
+    render(<App />)
+
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(nav).queryByRole('link', { name: 'Ideas' })).not.toBeInTheDocument()
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Epics', 'Tickets', 'Projects', 'Settings'])
   })
 })
 
@@ -1073,6 +1321,23 @@ describe('BEH-SPACE-3: each project has its own board, a tap from the global one
     expect(screen.getByTestId('search').textContent).toBe('')
     expect(screen.getByRole('heading', { level: 1, name: 'Board' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'See every project' })).not.toBeInTheDocument()
+    expect(await column('Done').findByText('B-DONE')).toBeInTheDocument()
+  })
+})
+
+describe('BEH-SPACE-5: the global board still shows every project', () => {
+  beforeEach(() => {
+    histories = {}
+    bells = {}
+  })
+
+  it('with no project picked, lists the cards of every project, not one', async () => {
+    mockApi()
+    renderBoard('/board')
+    await loaded()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Board' })).toBeInTheDocument()
+    expect(column('Done').getByText('A-DONE')).toBeInTheDocument()
     expect(await column('Done').findByText('B-DONE')).toBeInTheDocument()
   })
 })

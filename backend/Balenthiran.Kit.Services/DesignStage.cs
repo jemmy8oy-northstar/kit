@@ -3,18 +3,18 @@ using System.Text;
 namespace Balenthiran.Kit.Services;
 
 /// <summary>
-/// kit-ui.beh <c>BEH-ORCH-3</c>: the task text of the spec stage, a short run on a cheap model that starts from a
+/// kit-ui.beh <c>BEH-ORCH-3</c>: the task text of the design stage, a short run on a cheap model that starts from a
 /// triage's <see cref="ContextBundle"/>, reads the cards the triage wrote (BEH-ORCH-16), plans their tests in the bundle,
 /// pushes the work item's branch and ends. It writes no tests or code:
-/// that is the build stage. Pure: nothing here starts a run.
+/// that is the implement stage. Pure: nothing here starts a run.
 /// </summary>
-public static class SpecStage
+public static class DesignStage
 {
-    /// <summary>The heading the spec stage writes its test plan under, inside the bundle's Context.</summary>
+    /// <summary>The heading the design stage writes its test plan under, inside the bundle's Context.</summary>
     public const string TestPlanHeading = "Test plan:";
 
     /// <summary>
-    /// The task for a spec run of <paramref name="bundle"/> in <paramref name="project"/>, whose spec is at
+    /// The task for a design run of <paramref name="bundle"/> in <paramref name="project"/>, whose spec is at
     /// <paramref name="specPath"/> in the run's repo. The bundle is carried whole when it fits a run's task, and
     /// otherwise the run is told to read it first.
     /// </summary>
@@ -23,7 +23,7 @@ public static class SpecStage
         var path = TriageStage.BundlePath(bundle.Slug);
         var branch = TriageStage.Branch(bundle.Slug);
         var sb = new StringBuilder();
-        sb.Append("You are the spec stage for project \"").Append(project).Append("\". Your job is to write the spec and plan the tests, not to write tests or code.\n\n");
+        sb.Append("You are the design stage for project \"").Append(project).Append("\". Your job is to write the spec and plan the tests, not to write tests or code.\n\n");
         sb.Append("Steps:\n");
         if (kitWrote)
         {
@@ -39,7 +39,7 @@ public static class SpecStage
 
         // BEH-ORCH-16 slice 2: the triage already wrote the cards; this stage plans their tests. A bundle written before
         // that may still say "new:", so the old instruction stays for it.
-        sb.Append("3. Read the cards under Cards in the spec at ").Append(specPath).Append(": they are already written. Do not change them; if one is wrong for its notes, say so in a Flag line (step 6). Only when a Cards line still says \"new: <one line>\", add that card shaped like the cards around it, with a new id in the same area, the line \"review unreviewed\" and contract lines starting \"contract my assumption:\", and replace the line in ")
+        sb.Append("3. Read the cards under Cards in the spec at ").Append(specPath).Append(": they are already written. Do not change them; if one is wrong for its notes, say so in a Flag line (step 6). Only when a Cards line still says \"new: <one line>\", add that card shaped like the cards around it, with a new id in the same area, the lines \"review unreviewed\" and \"pending\" and contract lines starting \"contract my assumption:\", and replace the line in ")
             .Append(path).Append(" with its id.\n");
         sb.Append("4. In ").Append(path).Append(", at the end of Context add a line \"")
             .Append(TestPlanHeading).Append("\" and under it one \"- \" line per test: the card id, then what the test checks.\n");

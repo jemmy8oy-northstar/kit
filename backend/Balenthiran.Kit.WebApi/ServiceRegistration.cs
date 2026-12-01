@@ -77,12 +77,14 @@ public static class ServiceRegistration
         // BEH-USERS-9: runs are recorded in the accounts' database when there is one; without, they die with the pod.
         // No runner exists yet, so a run stays queued; the model proxy is the one way a run reaches the model.
         services.TryAddSingleton<IAgentRunStore>(_ => settings.Accounts ? new PostgresAgentRunStore(settings.ConnectionString()!) : new MemoryAgentRunStore());
+        // BEH-COST-1: each session's reported cost is kept in the accounts' database beside the runs, never in a repo.
+        services.TryAddSingleton<ISessionCostStore>(_ => settings.Accounts ? new PostgresSessionCostStore(settings.ConnectionString()!) : new MemorySessionCostStore());
         // BEH-USERS-9: with KIT_RUNNER_POOL_TOKEN set, runner pods claim queued runs from Kit; the pool is the launcher.
         if (settings.RunnerPool)
         {
             services.TryAddSingleton(sp => new RunnerPool(sp.GetRequiredService<IAgentRunStore>()));
             services.TryAddSingleton<IAgentRunLauncher>(sp => sp.GetRequiredService<RunnerPool>());
-            services.TryAddSingleton(sp => new RunnerPoolRoutes(sp.GetRequiredService<RunnerPool>(), sp.GetRequiredService<IAgentRunStore>(), settings.RunnerPoolSecret(), settings.RunnerClaimWait, sp.GetService<TimeProvider>(), sp.GetService<IGitHubTokenSource>() as GitHubAppTokenSource, settings.AgentRunMaxAge, sp.GetService<Pipeline>()));
+            services.TryAddSingleton(sp => new RunnerPoolRoutes(sp.GetRequiredService<RunnerPool>(), sp.GetRequiredService<IAgentRunStore>(), settings.RunnerPoolSecret(), settings.RunnerClaimWait, sp.GetService<TimeProvider>(), sp.GetService<IGitHubTokenSource>() as GitHubAppTokenSource, settings.AgentRunMaxAge, sp.GetService<Pipeline>(), sp.GetRequiredService<ISessionCostStore>()));
         }
 
         // BEH-ORCH-3: with KIT_PIPELINE=on a note queues a triage run on the pool. Off, nothing here exists.
@@ -93,6 +95,9 @@ public static class ServiceRegistration
                 throw new InvalidOperationException("KIT_PIPELINE is on but KIT_RUNNER_POOL_TOKEN is not set: the pipeline's runs need the runner pool");
             }
 
+            // BEH-ORCH-15: the switch's starting values, for the project viewer. Registered only where a pipeline runs,
+            // so a Kit without one (local Kit) reports no switch.
+            services.AddSingleton(new PipelineStart(settings.PipelineProjects));
             // BEH-ORCH-8: the notes a triage sorted are the accounts' database when there is one; without, they die with the pod.
             services.TryAddSingleton<ITriagedNoteStore>(_ => settings.Accounts ? new PostgresTriagedNoteStore(settings.ConnectionString()!) : new MemoryTriagedNoteStore());
             // BEH-ORCH-11: so are the tickets, which hold the pipeline's work items across a restart.
@@ -101,20 +106,25 @@ public static class ServiceRegistration
                 sp.GetRequiredService<ICorpusDirectory>(),
                 sp.GetRequiredService<RunnerPool>(),
                 sp.GetRequiredService<IAgentRunStore>(),
-                new StageModelSettings(settings.StageModelTriage, settings.StageModelReview, settings.StageModelSpec, settings.StageModelBuild, settings.StageModelReviewLow, settings.StageModelContext, settings.StageModelResolve, settings.StageModelTest),
+                new StageModelSettings(settings.StageModelTriage, settings.StageModelReview, settings.StageModelDesign, settings.StageModelImplement, settings.StageModelReviewLow,settings.StageModelResolve, settings.StageModelTest),
                 clock: sp.GetService<TimeProvider>(),
                 projects: settings.PipelineProjects,
                 pulls: sp.GetService<IPullRequestOpener>(),
-                turns: new StageTurnSettings(settings.StageTurnsTriage, settings.StageTurnsReview, settings.StageTurnsSpec, settings.StageTurnsBuild, settings.StageTurnsContext, settings.StageTurnsResolve, settings.StageTurnsTest),
+                turns: new StageTurnSettings(settings.StageTurnsTriage, settings.StageTurnsReview, settings.StageTurnsDesign, settings.StageTurnsImplement,settings.StageTurnsResolve, settings.StageTurnsTest),
                 scheduled: settings.PipelineScheduled,
                 sorted: sp.GetRequiredService<ITriagedNoteStore>(),
                 merger: sp.GetService<IPullRequestMerger>(),
                 merge: settings.PipelineMerge,
                 tickets: sp.GetRequiredService<ITicketStore>(),
-                jobs: settings.PipelineJobs.ToHashSet()));
+                jobs: settings.PipelineJobs.ToHashSet(),
+                runRetries: Pipeline.RunRetries));
             services.AddHostedService(sp => new PipelineResume(sp.GetRequiredService<Pipeline>()));
+            // BEH-TICKET-10: acts on unanswered defaults once a project's `# kit:silence <hours>` has passed; no line, no action.
+            services.AddHostedService(sp => new PipelineSilence(sp.GetRequiredService<Pipeline>()));
+            // BEH-TICKET-9: every project's open behaviour-board work becomes tickets, once; the boards retire after this.
+            services.AddHostedService(sp => new TicketMigrationStart(sp.GetRequiredService<ICorpusDirectory>(), sp.GetRequiredService<ITicketStore>()));
 
-            // BEH-ORCH-11: only a job whose switch is on (KIT_PIPELINE_JOB_CONTEXT, KIT_PIPELINE_JOB_PLAN, KIT_PIPELINE_JOB_BUILD, KIT_PIPELINE_JOB_MERGE) exists to take a waiting ticket to its run (or, for merge, its pull request to a merge).
+            // BEH-ORCH-11: only a job whose switch is on (KIT_PIPELINE_JOB_DESIGN, KIT_PIPELINE_JOB_IMPLEMENT, KIT_PIPELINE_JOB_MERGE) exists to take a waiting ticket to its run (or, for merge, its pull request to a merge).
             foreach (var stage in settings.PipelineJobs)
             {
                 services.AddSingleton<IHostedService>(sp => new PipelineJob(sp.GetRequiredService<Pipeline>(), stage, settings.PipelineJobInterval));
@@ -167,6 +177,12 @@ public static class ServiceRegistration
                 var clock = sp.GetRequiredService<TimeProvider>();
                 return new UserProjects(http, installation => new GitHubAppTokenSource(http, settings.GitHubAppId!, installation.ToString(System.Globalization.CultureInfo.InvariantCulture), settings.PrivateKey()!, clock));
             });
+
+            // BEH-USERS-15: who works on his repos, asked with his own installation (the one his repos are on).
+            services.TryAddSingleton<IRepoCollaborators>(sp => new RepoCollaborators(
+                GitHubClient(sp),
+                sp.GetRequiredService<IGitHubTokenSource>(),
+                sp.GetRequiredService<TimeProvider>()));
         }
 
         // BEH-SPECAGENT-4: the Inbox chat only with the kit-anthropic key; without it nothing here exists.
@@ -190,6 +206,10 @@ public static class ServiceRegistration
             sp.GetRequiredService<IGitHubTokenSource>(),
             settings.GitRepository));
         services.TryAddSingleton<IPendingEditsReader>(sp => new GitHubPullRequestOpener(
+            GitHubClient(sp),
+            sp.GetRequiredService<IGitHubTokenSource>(),
+            settings.GitRepository));
+        services.TryAddSingleton<IRemoteCatchUp>(sp => new GitHubPullRequestOpener(
             GitHubClient(sp),
             sp.GetRequiredService<IGitHubTokenSource>(),
             settings.GitRepository));
@@ -221,6 +241,7 @@ public static class ServiceRegistration
             pushStore: sp.GetService<IPushStore>(),
             pushPublicKey: settings.PushPublicKey,
             userProjects: sp.GetService<IUserProjects>(),
+            collaborators: sp.GetService<IRepoCollaborators>(),
             userMemory: sp.GetRequiredService<IUserMemoryStore>(),
             triage: sp.GetService<ITriageChat>(),
             triageLimit: settings.TriageLimit,
@@ -228,7 +249,8 @@ public static class ServiceRegistration
             runLauncher: sp.GetRequiredService<IAgentRunLauncher>(),
             agentRunCap: settings.AgentRunCapUsd,
             runnerPool: sp.GetService<RunnerPool>(),
-            pipeline: sp.GetService<Pipeline>()));
+            pipeline: sp.GetService<Pipeline>(),
+            botReadToken: settings.BotReadSecret()));
         services.AddSingleton<IKitHost>(sp => new KitHost(
             sp.GetRequiredService<IKitRouter>(),
             sp.GetRequiredService<IUrlParser>(),

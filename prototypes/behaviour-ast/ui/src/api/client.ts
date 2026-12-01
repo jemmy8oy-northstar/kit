@@ -1,6 +1,6 @@
 import type {
   ActivityFeed, AgentRunList, Binding, BindResult, CompletionList, ConflictMode, DepthMode, FeatureSwitches, IdleItem, IdleSetting, NewBehaviour, NoteList, NoteOrigin, NoteResult, NotificationFeed, PipelineItemList, ProjectDetail, TicketList, ProjectListBody, WakeSetting,
-  PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
+  PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
 } from './types'
 
 // One fetcher, one rule: a failed request must produce a message, never an
@@ -127,6 +127,11 @@ export function fetchRuns(): Promise<AgentRunList> {
 }
 
 /** The pipeline's work items since Kit last started (BEH-ORCH-9); the operator's, as runs are. */
+/** BEH-UI-7, BEH-UI-8, BEH-UI-9, with BEH-VIS-1 and BEH-VIS-2: the runs page's cards and run details. */
+export function fetchRunVisibility(): Promise<RunVisibility> {
+  return get<RunVisibility>('/api/runs/visibility')
+}
+
 export function fetchPipeline(): Promise<PipelineItemList> {
   return get<PipelineItemList>('/api/pipeline')
 }
@@ -322,6 +327,14 @@ export function setPaused(app: string, id: string, paused: boolean): Promise<Wri
  */
 export function setPromote(project: string, promote: boolean): Promise<WriteResult> {
   return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/promote`, { promote })
+}
+
+/**
+ * Switch Kit's pipeline on or off for a project (BEH-ORCH-15): named, not toggled. It writes the
+ * `# kit:pipeline on|off` line in the project's own corpus. Operator only.
+ */
+export function setPipeline(project: string, pipeline: boolean): Promise<WriteResult> {
+  return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/pipeline`, { pipeline })
 }
 
 /**

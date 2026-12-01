@@ -247,6 +247,17 @@ public sealed record KitSettings(
     /// <summary>The pool token, for the claim route and nothing else: never logged or echoed.</summary>
     internal string? RunnerPoolSecret() => runnerPoolToken;
 
+    /// <summary><c>KIT_BOT_READ_TOKEN</c> (BEH-ORCH-6): lets the bot read Kit's API with no session, GET only. Null or blank means there is no such key.</summary>
+    public string? BotReadToken
+    {
+        init => botReadToken = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private readonly string? botReadToken;
+
+    /// <summary>The key, for the router's GET gate and nothing else: never logged or echoed (a readable property would print in the record's ToString).</summary>
+    internal string? BotReadSecret() => botReadToken;
+
     /// <summary>True when runner pods may claim runs.</summary>
     public bool RunnerPool => runnerPoolToken is not null;
 
@@ -277,17 +288,17 @@ public sealed record KitSettings(
     /// <summary><c>KIT_STAGE_MODEL_REVIEW_LOW</c>: a model name; unset is the default. Anything else THROWS.</summary>
     public static string ParseStageModelReviewLow(string? value) => StageModels.Parse("KIT_STAGE_MODEL_REVIEW_LOW", value, StageModels.DefaultReviewLow);
 
-    /// <summary><c>KIT_STAGE_MODEL_SPEC</c> (BEH-ORCH-3): the model the spec stage runs on. Unset is <see cref="StageModels.DefaultWork"/>.</summary>
-    public string StageModelSpec { get; init; } = StageModels.DefaultWork;
+    /// <summary><c>KIT_STAGE_MODEL_DESIGN</c> (BEH-ORCH-3): the model the design stage runs on. Unset is <see cref="StageModels.DefaultWork"/>.</summary>
+    public string StageModelDesign { get; init; } = StageModels.DefaultWork;
 
-    /// <summary><c>KIT_STAGE_MODEL_SPEC</c>: a model name; unset is the default. Anything else THROWS.</summary>
-    public static string ParseStageModelSpec(string? value) => StageModels.Parse("KIT_STAGE_MODEL_SPEC", value, StageModels.DefaultWork);
+    /// <summary><c>KIT_STAGE_MODEL_DESIGN</c>: a model name; unset is the default. Anything else THROWS.</summary>
+    public static string ParseStageModelDesign(string? value) => StageModels.Parse("KIT_STAGE_MODEL_DESIGN", value, StageModels.DefaultWork);
 
-    /// <summary><c>KIT_STAGE_MODEL_BUILD</c> (BEH-ORCH-3): the model the build stage runs on. Unset is <see cref="StageModels.DefaultWork"/>.</summary>
-    public string StageModelBuild { get; init; } = StageModels.DefaultWork;
+    /// <summary><c>KIT_STAGE_MODEL_IMPLEMENT</c> (BEH-ORCH-3): the model the implement stage runs on. Unset is <see cref="StageModels.DefaultWork"/>.</summary>
+    public string StageModelImplement { get; init; } = StageModels.DefaultWork;
 
-    /// <summary><c>KIT_STAGE_MODEL_BUILD</c>: a model name; unset is the default. Anything else THROWS.</summary>
-    public static string ParseStageModelBuild(string? value) => StageModels.Parse("KIT_STAGE_MODEL_BUILD", value, StageModels.DefaultWork);
+    /// <summary><c>KIT_STAGE_MODEL_IMPLEMENT</c>: a model name; unset is the default. Anything else THROWS.</summary>
+    public static string ParseStageModelImplement(string? value) => StageModels.Parse("KIT_STAGE_MODEL_IMPLEMENT", value, StageModels.DefaultWork);
 
     /// <summary><c>KIT_STAGE_TURNS_TRIAGE</c> (BEH-ORCH-5): the turn limit of a triage run. Unset is <see cref="StageTurnSettings.DefaultTriage"/>.</summary>
     public int StageTurnsTriage { get; init; } = StageTurnSettings.DefaultTriage;
@@ -301,17 +312,17 @@ public sealed record KitSettings(
     /// <summary><c>KIT_STAGE_TURNS_REVIEW</c>: a whole number above zero; unset is the default. Anything else THROWS.</summary>
     public static int ParseStageTurnsReview(string? value) => StageTurnSettings.Parse("KIT_STAGE_TURNS_REVIEW", value, StageTurnSettings.DefaultReview);
 
-    /// <summary><c>KIT_STAGE_TURNS_SPEC</c> (BEH-ORCH-5): the turn limit of a spec run. Unset is <see cref="StageTurnSettings.DefaultSpec"/>.</summary>
-    public int StageTurnsSpec { get; init; } = StageTurnSettings.DefaultSpec;
+    /// <summary><c>KIT_STAGE_TURNS_DESIGN</c> (BEH-ORCH-5): the turn limit of a design run. Unset is <see cref="StageTurnSettings.DefaultDesign"/>.</summary>
+    public int StageTurnsDesign { get; init; } = StageTurnSettings.DefaultDesign;
 
-    /// <summary><c>KIT_STAGE_TURNS_SPEC</c>: a whole number above zero; unset is the default. Anything else THROWS.</summary>
-    public static int ParseStageTurnsSpec(string? value) => StageTurnSettings.Parse("KIT_STAGE_TURNS_SPEC", value, StageTurnSettings.DefaultSpec);
+    /// <summary><c>KIT_STAGE_TURNS_DESIGN</c>: a whole number above zero; unset is the default. Anything else THROWS.</summary>
+    public static int ParseStageTurnsDesign(string? value) => StageTurnSettings.Parse("KIT_STAGE_TURNS_DESIGN", value, StageTurnSettings.DefaultDesign);
 
-    /// <summary><c>KIT_STAGE_TURNS_BUILD</c> (BEH-ORCH-5): the turn limit of a build run. Unset is <see cref="StageTurnSettings.DefaultBuild"/>.</summary>
-    public int StageTurnsBuild { get; init; } = StageTurnSettings.DefaultBuild;
+    /// <summary><c>KIT_STAGE_TURNS_IMPLEMENT</c> (BEH-ORCH-5): the turn limit of an implement run. Unset is <see cref="StageTurnSettings.DefaultImplement"/>.</summary>
+    public int StageTurnsImplement { get; init; } = StageTurnSettings.DefaultImplement;
 
-    /// <summary><c>KIT_STAGE_TURNS_BUILD</c>: a whole number above zero; unset is the default. Anything else THROWS.</summary>
-    public static int ParseStageTurnsBuild(string? value) => StageTurnSettings.Parse("KIT_STAGE_TURNS_BUILD", value, StageTurnSettings.DefaultBuild);
+    /// <summary><c>KIT_STAGE_TURNS_IMPLEMENT</c>: a whole number above zero; unset is the default. Anything else THROWS.</summary>
+    public static int ParseStageTurnsImplement(string? value) => StageTurnSettings.Parse("KIT_STAGE_TURNS_IMPLEMENT", value, StageTurnSettings.DefaultImplement);
 
     /// <summary>
     /// <c>KIT_PIPELINE</c> (BEH-ORCH-3): <c>on</c> makes a note left in Kit queue a triage run on the runner pool,
@@ -356,35 +367,24 @@ public sealed record KitSettings(
     };
 
     /// <summary>
-    /// <c>KIT_PIPELINE_JOB_CONTEXT</c> (BEH-ORCH-11): <c>on</c> makes a triaged item wait as a <c>new</c> ticket for the
-    /// context job, which takes the highest-priority one per project every few minutes and runs the context stage on it
-    /// before it chains to spec. It spends the owner's subscription. Unset or <c>off</c> is off: a triaged item goes
-    /// straight to spec, as before.
+    /// <c>KIT_PIPELINE_JOB_DESIGN</c> (BEH-ORCH-11, slice 4): <c>on</c> makes every queued design item wait as a <c>ready</c>
+    /// ticket for the design job, which takes the highest-priority one per project every few minutes and starts its design
+    /// run. It spends the owner's subscription. Unset or <c>off</c> is off: a queued design item starts as before.
     /// </summary>
-    public bool PipelineJobContext { get; init; }
+    public bool PipelineJobDesign { get; init; }
 
-    /// <summary><c>KIT_PIPELINE_JOB_CONTEXT</c>: <c>on</c> or <c>off</c>; unset is off. Anything else THROWS, so a typo is not silently off.</summary>
-    public static bool ParsePipelineJobContext(string? value) => ParseJobSwitch("KIT_PIPELINE_JOB_CONTEXT", value);
+    /// <summary><c>KIT_PIPELINE_JOB_DESIGN</c>: <c>on</c> or <c>off</c>; unset is off. Anything else THROWS, so a typo is not silently off.</summary>
+    public static bool ParsePipelineJobDesign(string? value) => ParseJobSwitch("KIT_PIPELINE_JOB_DESIGN", value);
 
     /// <summary>
-    /// <c>KIT_PIPELINE_JOB_PLAN</c> (BEH-ORCH-11, slice 4): <c>on</c> makes every queued spec item wait as a <c>ready</c>
-    /// ticket for the plan job, which takes the highest-priority one per project every few minutes and starts its spec
-    /// run. It spends the owner's subscription. Unset or <c>off</c> is off: a queued spec item starts as before.
+    /// <c>KIT_PIPELINE_JOB_IMPLEMENT</c> (BEH-ORCH-11, slice 5): <c>on</c> makes every queued implement item wait as a <c>planned</c>
+    /// ticket for the implement job, which takes the highest-priority one per project every few minutes and starts its implement
+    /// run. It spends the owner's subscription. Unset or <c>off</c> is off: a queued implement item starts as before.
     /// </summary>
-    public bool PipelineJobPlan { get; init; }
+    public bool PipelineJobImplement { get; init; }
 
-    /// <summary><c>KIT_PIPELINE_JOB_PLAN</c>: <c>on</c> or <c>off</c>; unset is off. Anything else THROWS, so a typo is not silently off.</summary>
-    public static bool ParsePipelineJobPlan(string? value) => ParseJobSwitch("KIT_PIPELINE_JOB_PLAN", value);
-
-    /// <summary>
-    /// <c>KIT_PIPELINE_JOB_BUILD</c> (BEH-ORCH-11, slice 5): <c>on</c> makes every queued build item wait as a <c>planned</c>
-    /// ticket for the build job, which takes the highest-priority one per project every few minutes and starts its build
-    /// run. It spends the owner's subscription. Unset or <c>off</c> is off: a queued build item starts as before.
-    /// </summary>
-    public bool PipelineJobBuild { get; init; }
-
-    /// <summary><c>KIT_PIPELINE_JOB_BUILD</c>: <c>on</c> or <c>off</c>; unset is off. Anything else THROWS, so a typo is not silently off.</summary>
-    public static bool ParsePipelineJobBuild(string? value) => ParseJobSwitch("KIT_PIPELINE_JOB_BUILD", value);
+    /// <summary><c>KIT_PIPELINE_JOB_IMPLEMENT</c>: <c>on</c> or <c>off</c>; unset is off. Anything else THROWS, so a typo is not silently off.</summary>
+    public static bool ParsePipelineJobImplement(string? value) => ParseJobSwitch("KIT_PIPELINE_JOB_IMPLEMENT", value);
 
     /// <summary>
     /// <c>KIT_PIPELINE_JOB_MERGE</c> (BEH-ORCH-11, slice 7): <c>on</c> moves the merge of built items' pull requests to the
@@ -405,7 +405,7 @@ public sealed record KitSettings(
 
     /// <summary>The stages a job owns: one for each job switch that is on. What the pipeline takes as <c>jobs</c> and what registers a <see cref="PipelineJob"/> each.</summary>
     public IReadOnlyList<PipelineStage> PipelineJobs =>
-        [.. (PipelineJobContext ? [PipelineStage.Context] : Array.Empty<PipelineStage>()), .. (PipelineJobPlan ? [PipelineStage.Spec] : Array.Empty<PipelineStage>()), .. (PipelineJobBuild ? [PipelineStage.Build] : Array.Empty<PipelineStage>()), .. (PipelineJobMerge ? [PipelineStage.Merge] : Array.Empty<PipelineStage>())];
+        [.. (PipelineJobDesign ? [PipelineStage.Design] : Array.Empty<PipelineStage>()), .. (PipelineJobImplement ? [PipelineStage.Implement] : Array.Empty<PipelineStage>()), .. (PipelineJobMerge ? [PipelineStage.Merge] : Array.Empty<PipelineStage>())];
 
     /// <summary><c>KIT_PIPELINE_JOB_MINUTES</c> (BEH-ORCH-11): how often a pipeline job looks for a ticket waiting. Unset is <see cref="PipelineJob.DefaultInterval"/> (2 minutes).</summary>
     public TimeSpan PipelineJobInterval { get; init; } = PipelineJob.DefaultInterval;
@@ -416,25 +416,13 @@ public sealed record KitSettings(
         : int.TryParse(value.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var m) && m > 0 ? TimeSpan.FromMinutes(m)
         : throw new InvalidOperationException($"KIT_PIPELINE_JOB_MINUTES is \"{value}\": set it to a whole number of minutes above zero, such as 2");
 
-    /// <summary><c>KIT_STAGE_MODEL_CONTEXT</c> (BEH-ORCH-11): the model the context job runs on. Unset is <see cref="StageModels.DefaultContext"/>.</summary>
-    public string StageModelContext { get; init; } = StageModels.DefaultContext;
-
-    /// <summary><c>KIT_STAGE_MODEL_CONTEXT</c>: a model name; unset is the default. Anything else THROWS.</summary>
-    public static string ParseStageModelContext(string? value) => StageModels.Parse("KIT_STAGE_MODEL_CONTEXT", value, StageModels.DefaultContext);
-
-    /// <summary><c>KIT_STAGE_TURNS_CONTEXT</c> (BEH-ORCH-11): the turn limit of a context run. Unset is <see cref="StageTurnSettings.DefaultContext"/>.</summary>
-    public int StageTurnsContext { get; init; } = StageTurnSettings.DefaultContext;
-
-    /// <summary><c>KIT_STAGE_TURNS_CONTEXT</c>: a whole number above zero; unset is the default. Anything else THROWS.</summary>
-    public static int ParseStageTurnsContext(string? value) => StageTurnSettings.Parse("KIT_STAGE_TURNS_CONTEXT", value, StageTurnSettings.DefaultContext);
-
-    /// <summary><c>KIT_STAGE_MODEL_RESOLVE</c> (BEH-ORCH-11, slice 7b): the model of a conflict-resolution run. Unset (null) is the build stage's model.</summary>
+    /// <summary><c>KIT_STAGE_MODEL_RESOLVE</c> (BEH-ORCH-11, slice 7b): the model of a conflict-resolution run. Unset (null) is the implement stage's model.</summary>
     public string? StageModelResolve { get; init; }
 
     /// <summary><c>KIT_STAGE_MODEL_RESOLVE</c>: a model name; unset is null (the build model). Anything else THROWS.</summary>
     public static string? ParseStageModelResolve(string? value) => string.IsNullOrWhiteSpace(value) ? null : StageModels.Parse("KIT_STAGE_MODEL_RESOLVE", value, "");
 
-    /// <summary><c>KIT_STAGE_TURNS_RESOLVE</c> (BEH-ORCH-11, slice 7b): the turn limit of a conflict-resolution run. Unset (null) is the build stage's.</summary>
+    /// <summary><c>KIT_STAGE_TURNS_RESOLVE</c> (BEH-ORCH-11, slice 7b): the turn limit of a conflict-resolution run. Unset (null) is the implement stage's.</summary>
     public int? StageTurnsResolve { get; init; }
 
     /// <summary><c>KIT_STAGE_TURNS_RESOLVE</c>: a whole number above zero; unset is null (the build limit). Anything else THROWS.</summary>
@@ -446,7 +434,7 @@ public sealed record KitSettings(
     /// <summary><c>KIT_STAGE_MODEL_TEST</c>: a model name; unset is null (the triage model). Anything else THROWS.</summary>
     public static string? ParseStageModelTest(string? value) => string.IsNullOrWhiteSpace(value) ? null : StageModels.Parse("KIT_STAGE_MODEL_TEST", value, "");
 
-    /// <summary><c>KIT_STAGE_TURNS_TEST</c> (BEH-ORCH-12): the turn limit of a test run. Unset (null) is the build stage's.</summary>
+    /// <summary><c>KIT_STAGE_TURNS_TEST</c> (BEH-ORCH-12): the turn limit of a test run. Unset (null) is the implement stage's.</summary>
     public int? StageTurnsTest { get; init; }
 
     /// <summary><c>KIT_STAGE_TURNS_TEST</c>: a whole number above zero; unset is null (the build limit). Anything else THROWS.</summary>
@@ -564,24 +552,22 @@ public sealed record KitSettings(
             StageModelTriage = ParseStageModelTriage(env("KIT_STAGE_MODEL_TRIAGE")),
             StageModelReview = ParseStageModelReview(env("KIT_STAGE_MODEL_REVIEW")),
             StageModelReviewLow = ParseStageModelReviewLow(env("KIT_STAGE_MODEL_REVIEW_LOW")),
-            StageModelSpec = ParseStageModelSpec(env("KIT_STAGE_MODEL_SPEC")),
-            StageModelBuild = ParseStageModelBuild(env("KIT_STAGE_MODEL_BUILD")),
+            StageModelDesign = ParseStageModelDesign(env("KIT_STAGE_MODEL_DESIGN")),
+            StageModelImplement = ParseStageModelImplement(env("KIT_STAGE_MODEL_IMPLEMENT")),
             StageTurnsTriage = ParseStageTurnsTriage(env("KIT_STAGE_TURNS_TRIAGE")),
             StageTurnsReview = ParseStageTurnsReview(env("KIT_STAGE_TURNS_REVIEW")),
-            StageTurnsSpec = ParseStageTurnsSpec(env("KIT_STAGE_TURNS_SPEC")),
-            StageTurnsBuild = ParseStageTurnsBuild(env("KIT_STAGE_TURNS_BUILD")),
+            StageTurnsDesign = ParseStageTurnsDesign(env("KIT_STAGE_TURNS_DESIGN")),
+            StageTurnsImplement = ParseStageTurnsImplement(env("KIT_STAGE_TURNS_IMPLEMENT")),
             RunnerPoolToken = env("KIT_RUNNER_POOL_TOKEN"),
+            BotReadToken = env("KIT_BOT_READ_TOKEN"),
             RunnerClaimWait = ParseRunnerClaimWait(env("KIT_RUNNER_CLAIM_WAIT_SECONDS")),
             Pipeline = ParsePipeline(env("KIT_PIPELINE")),
             PipelineScheduled = ParsePipelineScheduled(env("KIT_PIPELINE_SCHEDULED")),
             PipelineMerge = ParsePipelineMerge(env("KIT_PIPELINE_MERGE")),
-            PipelineJobContext = ParsePipelineJobContext(env("KIT_PIPELINE_JOB_CONTEXT")),
-            PipelineJobPlan = ParsePipelineJobPlan(env("KIT_PIPELINE_JOB_PLAN")),
-            PipelineJobBuild = ParsePipelineJobBuild(env("KIT_PIPELINE_JOB_BUILD")),
+            PipelineJobDesign = ParsePipelineJobDesign(env("KIT_PIPELINE_JOB_DESIGN")),
+            PipelineJobImplement = ParsePipelineJobImplement(env("KIT_PIPELINE_JOB_IMPLEMENT")),
             PipelineJobMerge = ParsePipelineJobMerge(env("KIT_PIPELINE_JOB_MERGE")),
             PipelineJobInterval = ParsePipelineJobInterval(env("KIT_PIPELINE_JOB_MINUTES")),
-            StageModelContext = ParseStageModelContext(env("KIT_STAGE_MODEL_CONTEXT")),
-            StageTurnsContext = ParseStageTurnsContext(env("KIT_STAGE_TURNS_CONTEXT")),
             StageModelResolve = ParseStageModelResolve(env("KIT_STAGE_MODEL_RESOLVE")),
             StageTurnsResolve = ParseStageTurnsResolve(env("KIT_STAGE_TURNS_RESOLVE")),
             StageModelTest = ParseStageModelTest(env("KIT_STAGE_MODEL_TEST")),

@@ -1,0 +1,96 @@
+# Repo memory
+
+## Running the backend tests in a bare sandbox
+- No `dotnet` on PATH: the SDK is net10.0. Install with `dotnet-install.sh --channel 10.0` into a temp dir.
+- ICU is missing and nobody can `apt-get install` without root. Without it the SDK aborts, and `ReportConformanceTests` expects ICU collation. Fix without root: `apt-get download` `libicu72` and `procps` from a private apt cache (`-o Dir::State::Lists=... -o Dir::Cache=...`), `dpkg -x` them into a local dir, then set `LD_LIBRARY_PATH` to its `usr/lib/aarch64-linux-gnu` and put its `bin` on `PATH`.
+- `ClaimerSidecarTests` starts `kill` by name, so `procps` must be on PATH.
+- Setting `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` avoids the ICU abort but makes `ReportConformanceTests` fail. Do not use it.
+- Full run: `dotnet test backend/Balenthiran.Kit.slnx`, about 30 s, 1997 tests.
+
+## Sign-in gates
+- The sign-in gate answers before routing, for every method. A signed-out request to any path, even one that does not exist, gets 401 `not-signed-in`. A signed-in non-operator gets 403 `not-yours` on any write. Only a signed-in operator reaches the 404 `no-such-route`. See BEH-GATE-H1 and BEH-USERS-8.
+
+## Pipeline PRs (BEH-PR-1/2, bundle pipeline-raises-pull-requests)
+- Raising a pull request after a build is already shipped as BEH-ORCH-3 (`Pipeline.OpenPullRequestAsync`), and merge-off is BEH-ORCH-10 with `KIT_PIPELINE_MERGE` off by default. BEH-PR-2's "merge only with a corpus line" conflicts with BEH-ORCH-10's "merge on green checks when the switch is on". Raised as a review request on BEH-PR-2 in kit.beh; the built reading is BEH-ORCH-10 as shipped. Owner's answer on "complete means merge" is still open.
+
+## Stage-0 gate
+- `dotnet run --project backend/Balenthiran.Kit.Cli --no-build -- check kit --repo . --dir prototypes/behaviour-ast/behaviours`. `--configuration Release` has no build output here, so leave it out.
+
+- `depends-on` in a `.beh` file takes decision ids only (`ADR-<PART>-<N>`). A behaviour id there fails `CommittedArtefactTests.Every_committed_corpus_parses` and so the whole backend suite. Write a dependency on a behaviour as a `contract` line instead.
+- Running `dotnet test ./backend` on a host without ICU fails with "Couldn't find a valid ICU package". `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` avoids the crash but then `ReportConformanceTests` fails on purpose. Install libicu, or extract `libicu72` from Debian into a local directory and set `LD_LIBRARY_PATH`.
+- Mapping entries in `kit.tests.json` and `kit-ui.tests.json` are a human's claim that the named test asserts the behaviour. The `kit-ui` mapping can name C# tests (see the BEH-FLAGS-1 entries). `verified` is optional and nothing reads it.
+- Tester scope (BEH-FLAGS-3, BEH-SCOPE-1, BEH-SCOPE-2): what is built and what is not is recorded as `contract built (tester-feature-access)` and `contract not built (tester-feature-access)` lines on those cards.
+- **Pipeline PRs (BEH-PR-1/2, bundle pipeline-raises-pull-requests):** raising a pull request after a build is already shipped as BEH-ORCH-3 (`Pipeline.OpenPullRequestAsync`), and merge-off is BEH-ORCH-10 with `KIT_PIPELINE_MERGE` off by default. BEH-PR-2's "merge only with a corpus line" conflicts with BEH-ORCH-10's "merge on green checks when the switch is on". Raised as a review request on BEH-PR-2 in kit.beh; the built reading is BEH-ORCH-10 as shipped. Owner's answer on "complete means merge" is still open.
+- **Running the C# suite here:** the SDK is at `/tmp/dotnet`. libicu and `kill` are absent from the host, but Debian's arm64 debs can be fetched from deb.debian.org (`libicu72_72.1-3+deb12u1_arm64.deb`, `procps_4.0.2-3_arm64.deb`) and unpacked with `dpkg -x` into `/tmp/localpkgs/root`. Then `PATH=/tmp/localpkgs/root/bin:/tmp/dotnet:$PATH LD_LIBRARY_PATH=/tmp/localpkgs/root/usr/lib/aarch64-linux-gnu` and no invariant flag: all 2099 backend tests pass. Without them, `ClaimerSidecarTests` and the ICU-ordering tests fail for environmental reasons, not code reasons.
+- **Tester reads by URL (kit#795, 2026-11-14):** BEH-USERS-8 refuses another user's per-project read with 403 not-yours, even for a public repo. Older tests and the tester bundle asked for a public read by URL; that was superseded, and the test now asserts the 403. Recorded as a contract on BEH-FLAGS-3.
+- **Stage-0 gate:** `dotnet run --project backend/Balenthiran.Kit.Cli --no-build -- check kit --repo . --dir prototypes/behaviour-ast/behaviours`. `--configuration Release` has no build output here, so leave it out.
+- The build agent's sandbox had no .NET SDK. Installing it with `dotnet-install.sh --channel 10.0 --install-dir /tmp/dotnet` works. The runtime also needs `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` (no ICU). With that set, three tests fail for environment reasons, not code: `ClaimerSidecarTests` (no `kill` binary), and two `ReportConformanceTests` (ICU ordering). Run them on a machine with ICU and procps to confirm.
+- `FEAT-*` ids are resolved within one `.beh` file only. A card in `kit.beh` cannot name a feature defined in `kit-ui.beh`; `CommittedArtefactTests.Every_committed_corpus_parses` catches it.
+- Project detection (`backend/Balenthiran.Kit.Database/UserProjects.cs`) lists any `.beh` on a repo's default branch. That already covers `.kit/` and the BEH-USERS-3 `behaviours/<name>.beh` fallback, so the fallback must stay until BEH-USERS-3's starter file moves into `.kit/`.
+
+## Running the tests in this sandbox
+- `dotnet` is not on PATH here; a copy lives under /tmp/dotnet (SDK 10.0.404).
+- .NET aborts without ICU. Set `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` to run at all. With it on, the two `ReportConformanceTests` (locale order) fail; that is the sandbox, not the code. Install libicu to get a clean run.
+- UI: `cd prototypes/behaviour-ast/ui && npm ci && npx vitest run`.
+
+## Spec conflicts (BEH-CONFLICT-1 to 3)
+- The branch carried the conflict code and tests already (`ConflictModeTests.cs`, `ConflictsDirective.cs`, `agent.md` "When two specs conflict", Settings "When specs conflict"). A build of this item is verification, not new code, unless a test in the plan is missing.
+
+## Session cost (BEH-COST-1)
+
+- A run's dollar cost is the `total_cost_usd` of its `claude -p --output-format json` result. kit-run writes it to `KIT_COST_FILE`, pool.sh sends it as `costUsd` in the finished report, and the server records it in the `session_cost` table before it answers.
+- The list-price estimate the proxy stores (`AddUsage`) is a different number. Never store it as a session cost.
+
+## Tickets and the pipeline
+- The blocked tag is `BlockedBecause` on the ticket row. A question for him is an escalated review; its note may end with `Silence: <default>`, which triage acts on if he stays silent (BEH-TICKET-3).
+- `kit.beh` cards may not tag `in FEAT-*` for a feature that lives in `kit-ui.beh`; the parser refuses it (CommittedArtefactTests).
+- The board's Tickets section (pipeline tickets, BEH-ORCH-16) is `prototypes/behaviour-ast/ui/src/components/Tickets.tsx`, with ordering in `ui/src/tickets.ts`. Cards (behaviours) on the board are `ui/src/board.ts`. They are different things.
+- The UI test suite is `npm test` in `prototypes/behaviour-ast/ui` (vitest, 618 tests as of 2026-11-24). The C# backend tests need `dotnet`, which is not installed on the build runner, so they have not run here.
+- Ticket state columns (`Tickets.tsx`) sit in a `div.board` with the spec board's CSS. Their headings stay `h4`, not the spec board's `h2`: `Board.test.tsx` reads the Tickets total as the only `h2` and the card titles as `h3`, so an `h2` or `h3` heading there breaks the existing tests.
+- BEH-UI-6 (kit.beh) builds on tickets, not cards, and conflicts with the built BEH-ORCH-16 blocked-first ordering. It is under review; see its `review requested` line.
+- **The agents page was removed (BEH-AGENTPAGE-1, bundle scrap-agents-page, 2026-11-24).** FEAT-AGENTS and its card are gone from kit-ui.beh. The guard test `ui/src/test/agentsPageRemoved.test.ts` keeps the removal honest. The ticket-board card is still BEH-UI-6 in kit.beh; do not renumber it back.
+- **Malformed bundles (BEH-TICKET-5):** a malformed bundle stops its item with `TriageStage.MalformedPrefix` + the parser's line-named reason, and that reason is the ticket's blocked tag. Triage gets those tickets under "## Malformed bundles (rewrite each)" and reports the fix; the fix is a `kit` comment on the ticket. Nothing starts a triage for a malformed ticket by itself: a note or his reply on it does. The raw bad text is not stored, so the board shows the reason and line, not the bundle.
+- **Test counts here:** `dotnet test ./backend` prints no summary in this sandbox, so use `dotnet test backend/Balenthiran.Kit.Tests` for the count: 1640 passed on 2026-11-21 after BEH-TICKET-5.
+- **BEH-UI-7 (pipeline runs, kit.beh):** kit/work/pipeline-runs-recent-first took BEH-UI-5 before dev reserved it for the agents page, and dev's ticket card took BEH-UI-6. The runs card is BEH-UI-7 after the merge of dev on 2026-11-20 (its C# tests are BEH_UI_7_*).
+- **Runs cards and run details (BEH-UI-7, BEH-UI-8, BEH-UI-9, bundle runs-page-cards-and-details):** the three cards live in kit-ui.beh now, after BEH-VIS-2. kit-ui.beh cannot tag `in FEAT-SERVER` (that feature is in kit.beh), so the moved cards have no feature tag, as BEH-VIS-1 and BEH-VIS-2 have none. The cards read `recent` from GET /api/runs/visibility, which reads cost through NoStageCostRecord, so every card shows "cost unknown" until a session cost is read there.
+- **Mapped test titles must not contain an apostrophe:** `check` reads the title as written in source (`run\'s` never matches `run's`). Write "run state", not "run's state", in any test a `.tests.json` line maps.
+- **Only CommittedArtefactTests.cs may read `RepoLayout.Behaviours`** (ConformanceTests.Only_the_committed_artefact_checks_read_the_live_corpora). A corpus check in any other test file fails the suite.
+
+## Pipeline routing (BEH-ROUTE-*)
+- A flag's level is read by `FlagLevels.Of`: low and medium go to the review-low model (sonnet by default), high or unreadable goes to opus. Medium's model is an assumption until the owner confirms it.
+## Per-project views (BEH-SPACE-5, bundle per-project-views-and-settings)
+- The project's Inbox, Runs and Settings are the global pages given a project: `<Inbox only>`, `<Runs only>`, `<ProjectSettings>` at `/projects/:app/{inbox,runs,settings}`. The Inbox filter comes from the `only` prop, not the `?project=` url, so a project's page cannot inherit another project's filter. `Queue` is keyed on the project so switching project remounts it.
+- Per-project promotion, conflict and depth moved off the global Settings page; their rows are filtered by `ofProject` in `Settings.tsx`.
+- The bundle called the Inbox assertion "in Project.test.tsx"; the main-navigation Inbox assertions were in `FeatureGate.test.tsx`.
+
+## Feature folders under .kit/features (BEH-PARSE-5/6, bundle kit-feature-folder-layout)
+- Superseded by claude-code-bot#151 slice 2 (docs/design/feature-tree.md). The one reader is `backend/Balenthiran.Kit.Database/FeatureTree.cs`: it composes `.kit/project.kit` and `.kit/features/**` into ONE corpus text (each file after a `# kit:file <path>` line, which the parser reads so every location names the real file and line), and `Changes` splits an edited text back into the files it changed. `CorpusDirectory`, `GitHubCorpusDirectory` and `kit check --dir <repo>/.kit` all use it; with no `.kit` file under `features/`, everything reads the flat `<app>.beh` exactly as before.
+- A folder's feature id is `FEAT-` plus its name upper-cased (`features/notes/` is `FEAT-NOTES`). A card's own `in FEAT-X` lines are its tags. Every card must be `in` its folder's feature; a nested folder's README must carry `in FEAT-<PARENT>` (`MissingParentTag`). A README's first `#` heading is the feature's title; its `in FEAT-X` / `stage x` lines are the feature's fields.
+- A new card is written to `<folder of its first in>/<area>.kit` (`BEH-NOTE-3` → `note.kit`); one with no `in` is refused, not guessed. Tests sit beside cards in `<name>.tests.json` and are merged into one map.
+- `CorpusParseException` has a `Refusal` name (`BadFeatureTag`, `MissingParentTag`) for the cards to name. The three existing BEH-PARSE-2 refusals in `CorpusParser.cs` carry `BadFeatureTag`.
+- **kit.beh BEH-PARSE-3 header lost its space** in fd373305 (`behaviour BEH-PARSE-3"A priority…`). A `behaviour` line needs whitespace before the quote, or `Every_committed_corpus_parses` fails the whole suite. Restored to main's text.
+- UI job here: `npm ci && npm run lint && npm run build && npm test` in `prototypes/behaviour-ast/ui`, 648 passed on 2026-11-24.
+## Ticket board and epic board (BEH-TICKET-6 to 8, bundle ticket-board-only-model)
+- The gate reads test titles as literal strings. A title built from `it.each` or a template string is not found, so `check kit-ui` fails with "has no test titled ...". Give each mapped test a literal title.
+- When a test title is renamed, check `kit-ui.tests.json` for every card that maps to it. BEH-STAGE-8 and BEH-EPIC-4 share one title, and the gate names only the first missing one.
+- A ticket has no epic field. It names the epics of the features its specs sit in (`epicsOfTicket` in `ui/src/epics.ts`, the BEH-TICKET-7 contract), so an epic's ticket counts are derived in the page, not stored.
+- The feature board (`/stages`) and the spec board (`/board` behaviour list) are out of the navbar and the view switch; the routes still work by URL. The `/board` page still lists behaviour cards under the tickets until the owner answers the spec-board question on BEH-TICKET-6.
+- `ui/src/tickets.ts` and `ui/src/components/Tickets.tsx` do exist, under `prototypes/behaviour-ast/ui/src/`.
+
+## Site navigation (BEH-NAV-4, bundle site-navigation-github-style)
+- The top bar is Epics, Tickets, Projects and Settings: `BoardLinks` in `ui/src/App.tsx`. Ideas, Principles, Health, Activity, Chat and Notifications have no top-bar link now and keep their URLs. BEH-IDEA-1, BEH-PRIN-1, BEH-ACTIVITY-1 and BEH-NOTIFY-1 carry a `review requested` conflict line against BEH-NAV-4; the built reading is BEH-NAV-4.
+- The project tab row is `ProjectNav`. Pages under a project wrap in `InProject` (App.tsx). Chat and the board take the row from their `?project=` query, and only when it names one project. The project overview, runs, inbox and settings render it themselves.
+- `kit.notes.md#2026-11-25-1916`, cited by BEH-NAV-4, is not in kit.notes.md. The card was built from its contracts as written.
+- Integration branch is `dev`, not `main`. A work branch cut from an older dev is missing the BEH-SPACE-6 tab row, so merge `origin/dev` before building on it.
+
+## Project page and its bar (BEH-FEAT-1/6/7/8, BEH-SPACE-6, bundle project-page-tabs-and-overview)
+- The project page has no tab row. Its Features, Questions, Notes, Schedule, Principles and Architecture are entries in `ProjectNav` and pick the page with `?tab=`; no `?tab` is the overview (`Project.tsx`, `Overview`, `ProjectPanels`).
+- `ProjectNav` loads the project's files itself (`filesOf`) for the Questions count and for Principles/Architecture visibility, so it works on the runs, inbox and settings pages too. The Notes count only shows on the project page, which passes `open`.
+- `repoFiles` (README source for BEH-FEAT-8) is typed in `api/types.ts` but no backend code serves it, so the description does not appear in production until the server sends `repoFiles`.
+- Only one panel is mounted at a time, except the notes panel (hidden) for its bar count. Rendering every panel put a project's behaviours in the DOM twice.
+- Local gate setup: `dotnet` at `/tmp/dotnet`, ICU from deb `libicu72` and procps from deb `procps`, unpacked into `/tmp/localpkgs/root`. Put `/tmp/localpkgs/root/bin` on PATH and `/tmp/localpkgs/root/usr/lib/aarch64-linux-gnu` on `LD_LIBRARY_PATH`. `dotnet build backend/Balenthiran.Kit.slnx` first, then `--no-build` for the tests and for `check`.
+
+## Chat's in-hand state (BEH-CHAT-19)
+- The Chat's in-hand block only ever holds his moves: `mine()` in `ui/src/inbox.ts` keeps `ownerOf === 'james'`. So Queue and Done never appear there; their words come from `COLUMN_TITLE` in `ui/src/board.ts`, which the Board also uses.
+- Approve and Skip take the item off the block (BEH-CHAT-3), so the approved item's new column is not shown there. Undo brings it back with its earlier label.
+- The UI lives at `prototypes/behaviour-ast/ui/`, not `ui/`. Its job: `npm ci && npm run lint && npm run build && npm test`.

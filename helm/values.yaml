@@ -156,9 +156,12 @@ apps:
       # project with a repo keeps its spec and notes in that repo's .kit/. That copy
       # wins over the one still in kit (kit#694), and Kit writes it through the
       # Contents API to that repo's kit/hosted, its edits branch. kit's own spec
-      # moves last, with the CI path change.
+      # moves last, with the CI path change: kit's .kit/ entry is listed before
+      # the move, when it holds no .beh and so adds nothing, so that the move is
+      # one commit and kit is never off the list. The old entry stays for the
+      # pilot and trial corpora, which do not move.
       - name: KIT_PROJECTS
-        value: "jemmy8oy-northstar/kit@kit/hosted:prototypes/behaviour-ast/behaviours jemmy8oy-northstar/holiday-planning@kit/hosted:.kit jemmy8oy-northstar/balenthiran.co.uk@kit/hosted:.kit jemmy8oy-northstar/language-vocab@kit/hosted:.kit jemmy8oy-northstar/tracks@kit/hosted:.kit jemmy8oy-northstar/whos-accountable@kit/hosted:.kit jemmy8oy-northstar/earnyourbeers@kit/hosted:.kit jemmy8oy-northstar/snip-it@kit/hosted:.kit"
+        value: "jemmy8oy-northstar/kit@kit/hosted:prototypes/behaviour-ast/behaviours jemmy8oy-northstar/kit@kit/hosted:.kit jemmy8oy-northstar/holiday-planning@kit/hosted:.kit jemmy8oy-northstar/balenthiran.co.uk@kit/hosted:.kit jemmy8oy-northstar/language-vocab@kit/hosted:.kit jemmy8oy-northstar/tracks@kit/hosted:.kit jemmy8oy-northstar/whos-accountable@kit/hosted:.kit jemmy8oy-northstar/earnyourbeers@kit/hosted:.kit jemmy8oy-northstar/snip-it@kit/hosted:.kit"
       # BEH-NOTIFY-1 (claude-code-bot#118): the agent's notifications, which replaced
       # Telegram. A FILE in the agent's PRIVATE repo, read with the same App token as
       # KIT_PROJECTS, so the App needs read access to claude-code-bot; until it has
@@ -203,6 +206,14 @@ apps:
         valueFrom:
           secretKeyRef:
             name: kit-runner-pool
+            key: token
+            optional: true
+      # BEH-ORCH-6: a GET bearing this key reads Kit as the operator, so the bot can read Runs and the
+      # spec with no session. OPTIONAL on purpose: unset (no `kit-bot-read` secret), nothing changes.
+      - name: KIT_BOT_READ_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: kit-bot-read
             key: token
             optional: true
       # BEH-ORCH-3: a note or behaviour request queues a triage run on the runner pool. Switched on by

@@ -46,6 +46,7 @@ namespace Balenthiran.Kit.Services;
 /// <param name="agentRunCap">What one run may spend, USD (<c>KIT_AGENT_RUN_CAP_USD</c>); the model proxy enforces it, the list shows it.</param>
 /// <param name="runnerPool">The runner pool (BEH-USERS-9), when <c>KIT_RUNNER_POOL_TOKEN</c> is set: a run started with a repo and a task is queued here for a pod to claim. None means the launcher alone starts runs.</param>
 /// <param name="pipeline">The agent pipeline (BEH-ORCH-3), when <c>KIT_PIPELINE</c> is on: a note or a behaviour request queues a triage run. None means a note starts nothing.</param>
+/// <param name="collaborators">Who works on each of the operator's repos (BEH-USERS-15). None means no project of his is shared, as before.</param>
 public sealed partial class KitRouter(
     ICorpusDirectory corpora,
     IProjectViewer viewer,
@@ -81,9 +82,17 @@ public sealed partial class KitRouter(
     IAgentRunLauncher? runLauncher = null,
     decimal agentRunCap = AgentProxy.DefaultCapUsd,
     RunnerPool? runnerPool = null,
-    Pipeline? pipeline = null) : IKitRouter
+    Pipeline? pipeline = null,
+    string? botReadToken = null,
+    IRepoCollaborators? collaborators = null) : IKitRouter
 {
     private const string Cookie = "kit_session";
+
+    // BEH-ORCH-6: with KIT_BOT_READ_TOKEN set, a GET bearing it is read as the operator. It is
+    // admitted as a session value only this process knows, so it can never arrive in a Cookie header.
+    private readonly byte[]? botRead = string.IsNullOrWhiteSpace(botReadToken) ? null : Encoding.UTF8.GetBytes(botReadToken.Trim());
+
+    private readonly string botSession = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
     // `auth.enabled()`: a password that is more than JavaScript whitespace.
     private readonly bool lockRequired = password is not null && password.Trim(CorpusParser.WsChars).Length > 0;
@@ -117,6 +126,7 @@ public sealed partial class KitRouter(
     private static readonly Regex NoteAction = new(@"^/api/projects/([^/]+)/notes/(reply|dismiss)\z", RegexOptions.Compiled);
     private static readonly Regex ScheduleRoute = new(@"^/api/projects/([^/]+)/schedule\z", RegexOptions.Compiled);
     private static readonly Regex PromoteRoute = new(@"^/api/projects/([^/]+)/promote\z", RegexOptions.Compiled);
+    private static readonly Regex PipelineRoute = new(@"^/api/projects/([^/]+)/pipeline\z", RegexOptions.Compiled);
     private static readonly Regex TriageRoute = new(@"^/api/projects/([^/]+)/triage\z", RegexOptions.Compiled);
     private static readonly Regex ChatRoute = new(@"^/api/projects/([^/]+)/chat\z", RegexOptions.Compiled);
     private static readonly Regex GoalRoute = new(@"^/api/projects/([^/]+)/goal\z", RegexOptions.Compiled);
@@ -127,8 +137,14 @@ public sealed partial class KitRouter(
     private static readonly Regex Behaviours =new(@"^/api/projects/([^/]+)/behaviours(?:/([^/]+)/(steps|review|remove|title|paused|priority)(?:/([^/]+))?)?\z", RegexOptions.Compiled);
 
     /// <inheritdoc />
-    public IKitResponse Route(string method, string pathname, string? cookie = null, string? origin = null, JsonElement? body = null)
+    public IKitResponse Route(string method, string pathname, string? cookie = null, string? origin = null, JsonElement? body = null, string? bearer = null)
     {
+        // BEH-ORCH-6: reads only. A session cookie that is valid wins; otherwise a matching bearer reads as the operator.
+        if (method == "GET" && botRead is not null && UserOf(cookie) is null && BotBearer(bearer))
+        {
+            cookie = $"{Cookie}={botSession}";
+        }
+
         if (method == "POST")
         {
             try
@@ -214,6 +230,12 @@ public sealed partial class KitRouter(
             return PipelineList(cookie);
         }
 
+        // BEH-VIS-1, BEH-VIS-2: the run page's data (running agents, finished items with stage costs), for the operator only.
+        if (pathname == "/api/runs/visibility")
+        {
+            return RunVisibilityView(cookie);
+        }
+
         // BEH-ORCH-16: a project's tickets and their comment threads, for the operator only, as the pipeline is.
         if (TicketsRoute.Match(pathname) is { Success: true } tickets)
         {
@@ -225,8 +247,9 @@ public sealed partial class KitRouter(
             // BEH-USERS-8: a user's list holds their own projects, and every project this Kit
             // serves is the operator's, so theirs is empty (BEH-USERS-2 adds what their GitHub holds).
             // BEH-SETTINGS-3: the operator keeps the board's projects and gains his personal GitHub's.
+            // BEH-USERS-15: plus each of his projects GitHub says they are a collaborator on.
             return IsOtherUser(cookie)
-                ? UsersProjects(UserOf(cookie)!, [])
+                ? UsersProjects(UserOf(cookie)!, SharedProjects(UserOf(cookie)!))
                 : UsersProjects(UserOf(cookie), corpora.Corpora().Select(viewer.Summary).ToList());
         }
 
@@ -273,7 +296,8 @@ public sealed partial class KitRouter(
 
         // BEH-USERS-8 (kit#795): every project this Kit serves is the operator's, so another user is
         // refused each per-project read before it is looked up, and learns nothing of which exist.
-        if (IsProjectRead(pathname) && IsOtherUser(cookie))
+        // BEH-USERS-15: unless GitHub says they are a collaborator on that project's repo.
+        if (IsProjectRead(pathname) && IsOtherUser(cookie) && !IsSharedRead(pathname, UserOf(cookie)!))
         {
             return Json(403, new ApiError { Error = "not-yours", Reason = "this project is not in your GitHub" });
         }
@@ -480,11 +504,12 @@ public sealed partial class KitRouter(
                 return MemoryWrite(who, body);
             }
 
-            // BEH-USERS-8: every project this Kit serves is the operator's, so only he writes.
-            // When a user's own projects arrive with their GitHub, this asks whose project it is.
+            // BEH-USERS-8: every project this Kit serves is the operator's, so only he writes, except
+            // the few writes BEH-USERS-15 lets a collaborator on that project's repo make.
             if (who != ISessionStore.Operator)
             {
-                return Json(403, new ApiError { Error = "not-yours", Reason = "this project belongs to another user, so this session cannot change it" });
+                return SharedWrite(pathname, who, body)
+                    ?? Json(403, new ApiError { Error = "not-yours", Reason = "this project belongs to another user, so this session cannot change it" });
             }
         }
         else if (!OriginPolicy.IsLoopback(host))
@@ -562,7 +587,8 @@ public sealed partial class KitRouter(
         var cm = ChatRoute.Match(pathname);
         var km = ConflictsRoute.Match(pathname);
         var xm = DepthRoute.Match(pathname);
-        var m = bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : Behaviours.Match(pathname);
+        var wm = PipelineRoute.Match(pathname);
+        var m = bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : Behaviours.Match(pathname);
         if (!m.Success)
         {
             return Json(404, new ApiError { Error = "no-such-route", Reason = $"nothing accepts a POST at {pathname}" });
@@ -610,6 +636,7 @@ public sealed partial class KitRouter(
                 : na.Success ? ActOnNote(app, na.Groups[2].Value, b)
                 : sm.Success ? Reschedule(app, b)
                 : pm.Success ? SetPromote(app, b)
+                : wm.Success ? SetPipeline(app, b)
                 : gm.Success ? SetGoal(app, b)
                 : km.Success ? SetConflictMode(app, b)
                 : xm.Success ? SetDepth(app, b)
@@ -663,7 +690,7 @@ public sealed partial class KitRouter(
     }
 
     /// <summary><c>write()</c> past its gates: create, add or replace a step, retitle, adjudicate, or remove.</summary>
-    private KitResponse Edit(string app, Match m, JsonElement body)
+    private KitResponse Edit(string app, Match m, JsonElement body, string? by = null)
     {
         var kind = m.Groups[3].Value;
         var review = kind == "review";
@@ -727,6 +754,18 @@ public sealed partial class KitRouter(
             return Json(400, new ApiError { Error = "bad-request", Reason = wrongType });
         }
 
+        // BEH-USERS-15: a collaborator approves or denies, nothing else, and the review line names them.
+        var reviewNote = Str(body, "note");
+        if (review && by is not null)
+        {
+            if (Str(body, "state")?.Trim() is not ("approved" or "denied"))
+            {
+                return Json(403, new ApiError { Error = "not-yours", Reason = "a collaborator can approve or deny a card, nothing else" });
+            }
+
+            reviewNote = $"(by {by}, a collaborator)" + (string.IsNullOrWhiteSpace(reviewNote) ? "" : " " + reviewNote);
+        }
+
         var text = corpora.ReadText(app);
         var result = remove
             ? writer.RemoveBehaviour(text, id!)
@@ -739,7 +778,7 @@ public sealed partial class KitRouter(
             : title
             ? writer.Retitle(text, id!, Str(body, "title")!)
             : review
-            ? writer.SetReview(text, id!, Str(body, "state")!, Str(body, "note"))
+            ? writer.SetReview(text, id!, Str(body, "state")!, reviewNote)
             : step
                 ? writer.AddStep(text, id!, Str(body, "step")!)
                 : writer.AddBehaviour(text, id!, Str(body, "title")!, Str(body, "actor"), Field(body, "steps") is { ValueKind: JsonValueKind.Array } s ? s.EnumerateArray().Select(x => x.GetString()!).ToList() : null, Str(body, "source"), Str(body, "ref"));
@@ -752,7 +791,7 @@ public sealed partial class KitRouter(
 
         corpora.WriteText(app, result.Text!);
         var what = remove ? $"remove {id}" : update ? $"update step {index} of {id}" : title ? $"retitle {id}" : priority ? $"set the priority of {id} to {Field(body, "priority")!.Value.GetInt32()}" : paused ? $"{(Field(body, "paused")!.Value.GetBoolean() ? "pause" : "resume")} {id}" : review ? $"adjudicate {id}" : step ? $"add a step to {id}" : $"add {id}";
-        return Json(200, GitOutcome(corpora.FullPath(app), what, app, new WriteOutcome { App = app, Behaviour = id, File = corpora.RelativePath(app), Note = NotCommitted }));
+        return Json(200, GitOutcome(corpora.FullPath(app), ByLine(what, by), app, new WriteOutcome { App = app, Behaviour = id, File = corpora.RelativePath(app), Note = NotCommitted }));
     }
 
     /// <summary>
@@ -857,7 +896,7 @@ public sealed partial class KitRouter(
     /// should go, naming it by <c>resolves</c> (BEH-NOTE-8). Neither touches the corpus.
     /// </para>
     /// </summary>
-    private KitResponse LeaveNote(string app, JsonElement body)
+    private KitResponse LeaveNote(string app, JsonElement body, string? by = null)
     {
         if (TypeError(body, NoteFields) is { } wrongType)
         {
@@ -865,6 +904,12 @@ public sealed partial class KitRouter(
         }
 
         var kind = Str(body, "kind") ?? Notes.NoteKind;
+
+        // BEH-USERS-15: a resolution decides one of his open questions, so it stays his.
+        if (by is not null && kind == Notes.ResolutionKind)
+        {
+            return Json(403, new ApiError { Error = "not-yours", Reason = "resolving a decision is the project owner's; leave a note instead" });
+        }
         var behaviour = Str(body, "behaviour");
         var resolves = Str(body, "resolves");
         // BEH-NOTE-15: an origin outside the fixed list is ignored, not refused — the note still lands, untagged.
@@ -919,11 +964,14 @@ public sealed partial class KitRouter(
         var now = (clock ?? TimeProvider.System).GetUtcNow();
         var (written, summary) = kind switch
         {
-            Notes.BellKind => (Notes.AppendBell(existing, app, behaviour!, text, now), $"ring {behaviour}'s bell"),
-            Notes.RequestKind => (Notes.AppendRequest(existing, app, text, now, from), "ask for a behaviour"),
+            Notes.BellKind => (Notes.AppendBell(existing, app, behaviour!, text, now, by), $"ring {behaviour}'s bell"),
+            Notes.RequestKind => (Notes.AppendRequest(existing, app, text, now, from, by), "ask for a behaviour"),
             Notes.ResolutionKind => (Notes.AppendResolution(existing, app, text, resolves!, now, from), $"resolve {resolves}"),
-            _ => (Notes.Append(existing, app, text, behaviour, now, from), behaviour is null ? "leave a note" : $"leave a note on {behaviour}"),
+            _ => (Notes.Append(existing, app, text, behaviour, now, from, by), behaviour is null ? "leave a note" : $"leave a note on {behaviour}"),
         };
+
+        // BEH-USERS-15: the commit names the collaborator too, so the history never reads as his.
+        summary = ByLine(summary, by);
 
         corpora.WriteNotesText(app, written);
 
@@ -1057,6 +1105,44 @@ public sealed partial class KitRouter(
 
         corpora.WriteText(app, result.Text!);
         return Json(200, GitOutcome(corpora.FullPath(app), on ? $"let the agent promote {app} to main" : $"stop the agent promoting {app} to main", app, new WriteOutcome { App = app, File = corpora.RelativePath(app), Note = NotCommitted }));
+    }
+
+    /// <summary>
+    /// BEH-ORCH-15: switch the pipeline on or off for this project — the <c># kit:pipeline on|off</c>
+    /// line in the project's primary file, committed like any edit. Same shape and refusals as
+    /// <see cref="SetPromote"/>: named, not toggled, and a secondary file is refused, saying where.
+    /// </summary>
+    private KitResponse SetPipeline(string app, JsonElement body)
+    {
+        if (Field(body, "pipeline") is not { ValueKind: JsonValueKind.True or JsonValueKind.False } flag)
+        {
+            return Json(400, new ApiError { Error = "bad-request", Reason = "pipeline must be true or false" });
+        }
+
+        string project;
+        try
+        {
+            project = viewer.View(app).Project;
+        }
+        catch (ProjectionFailedException e)
+        {
+            return Json(500, new ApiError { Error = "projection-failed", Reason = e.Message });
+        }
+
+        if (project != app)
+        {
+            return Json(409, new ApiError { Error = "not-primary", Reason = $"{app} is part of project {project}; the switch lives in {project}'s own file, so set it there" });
+        }
+
+        var on = flag.GetBoolean();
+        var result = writer.SetPipeline(corpora.ReadText(app), on);
+        if (!result.Ok)
+        {
+            return Json(409, new ApiError { Error = result.Error!, Reason = result.Reason! });
+        }
+
+        corpora.WriteText(app, result.Text!);
+        return Json(200, GitOutcome(corpora.FullPath(app), on ? $"switch the pipeline on for {app}" : $"switch the pipeline off for {app}", app, new WriteOutcome { App = app, File = corpora.RelativePath(app), Note = NotCommitted }));
     }
 
     /// <summary>

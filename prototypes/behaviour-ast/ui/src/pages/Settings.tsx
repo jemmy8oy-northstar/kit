@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
-import { addUser, changePassword, connectGitHub, fetchIdle, fetchProjects, fetchWake, requestWake, setConflictMode, setDepth, setFeatureSwitch, setIdleOrder, setPromote, signOut } from '../api/client'
+import { Navigate, useLocation, useParams } from 'react-router-dom'
+import { addUser, changePassword, connectGitHub, fetchIdle, fetchProjects, fetchWake, requestWake, setConflictMode, setDepth, setFeatureSwitch, setIdleOrder, setPipeline, setPromote, signOut } from '../api/client'
 import type { ConflictMode, DepthMode, IdleItem, SessionState, SwitchGroup } from '../api/types'
 import { isIdea, isTrial, projectOf } from '../board'
 import { FEATURE_PAGES, useFlags } from '../components/flags'
 import { githubNavigation } from '../components/githubNavigation'
 import { Button } from '@jemmy8oy-northstar/design-system'
 import { OpeningPageSetting } from '../components/OpeningPage'
+import ProjectNav from '../components/ProjectNav'
 import Tour from '../components/Tour'
 import ResourceView from '../components/Resource'
 import { useSession } from '../components/session'
@@ -139,7 +140,8 @@ function AlreadyInstalled({ session }: { session: SessionState }) {
   return <> · <a href={session.gitHubAuthorize}>Already installed? Connect it</a></>
 }
 
-function ConnectGitHub({ session }: { session: SessionState }) {
+/** BEH-USERS-1 and BEH-AUTH-1: the connect step. SignIn shows it alone until a user's GitHub is connected. */
+export function ConnectGitHub({ session }: { session: SessionState }) {
   const { returning, outcome } = useGitHubReturn(session)
   if (!session.gitHubInstall) return null
 
@@ -178,12 +180,46 @@ function OperatorGitHub({ session }: { session: SessionState }) {
   )
 }
 
+/** BEH-SPACE-5: a project's own row when it is scoped to one project; every project's row otherwise. */
+function ofProject<T extends { app: string }>(rows: T[], only?: string): T[] {
+  return only === undefined ? rows : rows.filter((r) => r.app === only)
+}
+
+/**
+ * BEH-SPACE-5: a project's own configuration, on the project's own settings page: its promotion, its
+ * conflict choice and its depth (BEH-SETTINGS-4, BEH-CONFLICT-2, BEH-ARCH-3). Only the operator sees them,
+ * as they were on the global page. The schedule, principles and architecture stay on the project's tabs.
+ */
+export function ProjectSettings() {
+  const { app = '' } = useParams()
+  const session = useSession()
+  const accounts = Boolean(session?.accounts && session.signedIn)
+  const operator = accounts && Boolean(session?.operator)
+  // Keyed on the project, so switching to another project's settings cannot keep this one's outcome line.
+  return (
+    <div key={app}>
+      <ProjectNav app={app} />
+      <h1>Settings · {app}</h1>
+      {operator ? (
+        <>
+          <PipelineSetting only={app} />
+          <PromotionSetting only={app} />
+          <ConflictSetting only={app} />
+          <DepthSetting only={app} />
+        </>
+      ) : (
+        <p className="muted">Only the operator changes how this project runs.</p>
+      )}
+    </div>
+  )
+}
+
 /**
  * BEH-SETTINGS-4: which projects the agent may promote to main itself. Each switch is the
  * `# kit:promote self` line in that project's own corpus, so a change is a commit he can see.
  * One row per project (its primary file), ideas and trials left out. New projects start off.
  */
-function PromotionSetting() {
+function PromotionSetting({ only }: { only?: string }) {
   const { resource, reload } = useReloadableResource(async () => {
     const { projects } = await fetchProjects()
     return projects
@@ -217,12 +253,64 @@ function PromotionSetting() {
       <ResourceView resource={resource}>
         {(rows) => (
           <ul>
-            {rows.map((r) => (
+            {ofProject(rows, only).map((r) => (
               <li key={r.app}>
                 <label>
                   <input type="checkbox" checked={r.on} disabled={busy === r.app}
                     onChange={(e) => change(r.app, e.target.checked)} />
                   {' '}{r.app}
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ResourceView>
+      <Say outcome={outcome} />
+    </section>
+  )
+}
+
+/**
+ * BEH-ORCH-15: whether Kit's agents triage, build and merge a project's work. Each switch is the
+ * `# kit:pipeline on|off` line in that project's own corpus, so a change is a commit he can see; with no
+ * line the project keeps its starting value (KIT_PIPELINE_PROJECTS). One row per project (its primary
+ * file), ideas and trials left out.
+ */
+function PipelineSetting({ only }: { only?: string }) {
+  const { resource, reload } = useReloadableResource(async () => {
+    const { projects } = await fetchProjects()
+    return projects
+      .filter((p) => !p.error && !isIdea(p) && !isTrial(p) && projectOf(p) === p.app)
+      .map((p) => ({ app: p.app, on: p.pipeline === true }))
+      .sort((a, b) => a.app.localeCompare(b.app))
+  }, [])
+  const [busy, setBusy] = useState<string | null>(null)
+  const [outcome, setOutcome] = useState<Outcome>(null)
+
+  function change(app: string, on: boolean) {
+    setBusy(app)
+    setOutcome(null)
+    setPipeline(app, on)
+      .then(() => {
+        setOutcome({ ok: true, text: on ? `The pipeline is now on for ${app}.` : `The pipeline is now off for ${app}.` })
+        reload()
+      })
+      .catch((err: unknown) => setOutcome({ ok: false, text: err instanceof Error ? err.message : String(err) }))
+      .finally(() => setBusy(null))
+  }
+
+  return (
+    <section aria-labelledby="pipeline-switch">
+      <h2 id="pipeline-switch">Pipeline</h2>
+      <ResourceView resource={resource}>
+        {(rows) => (
+          <ul>
+            {ofProject(rows, only).map((r) => (
+              <li key={r.app}>
+                <label>
+                  <input type="checkbox" role="switch" aria-label={`${r.app}: pipeline`} checked={r.on} disabled={busy === r.app}
+                    onChange={(e) => change(r.app, e.target.checked)} />
+                  {' '}Pipeline — Kit's agents triage, build and merge this project's work
                 </label>
               </li>
             ))}
@@ -245,7 +333,7 @@ const CONFLICT_MODES: { mode: ConflictMode; label: string; said: string }[] = [
  * `# kit:conflicts` line in that project's own corpus, so a change is a commit he can see; building
  * anyway, the default, is no line. One row per project (its primary file), ideas and trials left out.
  */
-function ConflictSetting() {
+function ConflictSetting({ only }: { only?: string }) {
   const { resource, reload } = useReloadableResource(async () => {
     const { projects } = await fetchProjects()
     return projects
@@ -279,7 +367,7 @@ function ConflictSetting() {
       <ResourceView resource={resource}>
         {(rows) => (
           <div>
-            {rows.map((r) => (
+            {ofProject(rows, only).map((r) => (
               <p key={r.app}>
                 <label>
                   {r.app}{' '}
@@ -309,7 +397,7 @@ const DEPTH_MODES: { mode: DepthMode; label: string; said: string }[] = [
  * project's own corpus, so a change is a commit he can see; behaviours, the default, is no line. One row
  * per project (its primary file), ideas and trials left out.
  */
-function DepthSetting() {
+function DepthSetting({ only }: { only?: string }) {
   const { resource, reload } = useReloadableResource(async () => {
     const { projects } = await fetchProjects()
     return projects
@@ -343,7 +431,7 @@ function DepthSetting() {
       <ResourceView resource={resource}>
         {(rows) => (
           <div>
-            {rows.map((r) => (
+            {ofProject(rows, only).map((r) => (
               <p key={r.app}>
                 <label>
                   {r.app}{' '}
@@ -581,9 +669,6 @@ export default function Settings() {
           {session.operator ? <><OperatorGitHub session={session} /><AddUser /></> : <><ConnectGitHub session={session} />{session.gitHub ? null : <ChangePassword />}</>}
         </div>
       )}
-      {session?.operator && accounts ? <PromotionSetting /> : null}
-      {session?.operator && accounts ? <ConflictSetting /> : null}
-      {session?.operator && accounts ? <DepthSetting /> : null}
       {session?.operator && accounts ? <IdleSettingSection /> : null}
       {session?.operator && accounts ? <WakeSettingSection /> : null}
       {session?.operator && accounts ? <FeatureSwitchesSection /> : null}

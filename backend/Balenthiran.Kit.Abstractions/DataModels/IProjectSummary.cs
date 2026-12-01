@@ -31,6 +31,9 @@ public interface IProjectSummary
     /// <summary><c>"self"</c> when the agent may promote this project's <c>dev</c> to <c>main</c> itself (BEH-SETTINGS-4); <c>null</c> otherwise.</summary>
     string? Promote { get; }
 
+    /// <summary>Whether Kit's agents work this project (BEH-ORCH-15): its primary file's <c># kit:pipeline on|off</c>, else the starting value from <c>KIT_PIPELINE_PROJECTS</c>.</summary>
+    bool Pipeline { get; }
+
     /// <summary><c>"maintained"</c> when the project is marked as kept going, not worked towards (BEH-NARR-2); <c>null</c> otherwise.</summary>
     string? Goal { get; }
 

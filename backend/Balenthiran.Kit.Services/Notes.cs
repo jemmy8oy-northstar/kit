@@ -52,12 +52,12 @@ public static partial class Notes
     /// note that would read as a heading is escaped with <c>\</c>, so a note can never split itself
     /// in two or forge another note's date.
     /// </summary>
-    public static string Append(string? existing, string app, string text, string? behaviour, DateTimeOffset at, string? from = null) =>
-        Tagged(existing, app, text, behaviour is null ? null : " · " + behaviour, at, from);
+    public static string Append(string? existing, string app, string text, string? behaviour, DateTimeOffset at, string? from = null, string? by = null) =>
+        Tagged(existing, app, text, behaviour is null ? null : " · " + behaviour, at, from, by);
 
     /// <summary>A behaviour asked for in prose (BEH-NOTE-4): no id, title or actor — the fold writes those.</summary>
-    public static string AppendRequest(string? existing, string app, string text, DateTimeOffset at, string? from = null) =>
-        Tagged(existing, app, text, " · " + RequestTag, at, from);
+    public static string AppendRequest(string? existing, string app, string text, DateTimeOffset at, string? from = null, string? by = null) =>
+        Tagged(existing, app, text, " · " + RequestTag, at, from, by);
 
     /// <summary>How a decision on the question sheet should go (BEH-NOTE-8), tagged with its key.</summary>
     public static string AppendResolution(string? existing, string app, string text, string key, DateTimeOffset at, string? from = null) =>
@@ -68,14 +68,14 @@ public static partial class Notes
     /// the file, and keeps the item at the top of its board column (BEH-BELL-3), until the agent
     /// answers it, by changing the item's priority or saying why not (BEH-BELL-2), and deletes it.
     /// </summary>
-    public static string AppendBell(string? existing, string app, string item, string text, DateTimeOffset at) =>
-        Tagged(existing, app, text, " · " + BellTag + item, at);
+    public static string AppendBell(string? existing, string app, string item, string text, DateTimeOffset at, string? by = null) =>
+        Tagged(existing, app, text, " · " + BellTag + item, at, null, by);
 
     /// <summary>Whether <paramref name="item"/> already has a bell waiting: ringing it again adds nothing.</summary>
     public static bool IsRung(string? existing, string item) =>
         Parse(existing).Any(n => n.Kind == BellKind && n.Behaviour == item);
 
-    private static string Tagged(string? existing, string app, string text, string? tag, DateTimeOffset at, string? from = null)
+    private static string Tagged(string? existing, string app, string text, string? tag, DateTimeOffset at, string? from = null, string? by = null)
     {
         var sb = new StringBuilder(existing is null ? Header(app) : existing.TrimEnd('\n') + "\n");
         sb.Append('\n').Append("## ").Append(Stamp(at)).Append(tag).Append("\n\n");
@@ -85,6 +85,13 @@ public static partial class Notes
         if (from is not null && IsOrigin(from))
         {
             sb.Append("<!-- from: ").Append(from).Append(" -->\n\n");
+        }
+
+        // BEH-USERS-15: a collaborator's note says whose it is, the same way, so whoever folds it
+        // never reads it as the operator's. Only a login GitHub could have issued is ever written.
+        if (by is not null && IsLogin(by))
+        {
+            sb.Append("<!-- by: ").Append(by).Append(" -->\n\n");
         }
 
         AppendTyped(sb, text);
@@ -167,6 +174,9 @@ public static partial class Notes
     /// <summary>Whether <paramref name="from"/> is one of <see cref="Origins"/>.</summary>
     public static bool IsOrigin(string from) => Origins.Contains(from);
 
+    /// <summary>A GitHub login, as a collaborator's note names its author (BEH-USERS-15).</summary>
+    public static bool IsLogin(string login) => LoginName().IsMatch(login);
+
     /// <summary>A behaviour id as a note may name one: no spaces, nothing that would break the heading.</summary>
     public static bool IsBehaviourId(string id) => BehaviourId().IsMatch(id);
 
@@ -204,9 +214,17 @@ public static partial class Notes
             opening = opening.Contains('\n') ? opening[(opening.IndexOf('\n') + 1)..].Trim('\n') : "";
         }
 
+        string? by = null;
+        if (opening.Length > 0 && Author().Match(opening.Split('\n')[0]) is { Success: true } a)
+        {
+            by = a.Groups[1].Value;
+            opening = opening.Contains('\n') ? opening[(opening.IndexOf('\n') + 1)..].Trim('\n') : "";
+        }
+
         return new Note
         {
             From = from,
+            By = by,
             At = h.Groups[1].Value,
             Kind = kind,
             // A bell names its item in the same field a note on a behaviour does.
@@ -306,6 +324,13 @@ public static partial class Notes
 
     [GeneratedRegex(@"^<!-- from: ([a-z-]{1,20}) -->$")]
     private static partial Regex Origin();
+
+    // GitHub's rule for a login: letters, digits and hyphens, at most 39 characters.
+    [GeneratedRegex(@"^<!-- by: ([A-Za-z0-9][A-Za-z0-9-]{0,38}) -->$")]
+    private static partial Regex Author();
+
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9-]{0,38}\z")]
+    private static partial Regex LoginName();
 
     [GeneratedRegex(@"^### (Questions|Answer)(?: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}Z))?$")]
     private static partial Regex Section();

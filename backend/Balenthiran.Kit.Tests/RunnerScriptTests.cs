@@ -38,6 +38,24 @@ public class RunnerScriptTests
     }
 
     [Fact]
+    public void The_agents_home_and_temp_are_on_the_runs_scratch_disk_not_the_small_home_volume()
+    {
+        // claude-code-bot#151: an SDK or browser installed under a 512Mi home evicted the pod, and the run was lost.
+        using var rig = new Rig();
+        rig.EntrypointStubs(Plain, claudeExit: 0);
+
+        var r = rig.Entrypoint(new());
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var seen = rig.ClaudeEnv();
+        var work = Path.GetFullPath(rig.Work) + Path.DirectorySeparatorChar;
+        Assert.StartsWith(work, seen["HOME"]);
+        Assert.StartsWith(work, seen["TMPDIR"]);
+        Assert.NotEqual(seen["HOME"], seen["TMPDIR"]);
+        Assert.Empty(Directory.GetFileSystemEntries(rig.Work).Where(p => Path.GetFileName(p).StartsWith("run.", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void Without_the_OAuth_token_a_parent_token_is_dropped_so_it_cannot_leak_into_a_proxied_run()
     {
         using var rig = new Rig();
@@ -153,6 +171,31 @@ public class RunnerScriptTests
         else
         {
             Assert.Equal(maxTurns.ToString(), seen["KIT_MAX_TURNS"]);
+        }
+    }
+
+    [Theory]
+    [InlineData(1800)]
+    [InlineData(null)]
+    public void BEH_ORCH_17_The_pool_gives_a_run_the_claims_time_limit_and_none_when_the_claim_has_none(int? maxSeconds)
+    {
+        using var rig = new Rig();
+        // The claim body is what the server itself writes for this PoolClaim, not typed by hand.
+        var claim = new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", 15, "test", maxSeconds);
+        rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
+
+        var r = rig.Pool();
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var seen = rig.KitRunEnv();
+        Assert.Equal(("15", "test"), (seen["KIT_MAX_TURNS"], seen["KIT_STAGE"]));
+        if (maxSeconds is null)
+        {
+            Assert.False(seen.ContainsKey("KIT_RUN_MAX_SECONDS"), "a run with no limit must keep kit-run's own, not be given an empty one");
+        }
+        else
+        {
+            Assert.Equal(maxSeconds.ToString(), seen["KIT_RUN_MAX_SECONDS"]);
         }
     }
 
@@ -367,6 +410,94 @@ public class RunnerScriptTests
         Assert.Equal("claude exit 3\n", File.ReadAllText(failure));
     }
 
+    // BEH-ORCH-21: a run that ended on the subscription's usage limit reports when it resets, and only that, so Kit
+    // waits for it instead of counting the run failed. claude's final message, or its stderr, says so.
+    private static string LimitFailure(string resultText, int claudeExit = 1, string? stderr = null)
+    {
+        using var rig = new Rig();
+        rig.EntrypointStubs(System.Text.Json.JsonSerializer.Serialize(new { type = "result", is_error = true, result = resultText }), claudeExit);
+        if (stderr is not null)
+        {
+            File.WriteAllText(Path.Combine(rig.Rec, "claude.err"), stderr);
+            Executable(Path.Combine(rig.Bin, "claude"),
+                "#!/bin/sh",
+                "cat '" + Path.Combine(rig.Rec, "claude.json") + "'",
+                "cat '" + Path.Combine(rig.Rec, "claude.err") + "' >&2",
+                "exit " + claudeExit);
+        }
+
+        var failure = Path.Combine(rig.Rec, "failure.txt");
+        rig.Entrypoint(new() { ["KIT_FAILURE_FILE"] = failure });
+        return File.ReadAllText(failure);
+    }
+
+    private static DateTimeOffset ResetIn(string failure)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(failure, "^limit exit [0-9]+ resets ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)\n$");
+        Assert.True(m.Success, failure);
+        return UsageLimit.ResetOf(failure.TrimEnd('\n')) ?? throw new Xunit.Sdk.XunitException($"Kit would not read {failure}");
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_The_classic_limit_message_reports_its_epoch_as_the_reset()
+    {
+        Assert.Equal("limit exit 1 resets 2026-11-24T19:46:40Z\n", LimitFailure("Claude AI usage limit reached|1795549600"));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_limit_on_stderr_with_an_ISO_time_is_read_and_given_seconds()
+    {
+        Assert.Equal("limit exit 1 resets 2026-11-25T13:00:00Z\n", LimitFailure("", stderr: "API Error: usage limit; limit will reset at 2026-11-25T13:00Z\n"));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_clock_alone_is_the_next_time_that_clock_comes_round()
+    {
+        var at = ResetIn(LimitFailure("You've hit your session limit · resets 1:50pm (UTC)"));
+        Assert.Equal((13, 50), (at.UtcDateTime.Hour, at.UtcDateTime.Minute));
+        Assert.InRange(at - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(-3), TimeSpan.FromHours(24));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_weekly_limit_with_a_date_resets_on_that_date_not_today()
+    {
+        var at = ResetIn(LimitFailure("You've hit your weekly limit · resets Aug 19, 1pm (UTC)"));
+        Assert.Equal((8, 19, 13, 0), (at.UtcDateTime.Month, at.UtcDateTime.Day, at.UtcDateTime.Hour, at.UtcDateTime.Minute));
+        Assert.True(at > DateTimeOffset.UtcNow.AddDays(-1));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_limit_with_no_time_waits_half_an_hour()
+    {
+        var at = ResetIn(LimitFailure("You've hit your session limit"));
+        Assert.InRange(at - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(25), TimeSpan.FromMinutes(31));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_An_error_result_that_exited_0_on_the_limit_reports_it_at_its_exit_code()
+    {
+        Assert.Equal("limit exit 3 resets 2026-11-24T19:46:40Z\n", LimitFailure("Claude AI usage limit reached|1795549600", claudeExit: 0));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_run_that_worked_while_talking_about_the_usage_limit_writes_no_failure()
+    {
+        using var rig = new Rig();
+        rig.EntrypointStubs("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"Fixed limit_reset: usage limit reached|1795549600\"}", claudeExit: 0);
+        var failure = Path.Combine(rig.Rec, "failure.txt");
+
+        var r = rig.Entrypoint(new() { ["KIT_FAILURE_FILE"] = failure });
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.False(File.Exists(failure));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_failure_that_is_not_the_limit_stays_the_claude_step()
+    {
+        Assert.Equal("claude exit 1\n", LimitFailure("Error: the build broke"));
+    }
+
     // BEH-ORCH-1: no triage pushed a bundle after the 15-turn limit went live. Running out of turns can still exit 0.
     [Fact]
     public void BEH_ORCH_1_An_agent_that_ran_out_of_turns_but_exited_0_fails_the_run_at_the_turns_step()
@@ -514,6 +645,50 @@ public class RunnerScriptTests
     private const string UsageJson = "{\"input_tokens\":1,\"output_tokens\":2,\"cache_creation_input_tokens\":3,\"cache_read_input_tokens\":4}";
     private const string BundlesJson = "[{\"slug\":\"a\",\"text\":\"hi\"},{\"slug\":\"b\",\"text\":null}]";
 
+    // ── BEH-COST-1: the cost a run reports ───────────────────────────────────────────────────
+
+    [Fact]
+    public void BEH_COST_1_the_run_writes_the_dollar_cost_its_own_result_reports_and_not_what_is_under_home()
+    {
+        using var rig = new Rig();
+        // The result's total_cost_usd is the cost; a session record under HOME claims a different one, and is not read.
+        rig.EntrypointStubs("{\"type\":\"result\",\"result\":\"done\",\"total_cost_usd\":0.42,\"usage\":" + UsageJson + "}", claudeExit: 0);
+        var projects = Path.Combine(rig.Home, ".claude", "projects", "p");
+        Directory.CreateDirectory(projects);
+        File.WriteAllText(Path.Combine(projects, "s.jsonl"), "{\"costUSD\":9.99}\n");
+        var cost = Path.Combine(rig.Rec, "cost.json");
+
+        var r = rig.Entrypoint(new() { ["KIT_COST_FILE"] = cost });
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Equal("0.42", File.ReadAllText(cost));
+    }
+
+    [Fact]
+    public void BEH_COST_1_a_result_with_no_reported_cost_writes_no_cost_file()
+    {
+        using var rig = new Rig();
+        rig.EntrypointStubs(Plain, claudeExit: 0);
+        var cost = Path.Combine(rig.Rec, "cost.json");
+
+        var r = rig.Entrypoint(new() { ["KIT_COST_FILE"] = cost });
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.False(File.Exists(cost));
+    }
+
+    [Fact]
+    public void BEH_COST_1_the_pool_reports_the_run_cost_with_its_usage_and_bundles()
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: true, writesCost: "0.42");
+
+        var r = rig.Pool();
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Equal(["{\"status\":\"finished\",\"usage\":" + UsageJson + ",\"costUsd\":0.42}"], rig.Finished());
+    }
+
     [Fact]
     public void A_run_with_usage_and_bundles_sends_one_report_carrying_both()
     {
@@ -605,20 +780,32 @@ public class RunnerScriptTests
     }
 
     [Fact]
-    public void A_bundle_over_8000_bytes_is_withheld_as_null()
+    public void A_bundle_over_16000_bytes_is_withheld_as_null()
     {
         using var rig = new Rig();
-        var file = Bundles_(rig, ["mk big \"$(head -c 9000 /dev/zero | tr '\\0' a)\"", "mk small ok"], out var r);
+        var file = Bundles_(rig, ["mk big \"$(head -c 17000 /dev/zero | tr '\\0' a)\"", "mk small ok"], out var r);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal([("big", (string?)null), ("small", "ok")], rig.Bundles(file));
     }
 
     [Fact]
+    public void A_12000_byte_bundle_is_sent_whole()
+    {
+        // claude-code-bot#152: the backlog bundle reached 11.7KB and was withheld under the old 8000 cap.
+        using var rig = new Rig();
+        var file = Bundles_(rig, ["mk backlog \"$(head -c 12000 /dev/zero | tr '\\0' a)\""], out var r);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var got = Assert.Single(rig.Bundles(file));
+        Assert.Equal(12000, got.Text?.Length);
+    }
+
+    [Fact]
     public void Bundles_past_48000_bytes_in_total_have_the_later_ones_withheld()
     {
         using var rig = new Rig();
-        // Each is ~7930 bytes as sent, under the 8000 each-limit; six fit in 48000, the seventh does not.
+        // Each is ~7930 bytes as sent, under the 16000 each-limit; six fit in 48000, the seventh does not.
         var setup = Enumerable.Range(1, 7).Select(i => $"mk b{i} \"$(head -c 7900 /dev/zero | tr '\\0' a)\"").ToArray();
         var file = Bundles_(rig, setup, out var r);
 
@@ -798,6 +985,199 @@ public class RunnerScriptTests
         }
     }
 
+    // ── entrypoint.sh: a project's own suite, run with no model (BEH-ORCH-18 slice 2) ─────────
+
+    private sealed record Suite(Ran Ran, string Sha, string Failure, string Pushed, bool ClaudeRan, string Env);
+
+    // Real git and a real origin (as BundleStubs). The command runs inside the clone; claude, if it is ever started, leaves a mark.
+    // sha and branch default to origin's main head and "main"; KIT_TEST_COMMAND is the command.
+    private static Suite SuiteRun_(Rig rig, string command, Func<string, string>? sha = null, string branch = "main", string? stage = "test", Dictionary<string, string>? more = null)
+    {
+        rig.BundleStubs();
+        var origin = System.IO.Path.Combine(rig.Root, "origin.git");
+        var env = new Dictionary<string, string> { ["PATH"] = rig.Bin + ":" + Environment.GetEnvironmentVariable("PATH"), ["HOME"] = rig.Home };
+        var head = Run("git", ["--git-dir", origin, "rev-parse", "main"], env).Stdout.Trim();
+        var mark = System.IO.Path.Combine(rig.Rec, "claude.ran");
+        File.WriteAllText(System.IO.Path.Combine(rig.Rec, "claude.json"), JsonSerializer.Serialize(new { result = $"KIT-TEST: PASS {head}" }));
+        Executable(System.IO.Path.Combine(rig.Bin, "claude"), "#!/bin/sh", "touch '" + mark + "'", "cat '" + System.IO.Path.Combine(rig.Rec, "claude.json") + "'");
+        var failure = System.IO.Path.Combine(rig.Rec, "failure.txt");
+        var seen = System.IO.Path.Combine(rig.Rec, "suite.env");
+        var extra = new Dictionary<string, string>
+        {
+            ["KIT_TASK"] = $"run the tests at {head}",
+            ["KIT_FAILURE_FILE"] = failure,
+            ["KIT_TEST_COMMAND"] = command.Replace("$SEEN", "'" + seen + "'"),
+            ["KIT_TEST_BRANCH"] = branch,
+            ["KIT_TEST_SHA"] = sha?.Invoke(head) ?? head,
+            ["GITHUB_TOKEN"] = "gh-secret",
+            ["CLAUDE_CODE_OAUTH_TOKEN"] = "oauth-secret",
+        };
+        if (stage is not null) extra["KIT_STAGE"] = stage;
+        foreach (var (k, v) in more ?? []) extra[k] = v;
+        var ran = rig.Entrypoint(extra);
+        var pushed = Run("git", ["--git-dir", origin, "for-each-ref", "refs/heads/kit/run-r1"], env).Stdout.Trim();
+        return new Suite(ran, head, File.Exists(failure) ? File.ReadAllText(failure) : "", pushed, File.Exists(mark), File.Exists(seen) ? File.ReadAllText(seen) : "");
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_test_run_with_a_command_runs_it_at_the_commit_with_no_model_and_passes_on_exit_0_pushing_nothing()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "git rev-parse HEAD > $SEEN && test -f README && echo left > dirty.txt");
+
+        Assert.True(s.Ran.Status == 0, s.Ran.Stderr);
+        Assert.False(s.ClaudeRan, "a run with the project's own command must not start the model");
+        Assert.Equal(s.Sha, s.Env.Trim());
+        Assert.Equal("", s.Failure);
+        Assert.Equal("", s.Pushed);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_that_fails_fails_the_run_at_the_verdict_step_like_a_red_agent_verdict()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "exit 3");
+
+        Assert.Equal(1, s.Ran.Status);
+        Assert.Equal("verdict exit 1\n", s.Failure);
+        Assert.False(s.ClaudeRan);
+        Assert.Equal("", s.Pushed);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_killed_by_a_signal_is_not_a_red_verdict()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "kill -9 $$");
+
+        Assert.Equal(137, s.Ran.Status);
+        Assert.Equal("suite exit 137\n", s.Failure);
+    }
+
+    [Theory]
+    [InlineData(255)]
+    [InlineData(130)]
+    public void BEH_ORCH_18_a_suite_that_exits_high_on_its_own_is_a_red_verdict_not_a_kill(int code)
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "exit " + code);
+
+        Assert.Equal(1, s.Ran.Status);
+        Assert.Equal("verdict exit 1\n", s.Failure);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_that_outlives_the_limit_fails_at_the_time_step()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "sleep 30", more: new() { ["KIT_RUN_MAX_SECONDS"] = "1", ["KIT_RUN_KILL_AFTER"] = "1" });
+
+        Assert.Equal(124, s.Ran.Status);
+        Assert.Equal("time exit 124\n", s.Failure);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_the_command_is_given_no_token_and_no_git_credential_helper()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "env > $SEEN");
+
+        Assert.True(s.Ran.Status == 0, s.Ran.Stderr);
+        foreach (var name in new[] { "KIT_RUN_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "GIT_CONFIG_COUNT", "GIT_CONFIG_VALUE_0" })
+        {
+            Assert.DoesNotContain("\n" + name + "=", "\n" + s.Env);
+        }
+
+        foreach (var secret in new[] { "run-secret", "gh-secret", "oauth-secret" })
+        {
+            Assert.DoesNotContain(secret, s.Env);
+        }
+
+        Assert.Contains("\nKIT_RUN_ID=r1", "\n" + s.Env);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_commit_that_is_not_a_full_lowercase_hash_or_a_bad_branch_refuses_the_run_before_the_command()
+    {
+        foreach (var (sha, branch) in new (Func<string, string>, string)[]
+        {
+            (h => h[..39], "main"),
+            (h => h.ToUpperInvariant(), "main"),
+            (h => h[..39] + "g", "main"),
+            (_ => "", "main"),
+            (h => h, "bad..branch"),
+            (h => h, "-x"),
+        })
+        {
+            using var rig = new Rig();
+
+            var s = SuiteRun_(rig, "touch $SEEN", sha, branch);
+
+            Assert.Equal(64, s.Ran.Status);
+            Assert.Equal("fetch exit 64\n", s.Failure);
+            Assert.Equal("", s.Env);
+            Assert.False(s.ClaudeRan);
+        }
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_commit_the_branch_does_not_have_fails_the_run_at_the_fetch_step_not_as_a_red_verdict()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "touch $SEEN", _ => new string('a', 40));
+
+        Assert.NotEqual(0, s.Ran.Status);
+        Assert.StartsWith("fetch exit ", s.Failure);
+        Assert.Equal("", s.Env);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_on_a_run_of_another_stage_is_ignored_and_the_agent_works_as_before()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "touch $SEEN", stage: "build");
+
+        Assert.True(s.Ran.Status == 0, s.Ran.Stderr);
+        Assert.True(s.ClaudeRan);
+        Assert.Equal("", s.Env);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BEH_ORCH_18_The_pool_gives_a_run_the_claims_test_command_branch_and_commit_only_when_it_has_them(bool has)
+    {
+        using var rig = new Rig();
+        var sha = new string('c', 40);
+        var claim = has
+            ? new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", null, "test", null, "./ci.sh \"a b\" && echo $X", "kit/train/dev", sha)
+            : new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", null, "test");
+        rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
+
+        var r = rig.Pool();
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var seen = rig.KitRunEnv();
+        if (has)
+        {
+            // The stub claimer hands the JSON over inside single quotes, so the command here has none; quoting and $ still survive.
+            Assert.Equal(("./ci.sh \"a b\" && echo $X", "kit/train/dev", sha), (seen["KIT_TEST_COMMAND"], seen["KIT_TEST_BRANCH"], seen["KIT_TEST_SHA"]));
+        }
+        else
+        {
+            Assert.False(seen.ContainsKey("KIT_TEST_COMMAND"), "a run with no command must not be given an empty one");
+            Assert.False(seen.ContainsKey("KIT_TEST_SHA"));
+        }
+    }
+
     // ── the rig ──────────────────────────────────────────────────────────────────────────────
 
     private sealed record Ran(int Status, string Stdout, string Stderr);
@@ -851,6 +1231,9 @@ public class RunnerScriptTests
             {
                 ["PATH"] = Path_,
                 ["HOME"] = Home,
+                // The run moves HOME onto its scratch disk, so the fixture's stand-in for GitHub (a url.insteadOf in
+                // the rig's .gitconfig, see BundleStubs) is named directly: production's home holds no git config.
+                ["GIT_CONFIG_GLOBAL"] = System.IO.Path.Combine(Home, ".gitconfig"),
                 ["KIT_WORK_DIR"] = Work,
                 ["KIT_RUN_ID"] = "r1",
                 ["KIT_URL"] = "http://kit.test/kit",
@@ -866,7 +1249,7 @@ public class RunnerScriptTests
         /// <paramref name="answers"/> is what Kit says to the 1st, 2nd, ... finished report (the last repeats).
         /// The body is read from the <c>@file</c> given to <c>--data-binary</c>, as curl would send it.
         /// </summary>
-        public void PoolStubs(int[] answers, bool writesUsage, string? bundlesJson = null, int runExit = 0, string? writesFailure = null, string? claimJson = null)
+        public void PoolStubs(int[] answers, bool writesUsage, string? bundlesJson = null, int runExit = 0, string? writesFailure = null, string? claimJson = null, string? writesCost = null)
         {
             Executable(System.IO.Path.Combine(Bin, "kit-run"),
                 "#!/bin/sh",
@@ -874,6 +1257,7 @@ public class RunnerScriptTests
                 writesUsage
                     ? "printf '%s' '{\"input_tokens\":1,\"output_tokens\":2,\"cache_creation_input_tokens\":3,\"cache_read_input_tokens\":4}' > \"$KIT_USAGE_FILE\""
                     : "true",
+                writesCost is null ? "true" : "printf '%s' '" + writesCost + "' > \"$KIT_COST_FILE\"",
                 bundlesJson is null ? "true" : "printf '%s' '" + bundlesJson + "' > \"$KIT_BUNDLES_FILE\"",
                 writesFailure is null ? "true" : "printf '%s\\n' '" + writesFailure + "' > \"$KIT_FAILURE_FILE\"",
                 "exit " + runExit);

@@ -60,6 +60,28 @@ public interface IAgentRunList
 
     /// <summary>Newest first.</summary>
     IReadOnlyList<IAgentRun> Runs { get; }
+
+    /// <summary>
+    /// BEH-ORCH-17: the runs a runner has taken from the pool and not yet reported, with when it took each. Kept in
+    /// memory only, so a run taken before Kit last started is not here. Empty without a runner pool.
+    /// </summary>
+    IReadOnlyList<IRunClaim> Claims { get; }
+}
+
+/// <summary>BEH-ORCH-17: a run a runner has taken and not yet reported, and when Kit will count that runner lost.</summary>
+public interface IRunClaim
+{
+    /// <summary>The run's id, as in <see cref="IAgentRun.Id"/>.</summary>
+    string RunId { get; }
+
+    /// <summary>When a runner took the run from the pool: the moment it began to run.</summary>
+    DateTimeOffset ClaimedAt { get; }
+
+    /// <summary>When its runner ends it for running too long: <see cref="ClaimedAt"/> plus its stage's time limit; null when it has none of its own.</summary>
+    DateTimeOffset? GivesUpAt { get; }
+
+    /// <summary>When Kit counts its runner lost if it has still not reported (BEH-ORCH-14): <see cref="ClaimedAt"/> plus the lease, which follows the time limit when there is one.</summary>
+    DateTimeOffset LostAt { get; }
 }
 
 /// <summary>
@@ -105,6 +127,9 @@ public interface IPipelineItem
     string? Review { get; }
 
     string? ReviewNote { get; }
+
+    /// <summary>Why a built item is not merged yet (BEH-ORCH-10): merging is off, or what its pull request still waits for; null otherwise.</summary>
+    string? MergeNote { get; }
 }
 
 /// <summary>The body of <c>GET /api/pipeline</c>: whether the pipeline is on, and its items since Kit last started, oldest first.</summary>
@@ -113,4 +138,20 @@ public interface IPipelineItemList
     bool On { get; }
 
     IReadOnlyList<IPipelineItem> Items { get; }
+
+    /// <summary>BEH-ORCH-21: "Paused: usage limit, resumes 13:00Z" while no run starts for the usage limit; null otherwise.</summary>
+    string? Paused { get; }
+
+    /// <summary>BEH-ORCH-14: when the runner pool last answered a runner's ask for work, and how many runs wait for one.</summary>
+    IRunnerStatus Runner { get; }
+}
+
+/// <summary>BEH-ORCH-14: whether the runner pool is being asked for work, on <c>GET /api/pipeline</c>.</summary>
+public interface IRunnerStatus
+{
+    /// <summary>When a runner last asked for work (any ask, even one answered 204), since Kit last started; null before the first.</summary>
+    DateTimeOffset? LastClaim { get; }
+
+    /// <summary>How many queued runs wait in the pool for a runner to take them.</summary>
+    int Waiting { get; }
 }

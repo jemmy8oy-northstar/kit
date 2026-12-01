@@ -36,6 +36,13 @@ public interface ICorpusWriter
     IWriteResult SetPromote(string text, bool on);
 
     /// <summary>
+    /// Writes the file's <c># kit:pipeline on|off</c> line (BEH-ORCH-15), replacing any existing one.
+    /// Both states are written, so <c>off</c> overrides a starting value of on. Asking for what the
+    /// file already says rewrites nothing.
+    /// </summary>
+    IWriteResult SetPipeline(string text, bool on);
+
+    /// <summary>
     /// Sets the file's <c># kit:conflicts</c> line to <c>build</c>, <c>ask</c> or <c>wait</c> (BEH-CONFLICT-2);
     /// <c>build</c> is the default and is stored as no line. Asking for what it already says rewrites nothing.
     /// </summary>

@@ -9,7 +9,7 @@ import ResourceView from '../components/Resource'
 import { useWrite } from '../components/useWrite'
 import { WriteFeedback } from './BehaviourPage'
 import { loadBoard, type Entry } from '../boardLoad'
-import { isIdea, isTrial, projectOf } from '../board'
+import { COLUMN_TITLE, columnOf, isIdea, isTrial, projectOf, type Column } from '../board'
 import { keyOf, mine, ordered, readSeen, type InboxCard } from '../inbox'
 
 
@@ -111,6 +111,8 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
   // The item in hand: the top one waiting in any app of this project, on the page with no click (his 14:12Z note).
   const focus = waiting.find((c) => projectOfApp(c.app) === project) ?? null
   const elsewhere = focus ? null : (waiting[0] ?? null)
+  // BEH-CHAT-19: the item in hand's board column, read the way the board reads it (its schedule place included).
+  const focusColumn = focus ? columnOf(focus.b, entries.find((e) => e.summary.app === focus.app)?.places.get(focus.b.id)) : null
 
   // His 19:04Z note: the top of his stack is in the thread as soon as it is in hand (on open, after a project
   // switch, after Kit's "Next up", after an undo), unless it is already the latest item there. Not while a
@@ -493,6 +495,7 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
           <Focus
             key={keyOf(focus)}
             card={focus}
+            column={focusColumn}
             onDone={(how, undo) => done(focus, how, undo)}
             // His 13:49Z note: the item again at the foot of the chat, with no model call and no reply spent.
             onShow={() => setLines((ls) => [...ls, itemLine(focus)])}
@@ -601,7 +604,7 @@ function itemLine(card: InboxCard): Line {
 
 /** His 19:28Z note: what Kit is, and that the chat changes nothing itself. */
 const HELP =
-  "Kit keeps your project's spec. Here you discuss and define it with the spec agent; this chat changes no code. A coding agent works in the background to build what the spec says and keep your app up to date. When you ask, the agent can approve, deny or answer the top item (each with Undo), show it again, save what you agree as a note, or ask the coding agent a technical question, which it answers when it next works. Notes are also a quick brain-dump."
+  "Kit keeps your project's spec. Here you discuss and define it with the spec agent; this chat changes no code. A coding agent works in the background to build what the spec says and keep your app up to date. Kit can: approve, deny (with what is true instead) or answer the top item, each with Undo; undo the last thing done to an item; show an item again; save a note for the coding agent; put a technical question to the coding agent, which answers it when it next works; and read whole spec cards. Kit cannot reorder, pause, schedule or change the priority of items, or edit the spec. Asked for any of those, it leaves a note and the coding agent makes the change. Notes are also a quick brain-dump."
 const CUT_SHORT = 'That reply was cut short. Ask me to go on.'
 const helpLine = (): Line => ({ from: 'kit', text: HELP, tell: '' })
 const asksHelp = (text: string) => /^\/?help$/i.test(text.trim())
@@ -624,11 +627,14 @@ function askOf({ b }: InboxCard): string | null {
  */
 function Focus({
   card,
+  column,
   onDone,
   onShow,
   busy,
 }: {
   card: InboxCard
+  /** The item's board column (BEH-CHAT-19); null when the board shows it in none. */
+  column: Column | null
   onDone: (how: Acted, undo?: () => Promise<unknown>) => void
   onShow: () => void
   // While a reply is on its way the agent may act on this item itself, so its buttons wait (BEH-CHAT-6).
@@ -646,6 +652,8 @@ function Focus({
         <Link to={`/projects/${encodeURIComponent(app)}/behaviours/${encodeURIComponent(b.id)}`} className="muted id" title={b.title}>
           {b.id}
         </Link>
+        {/* BEH-CHAT-19 (his note): the state the board shows for it, in words, next to its id. */}
+        {column && <span className="chat-state">{COLUMN_TITLE[column]}</span>}
         <Button type="button" size="sm" onClick={() => run(() => setReview(app, b.id, 'approved'))} disabled={saving || busy}>
           Approve
         </Button>

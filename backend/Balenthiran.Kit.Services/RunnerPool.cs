@@ -6,8 +6,8 @@ namespace Balenthiran.Kit.Services;
 /// <summary>
 /// BEH-USERS-9's runner pool: a fixed set of runner pods ask Kit for the next queued run, so Kit needs no
 /// cluster access and never starts anything. Queued runs wait here IN MEMORY ONLY: the run token and the task
-/// are never stored (the store keeps the token's SHA-256), so a restart forgets what was waiting and those runs
-/// stay queued until the operator starts them again. One live run per project: a run waits while another on its
+/// are never stored (the store keeps the token's SHA-256), so a restart forgets what was waiting, and those runs are
+/// failed at the first claim after it (<see cref="Forgotten"/>). One live run per project: a run waits while another on its
 /// project has been handed out and is not over; other projects are not held up.
 /// </summary>
 public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null) : IAgentRunLauncher
@@ -23,20 +23,61 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
     /// </summary>
     public static readonly TimeSpan Lease = TimeSpan.FromMinutes(150);
 
+    /// <summary>
+    /// BEH-ORCH-17: for a run with its own time limit, how long past that limit Kit waits for its report before counting
+    /// its runner lost. The runner ends the agent at the limit and reports at once, so ten minutes covers a slow report.
+    /// </summary>
+    public static readonly TimeSpan LeaseMargin = TimeSpan.FromMinutes(10);
+
+    /// <summary>The lease of a run with time limit <paramref name="maxSeconds"/>: the limit plus <see cref="LeaseMargin"/>, or <see cref="Lease"/> with none.</summary>
+    public static TimeSpan LeaseFor(int? maxSeconds) => maxSeconds is { } s ? TimeSpan.FromSeconds(s) + LeaseMargin : Lease;
+
     /// <summary>The failure a lost run is recorded with (BEH-ORCH-14).</summary>
     public const string LostFailure = "lost";
 
-    private sealed record Item(string RunId, string Token, string Repo, string Task, string? BaseBranch, int? MaxTurns);
+    private sealed record Item(string RunId, string Token, string Repo, string Task, string? BaseBranch, int? MaxTurns, int? MaxSeconds, TestCommand? Test);
 
     private readonly object gate = new();
     private readonly List<Item> queue = [];
     private readonly Dictionary<string, string> handedOut = new(StringComparer.Ordinal);
     // Run id -> repo for runs handed out and not yet over, so Kit knows which ONE repo a run's GitHub token may
-    // reach. Memory only, like the queue: a restart forgets it and the run's next token request is refused.
+    // reach. The store keeps it too (BEH-ORCH-8), so after a restart RepoOf answers from there.
     private readonly Dictionary<string, string> repoByRun = new(StringComparer.Ordinal);
     // Run id -> when it was handed out, for the lease (BEH-ORCH-14). Memory only, like repoByRun, and cleared with it.
     private readonly Dictionary<string, DateTimeOffset> handedOutAt = new(StringComparer.Ordinal);
+    // Run id -> its time limit in seconds, null for none (BEH-ORCH-17). Kept and cleared with handedOutAt.
+    private readonly Dictionary<string, int?> limitOf = new(StringComparer.Ordinal);
+    // BEH-ORCH-17: when this pool began, and the runs still going then that a restart forgot (see Forgotten).
+    private readonly DateTimeOffset bornAt = (clock ?? TimeProvider.System).GetUtcNow();
+    private readonly HashSet<string> adopted = new(StringComparer.Ordinal);
+    private bool lookedForForgotten;
+    private DateTimeOffset? lastClaim;
     private TaskCompletionSource signal = NewSignal();
+
+    /// <summary>
+    /// BEH-ORCH-14: when a runner last asked this pool for work, any ask, even one answered with nothing; null until the
+    /// first since Kit started. Memory only. A pool nobody has asked for a lease's worth of time has no runner to lose
+    /// a run to, which is what Runs shows.
+    /// </summary>
+    public DateTimeOffset? LastClaim
+    {
+        get
+        {
+            lock (gate)
+            {
+                return lastClaim;
+            }
+        }
+    }
+
+    /// <summary>BEH-ORCH-14: how many queued runs wait in this pool for a runner to take them.</summary>
+    public int Waiting()
+    {
+        lock (gate)
+        {
+            return queue.Count(i => Find(i.RunId) is { Status: AgentRunStatus.Queued });
+        }
+    }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -46,13 +87,14 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
 
     /// <summary>
     /// Holds <paramref name="run"/> for the next runner that asks. Memory only. <paramref name="maxTurns"/> (BEH-ORCH-5)
-    /// is the run's turn limit; none means the runner keeps its own.
+    /// is the run's turn limit and <paramref name="maxSeconds"/> (BEH-ORCH-17) its time limit; none means the runner
+    /// keeps its own. <paramref name="test"/> (BEH-ORCH-18 slice 2) is a test run's suite as a command, run with no model call.
     /// </summary>
-    public void Enqueue(IAgentRun run, string token, string repo, string task, string? baseBranch, int? maxTurns = null)
+    public void Enqueue(IAgentRun run, string token, string repo, string task, string? baseBranch, int? maxTurns = null, int? maxSeconds = null, TestCommand? test = null)
     {
         lock (gate)
         {
-            queue.Add(new Item(run.Id, token, repo, task, baseBranch, maxTurns));
+            queue.Add(new Item(run.Id, token, repo, task, baseBranch, maxTurns, maxSeconds, test));
         }
 
         Signal();
@@ -81,6 +123,7 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
         lock (gate)
         {
             changed = signal.Task;
+            lastClaim = Now;
         }
 
         if (TryClaim() is { } now)
@@ -128,54 +171,72 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
                 {
                     repoByRun.Remove(runId);
                     handedOutAt.Remove(runId);
+                    limitOf.Remove(runId);
                 }
             }
 
-            for (var i = 0; i < queue.Count; i++)
-            {
-                var item = queue[i];
-                var run = Find(item.RunId);
-                if (run is null || run.Status != AgentRunStatus.Queued)
-                {
-                    queue.RemoveAt(i--);
-                    continue;
-                }
-
-                if (handedOut.ContainsKey(run.Project))
-                {
-                    continue;
-                }
-
-                queue.RemoveAt(i--);
-                if (!store.StartIfQueued(run.Id))
-                {
-                    continue;
-                }
-
-                handedOut[run.Project] = run.Id;
-                repoByRun[run.Id] = item.Repo;
-                handedOutAt[run.Id] = Now;
-                return new PoolClaim(run.Id, item.Token, item.Repo, item.Task, item.BaseBranch, run.Model, item.MaxTurns, run.Stage);
-            }
-
-            return null;
+            // BEH-ORCH-20: a test or merge run goes first, oldest first, then everything else. With one runner, a test queued
+            // behind another project's build waited up to two hours, and every built pull request waited with it.
+            return Take(true) ?? Take(false);
         }
     }
 
-    /// <summary>The repo of a run this pool handed out that is not over, else null (never handed out, over, or forgotten at a restart).</summary>
+    // The oldest queued run whose project is free, test and merge runs only when firstOnly. Called under gate.
+    private PoolClaim? Take(bool firstOnly)
+    {
+        for (var i = 0; i < queue.Count; i++)
+        {
+            var item = queue[i];
+            var run = Find(item.RunId);
+            if (run is null || run.Status != AgentRunStatus.Queued)
+            {
+                queue.RemoveAt(i--);
+                continue;
+            }
+
+            if (handedOut.ContainsKey(run.Project) || (firstOnly && !GoesFirst(run.Stage)))
+            {
+                continue;
+            }
+
+            queue.RemoveAt(i--);
+            if (!store.StartIfQueued(run.Id, item.Repo))
+            {
+                continue;
+            }
+
+            handedOut[run.Project] = run.Id;
+            repoByRun[run.Id] = item.Repo;
+            handedOutAt[run.Id] = Now;
+            limitOf[run.Id] = item.MaxSeconds;
+            return new PoolClaim(run.Id, item.Token, item.Repo, item.Task, item.BaseBranch, run.Model, item.MaxTurns, run.Stage, item.MaxSeconds,
+                item.Test?.Command, item.Test?.Branch, item.Test?.Sha);
+        }
+
+        return null;
+    }
+
+    /// <summary>BEH-ORCH-20: the stages a runner takes before any other: a test run, and a merge run resolving a conflict.</summary>
+    public static bool GoesFirst(string? stage) => stage is "test" or "resolve" or "fix";
+
+    /// <summary>
+    /// The repo of a handed-out run that is not over, else null (never handed out, or over). BEH-ORCH-8: a run handed out
+    /// before a restart is answered from the store, which kept its repo when it started, so its push still works.
+    /// </summary>
     public string? RepoOf(string runId)
     {
         lock (gate)
         {
             if (!repoByRun.TryGetValue(runId, out var repo))
             {
-                return null;
+                return Find(runId) is { Status: AgentRunStatus.Running } ? store.RepoOf(runId) : null;
             }
 
             if (OverOrGone(runId))
             {
                 repoByRun.Remove(runId);
                 handedOutAt.Remove(runId);
+                limitOf.Remove(runId);
                 return null;
             }
 
@@ -184,8 +245,29 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// BEH-ORCH-14: the runs this pool handed out more than <see cref="Lease"/> ago that are still not over, oldest
-    /// first. Their runners are lost; the caller fails them, which frees their projects. A run handed out before a
+    /// BEH-ORCH-17: each run this pool handed out that is not over, with when a runner took it, when its runner ends it
+    /// (null with no limit of its own) and when Kit counts its runner lost, oldest first. What a restart forgot is not
+    /// here, as for <see cref="Lost"/>.
+    /// </summary>
+    public IReadOnlyList<(string RunId, DateTimeOffset ClaimedAt, DateTimeOffset? GivesUpAt, DateTimeOffset LostAt)> Claimed()
+    {
+        lock (gate)
+        {
+            return handedOutAt
+                .Where(h => !adopted.Contains(h.Key) && !OverOrGone(h.Key))
+                .OrderBy(h => h.Value)
+                .Select(h =>
+                {
+                    var limit = limitOf.GetValueOrDefault(h.Key);
+                    return (h.Key, h.Value, limit is { } s ? h.Value + TimeSpan.FromSeconds(s) : (DateTimeOffset?)null, h.Value + LeaseFor(limit));
+                })
+                .ToList();
+        }
+    }
+
+    /// <summary>
+    /// BEH-ORCH-14: the runs this pool handed out at least their lease (<see cref="LeaseFor"/>) ago that are still not over, oldest
+    /// first. A run is counted lost at its lost-at time, not after it. Their runners are lost; the caller fails them, which frees their projects. A run handed out before a
     /// restart is not here: the restart already forgot it, and its project with it. Each is given out once, so two
     /// claims at the same moment cannot both fail it.
     /// </summary>
@@ -195,7 +277,7 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
         {
             var now = Now;
             var lost = handedOutAt
-                .Where(h => now - h.Value > Lease && !OverOrGone(h.Key))
+                .Where(h => now - h.Value >= LeaseFor(limitOf.GetValueOrDefault(h.Key)) && !OverOrGone(h.Key))
                 .OrderBy(h => h.Value)
                 .Select(h => h.Key)
                 .ToList();
@@ -213,9 +295,87 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
     {
         lock (gate)
         {
-            if (repoByRun.ContainsKey(runId))
+            if (repoByRun.ContainsKey(runId) || adopted.Contains(runId))
             {
                 handedOutAt[runId] = DateTimeOffset.MinValue;
+            }
+        }
+    }
+
+    /// <summary>
+    /// BEH-ORCH-17: the runs a restart forgot, looked for once. A run queued before this pool began can never be handed
+    /// out (its token went with the restart), so it is returned for the caller to fail. A run already going then may
+    /// still have a runner that reports, so it is not failed now: it gets the lease from when this pool began (one made more than a lease earlier goes at once), and
+    /// <see cref="Lost"/> gives it out once that passes, as for any run. Without this, both stayed going for ever.
+    /// </summary>
+    public IReadOnlyList<string> Forgotten()
+    {
+        lock (gate)
+        {
+            if (lookedForForgotten)
+            {
+                return [];
+            }
+
+            var before = store.List().Where(r => r.Started < bornAt && !AgentRunStatus.IsOver(r.Status)).ToList();
+            lookedForForgotten = true;
+            foreach (var r in before.Where(r => r.Status == AgentRunStatus.Running && !handedOutAt.ContainsKey(r.Id)))
+            {
+                adopted.Add(r.Id);
+                // BEH-ORCH-19: a run made more than a lease before this pool began goes at once, else every restart (each release
+                // is one) gave a run days old a fresh lease. Started is when it was made, not taken, so a younger one keeps the restart's.
+                handedOutAt[r.Id] = bornAt - r.Started > Lease ? r.Started : bornAt;
+                limitOf[r.Id] = null;
+            }
+
+            return before.Where(r => r.Status == AgentRunStatus.Queued && queue.All(i => i.RunId != r.Id)).Select(r => r.Id).ToList();
+        }
+    }
+
+    /// <summary>
+    /// BEH-ORCH-14: fails each run whose runner is lost (<see cref="Lost"/>) as if it had reported failing, so its project
+    /// is free for the next run. Done on every claim, and also whenever Kit is read (the runs list, the pipeline, the
+    /// merge job's look): with the runner pod dead nothing claims, and a lost run would otherwise stay "running" for
+    /// ever. A report that comes after all is then refused as already over. A run the store would not fail goes back to
+    /// the pool, so the next call tries it again; one failure never stops the rest. Each lost run is given out once
+    /// (<see cref="Lost"/> takes it under the lock), so two callers at once cannot both fail it.
+    /// BEH-ORCH-17: the first call also fails the runs a restart left queued (<see cref="Forgotten"/>).
+    /// </summary>
+    /// <param name="pipeline">Told of each failed run so its work item moves on (BEH-ORCH-3); null when <c>KIT_PIPELINE</c> is off.</param>
+    public void FailLost(Pipeline? pipeline)
+    {
+        IReadOnlyList<string> forgotten = [];
+        try
+        {
+            forgotten = Forgotten();
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: looking for the runs a restart forgot threw {e.GetType().Name}");
+        }
+
+        foreach (var id in forgotten.Concat(Lost()))
+        {
+            try
+            {
+                store.SetStatus(id, AgentRunStatus.Failed, Now, LostFailure);
+            }
+            catch (Exception e)
+            {
+                // The type only, as StartRun logs it.
+                Console.Error.WriteLine($"kit: failing a lost run threw {e.GetType().Name}");
+                StillLost(id);
+                continue;
+            }
+
+            Signal();
+            try
+            {
+                pipeline?.RunEnded(id, false, failure: LostFailure);
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"kit: ending a lost run's work item threw {e.GetType().Name}");
             }
         }
     }

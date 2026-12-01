@@ -5,16 +5,17 @@ import { askForBehaviour, fetchNotes, leaveNote, resolveDecision } from '../api/
 import { filesOf } from '../projectFiles'
 import { useReloadableResource } from '../hooks/useResource'
 import type { Behaviour, Conflict, Feature, Note, ProjectDetail, Question } from '../api/types'
-import { behavioursUnder, featureHref, ofLayers, topLevel, withAnyUnder, type Tagged } from '../features'
+import { behavioursUnder, featureHref, layersUnder, ofLayers, topLevel, withAnyUnder, type Tagged } from '../features'
 import { citationsOf } from '../notes'
-import { asksOf, type Ask } from '../asks'
+import { asksOf, waitingOn, type Ask } from '../asks'
 import CoverageBadge from '../components/CoverageBadge'
-import LayerChips from '../components/LayerChips'
+import LayerChips, { LayerTags } from '../components/LayerChips'
 import { useLayers } from '../hooks/useLayers'
 import Count from '../components/Count'
 import NotesPanel from '../components/NotesPanel'
 import PendingPanel from '../components/PendingPanel'
 import DecisionsList from '../components/DecisionsList'
+import StackDiagram from '../components/StackDiagram'
 import PrinciplesList from '../components/PrinciplesList'
 import WorkingTowards from '../components/WorkingTowards'
 import PublishedHint from '../components/PublishedHint'
@@ -23,6 +24,8 @@ import SchedulePanel from '../components/SchedulePanel'
 import { useWrite } from '../components/useWrite'
 import { WriteFeedback } from './BehaviourPage'
 import { useFlags } from '../components/flags'
+import ProjectNav from '../components/ProjectNav'
+import type { RepoFile } from '../stackDiagram'
 
 /** Step 1 of his loop, one level down: the corpus, what conflicts, what nobody reviewed. */
 export default function Project() {
@@ -59,11 +62,29 @@ function Detail({ project }: { project: ProjectDetail }) {
   const [open, setOpen] = useState<number | null>(null)
   const flags = useFlags()
   const chat = flags.isOn('FEAT-CHAT')
-  const board = flags.isOn('FEAT-BOARD')
+  const waiting = waitingOn([project])
+
+  // The behaviours in no feature: the features page lists them all, the overview only when there are no features.
+  const looseList = (
+    <section>
+      {/* With every behaviour tagged, an empty heading would read as "nothing here". */}
+      {(features.length === 0 || top.behaviours.length > 0) && shown.behaviours.length > 0 && (
+        <h2>{features.length > 0 ? 'Behaviours in no feature' : 'Behaviours'}</h2>
+      )}
+      <ul className="cards">
+        {top.behaviours.map((b) => (
+          <li key={b.id}>
+            <BehaviourRow app={project.app} behaviour={b} unreviewed={unreviewed.has(b.id)} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 
   return (
     <>
       <h1>{project.app}</h1>
+      <ProjectNav app={project.app} open={open} />
       <p className="muted">{project.corpus}</p>
       <WorkingTowards files={[project]} />
       <div className="badges">
@@ -75,90 +96,108 @@ function Detail({ project }: { project: ProjectDetail }) {
         ) : null}
       </div>
 
-      {/* BEH-SPACE-1: the project is a space of its own, with its own chat, board and notes; the Inbox and
-          Settings stay global, in the main navigation. */}
-      <nav className="badges" aria-label="This project">
-        {chat && <Link to={`/chat?project=${encodeURIComponent(project.app)}`}>Its chat</Link>}
-        {/* BEH-SPACE-3: the project's own board, the global board filtered to it. */}
-        {board && <Link to={`/board?project=${encodeURIComponent(project.app)}`}>Its board</Link>}
-        <Link to={`/projects/${encodeURIComponent(project.app)}?tab=notes`}>Its notes</Link>
-        {/* BEH-SPECAGENT-1: the spec agent leads the project's design in the Chat, saving each agreed topic as a note. */}
-        {chat && <Link to={`/chat?project=${encodeURIComponent(project.app)}&design=1`}>Design it with the spec agent</Link>}
-      </nav>
+      {/* BEH-SPACE-1: the project is a space of its own, with its own chat, board and notes. BEH-SPACE-5: and its
+          own inbox, runs and settings; only Projects, Notifications and Settings stay in the main navigation. */}
+      {/* BEH-SPACE-6: the tab bar (ProjectNav, at the top) carries the project's pages, its tabs among them. */}
+      {/* BEH-SPECAGENT-1: the spec agent leads the project's design in the Chat, saving each agreed topic as a note. */}
+      {chat && (
+        <p>
+          <Link to={`/chat?project=${encodeURIComponent(project.app)}&design=1`}>Design it with the spec agent</Link>
+        </p>
+      )}
 
       {/* Above the tabs on purpose (kit#118, BEH-FEAT-7): a thought is caught before it is lost, not after picking a tab. */}
       <AskForBehaviour app={project.app} onAsked={() => (bump(), select('notes'))} />
 
-      <ProjectTabs
+      <ProjectPanels
         tab={tab}
-        select={select}
-        waiting={asksOf([project]).length + project.conflicts.length + project.questions.length}
-        open={open}
-        notes={
-          <>
-            <NotesPanel app={project.app} version={notes} citations={citationsOf(project.app, [project])} onOpenCount={setOpen} />
-            <PendingPanel apps={[project.app]} version={notes} />
-          </>
-        }
-        schedule={<SchedulePanel apps={[project.app]} />}
-        principles={project.principles?.length ? <PrinciplesList principles={project.principles} /> : null}
-        architecture={project.decisions?.length ? <DecisionsList decisions={project.decisions.map((d) => ({ ...d, app: project.app }))} behaviours={project.behaviours.map((b) => ({ ...b, app: project.app }))} /> : null}
-        features={
-          <>
-            <LayerChips layers={layers} onToggle={toggleLayer} />
-            <NoneOfLayers layers={layers} empty={shown.behaviours.length === 0} />
-            {/* BEH-FEAT-1: the top level is everything with no `in` line. A corpus with no
-                features has no section here and lists every behaviour, as it always did. */}
-            {features.length > 0 && (
-              <section aria-label="Features">
-                <FeatureCards app={project.app} project={shown} features={features} path={[]} layers={layers} heading={false} />
-              </section>
-            )}
-
-            <section>
-              {/* With every behaviour tagged, an empty heading would read as "nothing here". */}
-              {(features.length === 0 || top.behaviours.length > 0) && shown.behaviours.length > 0 && (
-                <h2>{features.length > 0 ? 'Behaviours in no feature' : 'Behaviours'}</h2>
+        panels={{
+          overview: (
+            <Overview
+              total={features.length}
+              cards={
+                <FeatureCards
+                  app={project.app}
+                  project={shown}
+                  features={features.slice(0, OVERVIEW_FEATURES)}
+                  path={[]}
+                  layers={layers}
+                  heading={false}
+                />
+              }
+              behaviours={looseList}
+              readme={readmeOf(project.repoFiles)}
+              onViewAll={() => select('features')}
+            />
+          ),
+          features: (
+            <>
+              <LayerChips layers={layers} onToggle={toggleLayer} />
+              <NoneOfLayers layers={layers} empty={shown.behaviours.length === 0} />
+              {/* BEH-FEAT-1: the top level is everything with no `in` line. A corpus with no
+                  features has no section here and lists every behaviour, as it always did. */}
+              {features.length > 0 && (
+                <section aria-label="Features">
+                  <FeatureCards app={project.app} project={shown} features={features} path={[]} layers={layers} heading={false} />
+                </section>
               )}
-              <ul className="cards">
-                {top.behaviours.map((b) => (
-                  <li key={b.id}>
-                    <BehaviourRow app={project.app} behaviour={b} unreviewed={unreviewed.has(b.id)} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </>
-        }
-        questions={
-          <>
-            <KitAsks asks={asksOf([project])} notesApp={project.app} version={notes} onAnswered={bump} />
-            <Conflicts conflicts={project.conflicts} />
-            <QuestionSheet sheets={[project]} notesApp={project.app} onResolved={bump} />
-          </>
-        }
+              {looseList}
+            </>
+          ),
+          questions:
+            waiting > 0 ? (
+              <>
+                <KitAsks asks={asksOf([project])} notesApp={project.app} version={notes} onAnswered={bump} />
+                <Conflicts conflicts={project.conflicts} />
+                <QuestionSheet sheets={[project]} notesApp={project.app} onResolved={bump} />
+              </>
+            ) : (
+              <p className="muted">Nothing is waiting on you.</p>
+            ),
+          notes: (
+            <>
+              <NotesPanel app={project.app} version={notes} citations={citationsOf(project.app, [project])} onOpenCount={setOpen} />
+              <PendingPanel apps={[project.app]} version={notes} />
+            </>
+          ),
+          schedule: <SchedulePanel apps={[project.app]} />,
+          principles: project.principles?.length ? <PrinciplesList principles={project.principles} /> : null,
+          architecture: project.decisions?.length ? (
+            <>
+              <DecisionsList decisions={project.decisions.map((d) => ({ ...d, app: project.app }))} behaviours={project.behaviours.map((b) => ({ ...b, app: project.app }))} />
+              <StackDiagram files={project.repoFiles} />
+            </>
+          ) : null,
+        }}
       />
     </>
   )
 }
 
+/**
+ * The project page's tabs (BEH-FEAT-6, BEH-FEAT-7) are entries in the project bar (BEH-SPACE-6), not a
+ * tab row of the page: `?tab=` picks one, and with none the page is its overview (BEH-FEAT-1, BEH-FEAT-8).
+ */
 type Tab = 'features' | 'questions' | 'notes' | 'schedule' | 'principles' | 'architecture'
+type Shown = 'overview' | Tab
 const TABS: Tab[] = ['features', 'questions', 'notes', 'schedule', 'principles', 'architecture']
+/** BEH-FEAT-1: the overview shows this many top-level features; View all features opens the rest. */
+const OVERVIEW_FEATURES = 6
 
 /**
- * The tab is in the url (`?tab=questions`) so a link can open on it and the back button
- * undoes a switch; features, the default, keeps the url bare. Shared by the page and its
- * tabs so a form above them can open one (BEH-FEAT-7: asking opens Notes).
+ * The tab is in the url (`?tab=questions`) so a link can open on it and the back button undoes a switch;
+ * the overview, the default, keeps the url bare. Shared by the page and its panels so a form above them can
+ * open one (BEH-FEAT-7: asking opens Notes).
  */
-function useTab(): [Tab, (next: Tab) => void] {
+function useTab(): [Shown, (next: Shown) => void] {
   const [params, setParams] = useSearchParams()
   const asked = params.get('tab') as Tab | null
-  const tab: Tab = asked && TABS.includes(asked) ? asked : 'features'
+  const tab: Shown = asked && TABS.includes(asked) ? asked : 'overview'
   const select = useCallback(
-    (next: Tab) => {
+    (next: Shown) => {
       setParams((current) => {
         const out = new URLSearchParams(current)
-        if (next === 'features') out.delete('tab')
+        if (next === 'overview') out.delete('tab')
         else out.set('tab', next)
         return out
       })
@@ -169,92 +208,74 @@ function useTab(): [Tab, (next: Tab) => void] {
 }
 
 /**
- * BEH-FEAT-6 (kit#118, his note 2026-10-12 20:49Z): "Maybe features and questions should be
- * under a tab view, default to features". BEH-FEAT-7 (his note 2026-10-16 07:13Z): "Let's
- * leverage the tab view more" — so notes, the schedule and principles are tabs too, and above
- * them is only the title and the describe box. What the project IS comes first; what is
- * waiting on him carries a count so it cannot hide behind a tab.
- *
- * Every panel stays mounted and the others are `hidden`, so a resolution half-typed into a
- * decision card survives a look at the features. A project with no principles has no tab.
+ * One panel is on the page at a time, so a list is never drawn twice. The notes panel stays mounted while
+ * another tab is picked, hidden: the project bar counts its open notes (BEH-FEAT-7). A tab the project does
+ * not have (no principles, no decisions) has a null panel and shows the overview.
  */
-function ProjectTabs({
-  tab,
-  select,
-  waiting,
-  open,
-  features,
-  questions,
-  notes,
-  schedule,
-  principles,
-  architecture,
-}: {
-  tab: Tab
-  select: (next: Tab) => void
-  waiting: number
-  /** Open notes, once the list has loaded (null until then). */
-  open: number | null
-  features: React.ReactNode
-  questions: React.ReactNode
-  notes: React.ReactNode
-  schedule: React.ReactNode
-  principles: React.ReactNode | null
-  /** BEH-ARCH-1: a project with no `decision` blocks has no tab. */
-  architecture: React.ReactNode | null
-}) {
-  const id = useId()
-
-  const tabs: { key: Tab; label: React.ReactNode; panel: React.ReactNode }[] = [
-    { key: 'features', label: 'Features', panel: features },
-    {
-      key: 'questions',
-      label: (
-        <>
-          Questions {waiting > 0 && <Badge tone="warning">{waiting}</Badge>}
-        </>
-      ),
-      panel: waiting > 0 ? questions : <p className="muted">Nothing is waiting on you.</p>,
-    },
-    {
-      key: 'notes',
-      label: (
-        <>
-          Notes {open ? <Badge tone="neutral">{open}</Badge> : null}
-        </>
-      ),
-      panel: notes,
-    },
-    { key: 'schedule', label: 'Schedule', panel: schedule },
-    ...(principles ? [{ key: 'principles' as Tab, label: 'Principles', panel: principles }] : []),
-    ...(architecture ? [{ key: 'architecture' as Tab, label: 'Architecture', panel: architecture }] : []),
-  ]
-  const shown = tabs.some((t) => t.key === tab) ? tab : 'features'
-
+function ProjectPanels({ tab, panels }: { tab: Shown; panels: Record<Shown, React.ReactNode | null> }) {
+  const shown: Shown = panels[tab] ? tab : 'overview'
   return (
     <>
-      <div role="tablist" aria-label="Project" className="tabs">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            id={`${id}-${t.key}-tab`}
-            aria-controls={`${id}-${t.key}`}
-            aria-selected={shown === t.key}
-            tabIndex={shown === t.key ? 0 : -1}
-            onClick={() => select(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      {tabs.map((t) => (
-        <div key={t.key} role="tabpanel" id={`${id}-${t.key}`} aria-labelledby={`${id}-${t.key}-tab`} hidden={shown !== t.key}>
-          {t.panel}
-        </div>
-      ))}
+      {shown !== 'notes' && <div hidden>{panels.notes}</div>}
+      <div>{panels[shown]}</div>
     </>
+  )
+}
+
+/**
+ * BEH-FEAT-1: the overview is the top-level features, six at most, then a View all features button for
+ * the rest. A project with no features lists its behaviours instead. BEH-FEAT-8 puts what the project is
+ * under them, as GitHub puts its readme under its files.
+ */
+function Overview({
+  total,
+  cards,
+  behaviours,
+  readme,
+  onViewAll,
+}: {
+  total: number
+  cards: React.ReactNode
+  behaviours: React.ReactNode
+  readme: string | undefined
+  onViewAll: () => void
+}) {
+  return (
+    <>
+      {total > 0 ? (
+        <>
+          <section aria-label="Features">{cards}</section>
+          <Button type="button" onClick={onViewAll}>
+            View all features
+          </Button>
+        </>
+      ) : (
+        behaviours
+      )}
+      {readme && <About text={readme} />}
+    </>
+  )
+}
+
+/**
+ * BEH-FEAT-8 (his note 2026-11-28 09:42Z): the description of a project is the README.md at the root of its
+ * repo. It is read as text and never parsed as a spec line, so it cannot create a card or refuse a corpus.
+ */
+function readmeOf(files: RepoFile[] | undefined): string | undefined {
+  const text = files?.find((f) => f.path === 'README.md')?.text
+  return text?.trim() ? text : undefined
+}
+
+function About({ text }: { text: string }) {
+  const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim() !== '')
+  return (
+    <section aria-label="About this project">
+      {paragraphs.map((p, i) => (
+        <p key={i} style={{ whiteSpace: 'pre-wrap' }}>
+          {p.trim()}
+        </p>
+      ))}
+    </section>
   )
 }
 
@@ -410,9 +431,24 @@ function OneProject({ name, files }: { name: string; files: ProjectDetail[] }) {
   // Each carries the file it was read from: that is the corpus an approval is written to.
   const decisions = files.flatMap((f) => (f.decisions ?? []).map((d) => ({ ...d, app: f.app })))
 
+  const waiting = waitingOn(files)
+  const looseList = loose.length > 0 && (
+    <section>
+      <h2>{features.length > 0 ? 'Behaviours in no feature' : 'Behaviours'}</h2>
+      <ul className="cards">
+        {loose.map(({ file, behaviour, unreviewed }) => (
+          <li key={`${file.app}/${behaviour.id}`}>
+            <BehaviourRow app={file.app} behaviour={behaviour} unreviewed={unreviewed} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+
   return (
     <>
       <h1>{name}</h1>
+      <ProjectNav app={name} open={open} />
       <WorkingTowards files={files} />
       <div className="badges">
         <Count n={sum((f) => f.behaviours.length)} one="behaviour" tone="primary" />
@@ -420,60 +456,69 @@ function OneProject({ name, files }: { name: string; files: ProjectDetail[] }) {
         {inferred ? <Badge tone="warning">{inferred} inferred</Badge> : null}
       </div>
 
-      {/* Above the tabs (BEH-FEAT-7); features are the default tab (kit#246, BEH-FEAT-6), and notes a tab of their own. */}
+      {/* Above the tabs (BEH-FEAT-7): only the describe box. */}
       <AskForBehaviour app={home.app} onAsked={() => (bump(), select('notes'))} />
 
-      <ProjectTabs
+      <ProjectPanels
         tab={tab}
-        select={select}
-        waiting={asksOf(files).length + conflicts.length + sum((f) => f.questions.length)}
-        open={open}
-        notes={
-          <>
-            <NotesPanel app={home.app} version={notes} citations={citationsOf(home.app, files)} onOpenCount={setOpen} />
-            <PendingPanel apps={files.map((f) => f.app)} version={notes} />
-          </>
-        }
-        schedule={<SchedulePanel apps={files.map((f) => f.app)} />}
-        principles={principles.length ? <PrinciplesList principles={principles} /> : null}
-        architecture={decisions.length ? <DecisionsList decisions={decisions} behaviours={files.flatMap((f) => f.behaviours.map((b) => ({ ...b, app: f.app })))} /> : null}
-        features={
-          <>
-            <LayerChips layers={layers} onToggle={toggleLayer} />
-            <NoneOfLayers layers={layers} empty={tops.every(({ shown }) => shown.behaviours.length === 0)} />
-            {features.length > 0 && (
-              <section aria-label="Features">
+        panels={{
+          overview: (
+            <Overview
+              total={features.length}
+              cards={
                 <ul className="cards">
-                  {features.map(({ file, shown, feature }) => (
+                  {features.slice(0, OVERVIEW_FEATURES).map(({ file, shown, feature }) => (
                     <li key={`${file.app}/${feature.id}`}>
                       <FeatureCard app={file.app} project={shown} feature={feature} path={[]} layers={layers} />
                     </li>
                   ))}
                 </ul>
-              </section>
-            )}
-
-            {loose.length > 0 && (
-              <section>
-                <h2>{features.length > 0 ? 'Behaviours in no feature' : 'Behaviours'}</h2>
-                <ul className="cards">
-                  {loose.map(({ file, behaviour, unreviewed }) => (
-                    <li key={`${file.app}/${behaviour.id}`}>
-                      <BehaviourRow app={file.app} behaviour={behaviour} unreviewed={unreviewed} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </>
-        }
-        questions={
-          <>
-            <KitAsks asks={asksOf(files)} notesApp={home.app} version={notes} onAnswered={bump} />
-            <Conflicts conflicts={conflicts} />
-            <QuestionSheet sheets={files} notesApp={home.app} onResolved={bump} />
-          </>
-        }
+              }
+              behaviours={looseList}
+              readme={readmeOf(home.repoFiles)}
+              onViewAll={() => select('features')}
+            />
+          ),
+          features: (
+            <>
+              <LayerChips layers={layers} onToggle={toggleLayer} />
+              <NoneOfLayers layers={layers} empty={tops.every(({ shown }) => shown.behaviours.length === 0)} />
+              {features.length > 0 && (
+                <section aria-label="Features">
+                  <ul className="cards">
+                    {features.map(({ file, shown, feature }) => (
+                      <li key={`${file.app}/${feature.id}`}>
+                        <FeatureCard app={file.app} project={shown} feature={feature} path={[]} layers={layers} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {looseList}
+            </>
+          ),
+          questions:
+            waiting > 0 ? (
+              <>
+                <KitAsks asks={asksOf(files)} notesApp={home.app} version={notes} onAnswered={bump} />
+                <Conflicts conflicts={conflicts} />
+                <QuestionSheet sheets={files} notesApp={home.app} onResolved={bump} />
+              </>
+            ) : (
+              <p className="muted">Nothing is waiting on you.</p>
+            ),
+          notes: (
+            <>
+              <NotesPanel app={home.app} version={notes} citations={citationsOf(home.app, files)} onOpenCount={setOpen} />
+              <PendingPanel apps={files.map((f) => f.app)} version={notes} />
+            </>
+          ),
+          schedule: <SchedulePanel apps={files.map((f) => f.app)} />,
+          principles: principles.length ? <PrinciplesList principles={principles} /> : null,
+          architecture: decisions.length ? (
+            <DecisionsList decisions={decisions} behaviours={files.flatMap((f) => f.behaviours.map((b) => ({ ...b, app: f.app })))} />
+          ) : null,
+        }}
       />
     </>
   )
@@ -748,6 +793,8 @@ function FeatureCard({
         <Count n={behavioursUnder(project, feature.id).size} one="behaviour" tone="primary" />
         <span className="muted id">{feature.id}</span>
       </div>
+      {/* BEH-KIND-1: the layers beneath it, as tags. */}
+      <LayerTags layers={layersUnder(project, feature.id)} />
     </Card>
   )
 }

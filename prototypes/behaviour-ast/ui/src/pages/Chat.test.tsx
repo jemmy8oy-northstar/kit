@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Chat from './Chat'
 import { named, splitIds, toMessages, type Line } from '../chat'
 import type { Behaviour } from '../api/types'
+import { columnOf, COLUMN_TITLE } from '../board'
 
 function beh(id: string, over: Partial<Behaviour> = {}): Behaviour {
   return {
@@ -379,27 +380,65 @@ describe('BEH-CHAT-3: an item is answered or marked off from inside the chat', (
 })
 
 describe('BEH-CHAT-7: help, with no model call', () => {
-  it('the header button and a typed help or /help add the help line and never call the agent', async () => {
+  it('the "What can Kit do?" header button puts the help line in the thread with no model call', async () => {
     mockApi()
     await open()
     fireEvent.click(screen.getByRole('button', { name: 'What can Kit do?' }))
     expect(screen.getByText(/this chat changes no code/)).toBeTruthy()
+    // The help line says what it cannot do, and offers the note route for it.
+    expect(screen.getByText(/cannot reorder, pause, schedule or change the priority of items, or edit the spec/)).toBeTruthy()
+    expect(chats()).toEqual([])
+  })
+
+  it('a message that is just help or /help puts the help line in the thread with no model call, and the agent is not told', async () => {
+    mockApi()
+    await open()
 
     fireEvent.change(box(), { target: { value: ' /Help ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(screen.getAllByText(/this chat changes no code/)).toHaveLength(2)
-    expect(order()).toEqual(['item', 'kit', 'user', 'kit'])
+    expect(screen.getAllByText(/this chat changes no code/)).toHaveLength(1)
+    expect(order()).toEqual(['item', 'user', 'kit'])
     expect(box().value).toBe('')
 
     fireEvent.change(box(), { target: { value: 'help' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(screen.getAllByText(/this chat changes no code/)).toHaveLength(3)
+    expect(screen.getAllByText(/this chat changes no code/)).toHaveLength(2)
+    expect(order()).toEqual(['item', 'user', 'kit', 'user', 'kit'])
     expect(chats()).toEqual([])
     // Not a message to the agent: the next real one still carries the item it has not been told of.
     await say('hello', 'reply 1')
     expect(chats()[0][1].messages).toEqual([
       { from: 'user', text: '[Now talking about alpha] [In view now: A-ASK "title of A-ASK", asking: Which colour?] hello' },
     ])
+  })
+
+  it('the help line lists what Kit can do and what it cannot', async () => {
+    mockApi()
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'What can Kit do?' }))
+    const line = screen.getByText(/this chat changes no code/).textContent ?? ''
+    expect(line).toContain('Kit can: approve, deny (with what is true instead) or answer the top item')
+    expect(line).toContain('undo the last thing done to an item')
+    expect(line).toContain('show an item again')
+    expect(line).toContain('save a note for the coding agent')
+    expect(line).toContain('put a technical question to the coding agent')
+    expect(line).toContain('read whole spec cards')
+    expect(line).toContain('Kit cannot reorder, pause, schedule or change the priority of items, or edit the spec')
+    expect(line).toContain('it leaves a note and the coding agent makes the change')
+  })
+
+  it('asked for a change Kit cannot make, it leaves a note for the coding agent and does not post an answer', async () => {
+    mockApi(undefined, () => ({
+      ok: true,
+      status: 200,
+      body: { reply: 'I have left that with the coding agent.', remaining: 8, action: { kind: 'note', text: 'Move BEH-A-1 to the top of the schedule.' } },
+    }))
+    await open()
+    await say('put BEH-A-1 first', 'I have left that with the coding agent.')
+    await waitFor(() => expect(posts.at(-1)).toEqual([expect.stringMatching(/\/notes$/), { text: 'Move BEH-A-1 to the top of the schedule.', from: 'chat' }]))
+    await screen.findByText(/^Saved as a note on /)
+    // Only the chat turn and the note: nothing was approved, denied, answered or reordered.
+    expect(posts.map(([p]) => p.replace(/^.*\/api\/projects\/[^/]+/, '')).sort()).toEqual(['/chat', '/notes'].sort())
   })
 })
 
@@ -939,5 +978,129 @@ describe('BEH-CHAT-17: Enter sends on a desktop and adds a new line on a phone',
     expect(chats()).toEqual([])
     fireEvent.keyDown(box(), { key: 'Enter' })
     await screen.findByText('reply 1')
+  })
+})
+
+describe('BEH-KEEP-1: typed input is kept when the pipeline cannot start', () => {
+  const CREDITS = "Subscription credits are used up, so the pipeline cannot start."
+
+  it('with typed text in the chat box and credits exhausted, a failed pipeline start leaves the chat text in the box', async () => {
+    mockApi(undefined, () => ({ ok: false, status: 402, body: { error: 'credits-exhausted', reason: CREDITS } }))
+    await open()
+    fireEvent.change(box(), { target: { value: 'keep this chat line' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain(CREDITS)
+    expect(box().value).toBe('keep this chat line')
+    expect(screen.queryByText(/^You:/)).toBeNull()
+  })
+
+  it('after a failed start the kept chat text is not cleared, sent again, or dropped until he sends it again once the pipeline can run', async () => {
+    let credits = false
+    mockApi(undefined, () => (credits ? { ok: true, status: 200, body: { reply: 'got it', remaining: 8 } } : { ok: false, status: 402, body: { error: 'credits-exhausted', reason: CREDITS } }))
+    await open()
+    fireEvent.change(box(), { target: { value: 'kept chat text' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByRole('alert')
+
+    // Nothing retries on its own: the text stays put and no second turn goes out.
+    await new Promise((r) => setTimeout(r, 50))
+    expect(box().value).toBe('kept chat text')
+    expect(chats()).toHaveLength(1)
+
+    // Once the pipeline can run, only his next send carries it.
+    credits = true
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByText('got it')
+    expect(chats()).toHaveLength(2)
+    expect(chats()[1][1].messages?.at(-1)?.text).toContain('kept chat text')
+    expect(box().value).toBe('')
+  })
+})
+
+describe('BEH-CHAT-19: the chat shows the state of the item it is showing him', () => {
+  const hand = () => screen.getByTestId('chat-in-hand')
+
+  it('with an item in hand, the chat-in-hand block shows its board column as text next to its id', async () => {
+    mockApi()
+    await open()
+    const badges = hand().querySelector<HTMLElement>('.badges')!
+    expect(within(badges).getByText('A-ASK')).toBeTruthy()
+    expect(within(badges).getByText('Review requested')).toBeTruthy()
+  })
+
+  it('each column is labelled as the board names it', async () => {
+    const cases: [Behaviour, string][] = [
+      [beh('C-REVIEW', { review: { state: 'requested', note: 'Look?' } }), 'Review requested'],
+      [beh('C-PROP', { source: { origin: 'inferred', ref: null }, review: { state: 'unreviewed', note: null } }), 'Proposed'],
+      [beh('C-PAUSED', { pending: true, paused: true }), 'Backlog'],
+      [beh('C-NEEDS', { pending: true, needsContext: 'Add the key' }), 'Blocked'],
+    ]
+    for (const [b, words] of cases) {
+      mockApi(undefined, undefined, { solo: [b] })
+      const { unmount } = render(
+        <MemoryRouter>
+          <Chat />
+        </MemoryRouter>,
+      )
+      await screen.findByTestId('chat-in-hand')
+      expect(within(hand()).getByText(words)).toBeTruthy()
+      unmount()
+    }
+  })
+
+  it('a pending item with no schedule place reads Queue, and a built one Done, as the board names them', () => {
+    // Neither is in hand (the Inbox holds only his moves), so the words come from the board's own column titles.
+    expect(columnOf(beh('C-QUEUE', { pending: true }))).toBe('queue')
+    expect(COLUMN_TITLE.queue).toBe('Queue')
+    expect(columnOf(beh('C-DONE'))).toBe('done')
+    expect(COLUMN_TITLE.done).toBe('Done')
+  })
+
+  it('Approve in the chat brings up the next item with its own label, with no reload', async () => {
+    mockApi()
+    await open()
+    expect(within(hand()).getByText('Review requested')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(inHandId()).toBe('A-NEEDS'))
+    expect(within(hand()).getByText('Blocked')).toBeTruthy()
+    expect(within(hand()).queryByText('Review requested')).toBeNull()
+  })
+
+  it('Undo after Approve puts the previous label back', async () => {
+    mockApi()
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(inHandId()).toBe('A-NEEDS'))
+    const kit = await kitLine(/^Approved “title of A-ASK”\./)
+    fireEvent.click(kit.closest('li')!.querySelector('button')!)
+    await waitFor(() => expect(inHandId()).toBe('A-ASK'))
+    expect(within(hand()).getByText('Review requested')).toBeTruthy()
+  })
+
+  it('Skip to next item shows the label of the next item in hand, not the skipped one', async () => {
+    mockApi()
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip to next item' }))
+    await waitFor(() => expect(inHandId()).toBe('A-NEEDS'))
+    expect(within(hand()).getByText('Blocked')).toBeTruthy()
+    expect(within(hand()).queryByText('Review requested')).toBeNull()
+  })
+
+  it('with nothing in hand, no state label is shown', async () => {
+    mockApi(undefined, undefined, { beta: [beh('B-DONE')] })
+    await open()
+    expect(screen.queryByTestId('chat-in-hand')).toBeNull()
+    const dock = document.querySelector('.chat-dock')!.textContent ?? ''
+    for (const words of ['Review requested', 'Proposed', 'Backlog', 'Queue', 'Blocked', 'In progress', 'Done', 'Denied']) expect(dock).not.toContain(words)
+  })
+
+  it('the state is shown as words, so it reads without colour', async () => {
+    mockApi()
+    await open()
+    const label = within(hand()).getByText('Review requested')
+    expect(label.textContent).toBe('Review requested')
+    expect(label.closest('[aria-hidden="true"]')).toBeNull()
+    expect(label.closest('.sr-only')).toBeNull()
   })
 })
