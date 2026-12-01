@@ -1228,3 +1228,11 @@ Kit when you click project currently there are massive cards not easy to find th
 <!-- from: note-button -->
 
 There should be a tab in the projects view which lets you view that projects tixkets
+
+## 2026-12-01 23:11Z
+
+<!-- from: note-button -->
+
+I almost feel like once a ticket has been implemented a design ticket should be added to the backlog.
+
+I am thinking, we could have it configurable in each projects settings. Maybe also when you create the settings it is an immediate option how would you like to develop your app rapid development - prioritise function or idk designed features design first. With the former we create a ticket for discussing design after implementing the feature and add that to the backlog. Then for the latter design is part of the pipeline. This is about getting the functionality there va refining the user experience
