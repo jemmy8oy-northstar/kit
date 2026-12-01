@@ -19,17 +19,15 @@ export type ProjectTicket = Ticket & { app: string }
 
 /**
  * Every named project's tickets on one list (BEH-ORCH-16, last slice: the board's cards are tickets), each tagged
- * with its project, and the projects that have any: those are migrated (BEH-TICKET-9), so the board draws no spec
- * columns for them. A project refused to this user, or with the pipeline off, adds nothing and is not migrated;
- * `on` is false when no project named runs the pipeline, and the board then shows no ticket section.
+ * with its project. A project refused to this user, or with the pipeline off, adds nothing; `on` is false when no
+ * project named runs the pipeline, and the board then shows no ticket section.
  */
-export async function loadProjectTickets(apps: string[]): Promise<{ on: boolean; tickets: ProjectTicket[]; migrated: string[] }> {
+export async function loadProjectTickets(apps: string[]): Promise<{ on: boolean; tickets: ProjectTicket[] }> {
   const lists = await Promise.all(apps.map(async (app) => ({ app, list: await loadTickets(app) })))
   const on = lists.flatMap(({ app, list }) => (list?.on ? [{ app, tickets: list.tickets }] : []))
   return {
     on: on.length > 0,
     tickets: on.flatMap(({ app, tickets }) => tickets.map((t) => ({ ...t, app }))),
-    migrated: on.filter(({ tickets }) => tickets.length > 0).map(({ app }) => app),
   }
 }
 

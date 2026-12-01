@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card } from '@jemmy8oy-northstar/design-system'
 import { ApiError, fetchProject, replyOnTicket } from '../api/client'
@@ -61,19 +61,14 @@ function ReplyForm({ app, slug, onSent }: { app: string; slug: string; onSent: (
 /**
  * The ticket board (BEH-ORCH-16, BEH-TICKET-6): the open tickets of the projects named, in their state columns, where
  * Kit asks its questions. With more than one project, each ticket says whose it is. The operator's only: anyone else
- * is refused, and sees nothing. A blocked ticket takes his reply under its thread (slice 3). The projects that have
- * tickets are reported to `onMigrated`, as the board draws no spec columns for them (BEH-TICKET-9).
+ * is refused, and sees nothing. A blocked ticket takes his reply under its thread (slice 3).
  */
-export default function Tickets({ apps, onMigrated }: { apps: string[]; onMigrated?: (apps: string[]) => void }) {
+export default function Tickets({ apps }: { apps: string[] }) {
   const key = apps.join(',')
   const { resource, reload } = useReloadableResource(() => loadProjectTickets(apps), [key])
   // BEH-TICKET-7: the features a ticket touches come from each project's specs, read once for the board.
   const detail = useResource(() => loadAllSpecs(apps), [key])
   const specs = detail.state === 'ready' ? detail.value : new Map<string, Behaviour[]>()
-  const migrated = resource.state === 'ready' ? resource.value.migrated.join(',') : null
-  useEffect(() => {
-    if (migrated !== null) onMigrated?.(migrated ? migrated.split(',') : [])
-  }, [migrated, onMigrated])
   const many = apps.length > 1
   return (
     <ResourceView resource={resource}>

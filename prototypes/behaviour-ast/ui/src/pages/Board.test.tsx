@@ -417,12 +417,38 @@ describe('Board', () => {
     tickets = {}
   })
 
-  it('shows no Tickets section on the all-projects board, even with tickets to show', async () => {
+  it("leads the all-projects board with every project's tickets, each naming its project (BEH-ORCH-16)", async () => {
     mockApi()
-    tickets = { alpha: { on: true, tickets: [] } }
+    tickets = {
+      alpha: { on: true, tickets: [{ slug: 'a1', title: 'Alpha one', state: 'ready', priority: 2, cards: ['A-1'], pullRequest: null, blockedBecause: null, comments: [] }] },
+      beta: {
+        on: true,
+        tickets: [{ slug: 'b1', title: 'Beta one', state: 'new', priority: 1, cards: ['B-1'], pullRequest: null, blockedBecause: 'why?', comments: [] }],
+      },
+    }
     renderBoard('/board')
-    await loaded()
-    expect(screen.queryByRole('region', { name: /Tickets/ })).not.toBeInTheDocument()
+    const section = within(await screen.findByRole('region', { name: /Tickets/ }))
+    expect(section.getByRole('heading', { level: 2 })).toHaveTextContent('Tickets 2')
+    const alpha = section.getByRole('heading', { name: 'Alpha one a1' }).closest('.board-card') as HTMLElement
+    const beta = section.getByRole('heading', { name: 'Beta one b1' }).closest('.board-card') as HTMLElement
+    expect(within(alpha).getByText('alpha')).toBeInTheDocument()
+    expect(within(beta).getByText('beta')).toBeInTheDocument()
+    // Each card links into its own project, and the blocked one takes a reply sent to its own project.
+    expect(within(beta).getByRole('link', { name: 'B-1' })).toHaveAttribute('href', '/projects/beta/behaviours/B-1')
+    expect(within(beta).getByRole('textbox', { name: 'Reply on b1' })).toBeInTheDocument()
+    tickets = {}
+  })
+
+  it("shows only the filtered project's tickets on its own board, and no project name on them (BEH-ORCH-16)", async () => {
+    mockApi()
+    tickets = {
+      alpha: { on: true, tickets: [{ slug: 'a1', title: 'Alpha one', state: 'ready', priority: 2, cards: [], pullRequest: null, blockedBecause: null, comments: [] }] },
+      beta: { on: true, tickets: [{ slug: 'b1', title: 'Beta one', state: 'new', priority: 1, cards: [], pullRequest: null, blockedBecause: null, comments: [] }] },
+    }
+    renderBoard('/board?project=alpha')
+    const section = within(await screen.findByRole('region', { name: /Tickets/ }))
+    expect(section.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Alpha one a1'])
+    expect(section.queryByText('alpha')).not.toBeInTheDocument()
     tickets = {}
   })
 
