@@ -1066,6 +1066,22 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_19_after_a_restart_a_ticket_a_failed_review_run_blocked_runs_its_stage_again()
+    {
+        // claude-code-bot#151: the 2026-11-25 13:31Z outage left four tickets blocked like this, and no path brought them back.
+        var store = new MemoryTicketStore();
+        store.Save(Seeded("list-sorting") with { BlockedBecause = "the review run failed (claude exit 1), 3 runs in a row" });
+        using var rig = new Rig(tickets: store);
+
+        rig.Pipeline!.Resume();
+
+        var again = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the design stage", again.Task);
+        Assert.Null(store.Read("demo").Single(t => t.Slug == "list-sorting").BlockedBecause);
+        Assert.Equal("Trying again after a restart: the block was a run's, not a decision (the review run failed (claude exit 1), 3 runs in a row)", store.Comments("demo", "list-sorting").Last().Body);
+    }
+
+    [Fact]
     public void BEH_ORCH_19_after_a_restart_a_build_lost_every_time_stays_blocked_and_holds_no_runner()
     {
         // claude-code-bot#151: tab-row-scroll-lock was lost 10 times in 3 days, re-armed at each restart, each loss a
@@ -1088,7 +1104,11 @@ public class PipelineTests
     [InlineData("the spec run left the bundle unchanged", true)]
     [InlineData("the context run reported no bundle for its work item", true)]
     [InlineData("the test run was lost, 3 runs in a row", true)]
-    [InlineData("the review run failed", false)]
+    // claude-code-bot#151: a review run that failed is a run's block, not a verdict (2026-11-25 outage left four for good).
+    [InlineData("the review run failed", true)]
+    [InlineData("the review run failed (claude exit 1), 3 runs in a row", true)]
+    [InlineData("the review run failed (lost), 3 runs in a row", false)]
+    [InlineData("the review run left the bundle unchanged", true)]
     [InlineData("the project's tests failed at abc1234", true)]
     [InlineData("the build run failed (claude exit 1), 3 runs in a row", true)]
     // claude-code-bot#151: lost every time means the ticket's own work kills its runner; it waits for a reply instead.
