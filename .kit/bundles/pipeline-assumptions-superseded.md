@@ -15,6 +15,14 @@ The Notes citation 2026-11-19 16:55Z is not yet in kit.notes.md (its last entry 
 Card line normalised to the bare id for the shape check; the annotation it carried, "(new, review unreviewed)", is kept here: BEH-ADJ-2 is new and its card is review unreviewed.
 Note: pipeline agents need to make assumptions the way claude-code-bot could. The pipeline can merge features tied to a behaviour the owner has not approved; that marks the behaviour as an assumption for future agents, and an owner-defined behaviour may quietly replace it. BEH-ADJ-2 states this in kit.beh beside BEH-ADJ-1 (an inference, included by default and marked unreviewed). It reuses the existing "contract my assumption:" prefix; no new syntax is needed.
 Not built: the pipeline cards that already write "contract my assumption:" lines (BEH-ORCH-3, BEH-ORCH-11 and others in kit-ui.beh) show the convention is in use. A builder should check whether the merge path already accepts unapproved assumptions before adding code, and should not change kit-ui.beh from this work item.
+Built:
+- BEH_ADJ_2_an_assumed_behaviour_with_no_owner_approval_merges_and_reports_assumed
+- BEH_ADJ_2_the_merged_assumed_line_keeps_the_contract_my_assumption_prefix
+- BEH_ADJ_2_an_owner_behaviour_on_the_same_thing_replaces_the_assumed_line_quietly
+- BEH_ADJ_2_a_supersession_is_not_reported_as_a_conflict_but_the_same_disagreement_between_owners_still_is
+- BEH_ADJ_2_an_assumed_behaviour_with_no_owner_behaviour_on_it_is_still_reported_and_not_dropped
+- BEH_ADJ_2_a_merged_assumed_behaviour_stays_unreviewed_so_it_stays_in_the_queue
+The whole suite ran 2590 tests (2023 C# and 567 UI) and all passed; `kit check kit` and `kit check kit-ui` pass with the mapping in kit.tests.json.
 Test plan:
 - BEH-ADJ-2: given an assumed behaviour with no owner approval, KitResolve merges it and reports review:Assumed.
 - BEH-ADJ-2: the merged line carries the "contract my assumption:" prefix, so a later reader can see it was a guess.

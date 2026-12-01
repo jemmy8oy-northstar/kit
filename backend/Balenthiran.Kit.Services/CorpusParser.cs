@@ -527,6 +527,9 @@ public sealed class CorpusParser : ICorpusParser
             if (d.Because.Count == 0) throw new CorpusParseException($"{d.At}: decision {d.Id} needs at least one because line");
         }
 
+        // BEH-ADJ-2. Set once every line is read, because `review` may come after the contract lines.
+        foreach (var b in behaviours) b.Assumed = IsAssumed(b);
+
         CheckTags(behaviours, features, epics);
         return new ParsedCorpus { Behaviours = behaviours, Features = features, Epics = epics, Decisions = decisions, Project = FileProject(lines, file) };
     }
@@ -678,6 +681,14 @@ public sealed class CorpusParser : ICorpusParser
     /// <c>Ws</c> comment for the two codepoints they disagree about.
     /// </summary>
     private static string Trim(string s) => s.Trim(WsChars);
+
+    /// <summary>
+    /// BEH-ADJ-2: an assumption is a contract line the pipeline wrote in its own words, on a behaviour the
+    /// owner has not reviewed. Approved or denied is the owner's word, so neither is an assumption.
+    /// </summary>
+    private static bool IsAssumed(Behaviour b) =>
+        b.Review.State == "unreviewed"
+        && b.Steps.Any(s => s.Kind == "contract" && s.Text.StartsWith("my assumption:", StringComparison.Ordinal));
 
     /// <summary>A strict ISO calendar date, <c>YYYY-MM-DD</c> and nothing looser (BEH-BOARD-26).</summary>
     internal static bool IsoDate(string s) =>
