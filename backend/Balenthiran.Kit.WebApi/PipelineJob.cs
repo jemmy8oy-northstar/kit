@@ -4,8 +4,8 @@ namespace Balenthiran.Kit.WebApi;
 
 /// <summary>
 /// BEH-ORCH-11, slices 3 to 7 (Merge: <see cref="Pipeline.MergeTickAsync"/>): every <see cref="Interval"/>, asks the pipeline to take, per project, the waiting ticket of
-/// highest priority to its run: Spec for the plan job. One is registered for each job switch
-/// that is on (<c>KIT_PIPELINE_JOB_PLAN</c>, <c>KIT_PIPELINE_JOB_BUILD</c>). A tick that throws is said on stderr by type
+/// highest priority to its run: Design for the design job. One is registered for each job switch
+/// that is on (<c>KIT_PIPELINE_JOB_DESIGN</c>, <c>KIT_PIPELINE_JOB_IMPLEMENT</c>). A tick that throws is said on stderr by type
 /// only and the next one still runs. A tick with nothing waiting starts no run.
 /// </summary>
 public sealed class PipelineJob(Pipeline pipeline, PipelineStage stage, TimeSpan? interval = null) : BackgroundService

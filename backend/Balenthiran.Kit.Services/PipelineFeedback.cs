@@ -9,7 +9,7 @@ namespace Balenthiran.Kit.Services;
 public static class PipelineFeedback
 {
     /// <summary>The stages whose model is a setting (<c>KIT_STAGE_MODEL_*</c>); a stop at any other stage is not proposed for.</summary>
-    private static readonly PipelineStage[] Tunable = [PipelineStage.Triage, PipelineStage.Review, PipelineStage.Spec, PipelineStage.Build];
+    private static readonly PipelineStage[] Tunable = [PipelineStage.Triage, PipelineStage.Review, PipelineStage.Design, PipelineStage.Implement];
 
     /// <summary>One item the pipeline stopped, and the stage it stopped at.</summary>
     public sealed record StoppedItem(string Slug, PipelineStage Stage, bool Flagged, bool ReviewRejected, decimal CostUsd);

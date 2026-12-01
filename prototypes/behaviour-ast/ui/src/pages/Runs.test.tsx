@@ -255,7 +255,7 @@ describe('Runs', () => {
         capUsd: 5,
         runs: [
           { ...run, id: 'b', stage: 'review', model: 'claude-opus-5-5', workItem: 'list-sorting', costUsd: 0.3 },
-          { ...run, id: 'a', stage: 'spec', model: 'claude-haiku-5-5', workItem: 'list-sorting', costUsd: 0.1 },
+          { ...run, id: 'a', stage: 'design', model: 'claude-haiku-5-5', workItem: 'list-sorting', costUsd: 0.1 },
           { ...run, id: 't', stage: 'triage', model: 'claude-haiku-5-5', costUsd: 0.05 },
           { ...run, id: 'h', costUsd: 1 },
         ],
@@ -281,9 +281,28 @@ describe('Runs', () => {
     expect(item).toHaveTextContent('Flagged: unsure which card (level: high)')
     expect(item).toHaveTextContent('Review: escalated — he must pick')
     const own = within(within(item).getByRole('list', { name: 'Runs of list-sorting' })).getAllByRole('listitem')
-    expect(own.map((li) => li.textContent)).toEqual(['spec · claude-haiku-5-5 · 1234 tokens · $0.10', 'review · claude-opus-5-5 · 1234 tokens · $0.30'])
+    expect(own.map((li) => li.textContent)).toEqual(['design · claude-haiku-5-5 · 1234 tokens · $0.10', 'review · claude-opus-5-5 · 1234 tokens · $0.30'])
     const stages = within(screen.getByRole('list', { name: 'Cost by stage' })).getAllByRole('listitem')
-    expect(stages.map((li) => li.textContent)).toEqual(['triage: 1 run · $0.05', 'spec: 1 run · $0.10', 'review: 1 run · $0.30'])
+    expect(stages.map((li) => li.textContent)).toEqual(['triage: 1 run · $0.05', 'review: 1 run · $0.30', 'design: 1 run · $0.10'])
+  })
+
+  it('BEH-ORCH-16 shows and sums runs recorded as spec and build under design and implement', async () => {
+    mockBoth(
+      {
+        capUsd: 5,
+        runs: [
+          { ...run, id: 'o1', stage: 'spec', workItem: 'old-item', costUsd: 0.1 },
+          { ...run, id: 'o2', stage: 'build', workItem: 'old-item', costUsd: 0.2 },
+          { ...run, id: 'n1', stage: 'design', workItem: 'new-item', costUsd: 0.3 },
+          { ...run, id: 'n2', stage: 'implement', workItem: 'new-item', costUsd: 0.4 },
+        ],
+      },
+      { on: true, items: [] },
+    )
+    renderRuns()
+
+    const stages = within(await screen.findByRole('list', { name: 'Cost by stage' })).getAllByRole('listitem')
+    expect(stages.map((li) => li.textContent)).toEqual(['design: 2 runs · $0.40', 'implement: 2 runs · $0.60'])
   })
 
   it('BEH-ORCH-10 shows a Merged line under the pull request link once Kit merged it', async () => {
@@ -292,8 +311,8 @@ describe('Runs', () => {
       {
         on: true,
         items: [
-          { project: 'kit', slug: 'merged-one', stage: 'build', status: 'done', pullRequest: 'https://github.com/o/r/pull/1', merged: true },
-          { project: 'kit', slug: 'open-one', stage: 'build', status: 'done', pullRequest: 'https://github.com/o/r/pull/2' },
+          { project: 'kit', slug: 'merged-one', stage: 'implement', status: 'done', pullRequest: 'https://github.com/o/r/pull/1', merged: true },
+          { project: 'kit', slug: 'open-one', stage: 'implement', status: 'done', pullRequest: 'https://github.com/o/r/pull/2' },
         ],
       },
     )
@@ -310,8 +329,8 @@ describe('Runs', () => {
       {
         on: true,
         items: [
-          { project: 'kit', slug: 'off-one', stage: 'build', status: 'done', pullRequest: 'https://github.com/o/r/pull/1', mergeNote: 'not merged: KIT_PIPELINE_MERGE is off, so Kit does not look at this pull request' },
-          { project: 'kit', slug: 'waiting-one', stage: 'build', status: 'done', pullRequest: 'https://github.com/o/r/pull/2', mergeNote: 'waiting for its checks to pass, or for GitHub to say whether it can merge' },
+          { project: 'kit', slug: 'off-one', stage: 'implement', status: 'done', pullRequest: 'https://github.com/o/r/pull/1', mergeNote: 'not merged: KIT_PIPELINE_MERGE is off, so Kit does not look at this pull request' },
+          { project: 'kit', slug: 'waiting-one', stage: 'implement', status: 'done', pullRequest: 'https://github.com/o/r/pull/2', mergeNote: 'waiting for its checks to pass, or for GitHub to say whether it can merge' },
         ],
       },
     )
@@ -381,7 +400,7 @@ describe('Runs', () => {
       {
         capUsd: 5,
         runs: [
-          { ...run, id: 'q', stage: 'build', workItem: 'list-paging', status: 'queued', started: '2026-11-19T19:18:00Z', ended: null },
+          { ...run, id: 'q', stage: 'implement', workItem: 'list-paging', status: 'queued', started: '2026-11-19T19:18:00Z', ended: null },
           { ...run, id: 't', stage: 'test', workItem: 'list-sorting', status: 'running', started: '2026-11-19T18:30:00Z', ended: null },
           { ...run, id: 'o', stage: 'triage', project: 'kit-ui', status: 'running', started: '2026-11-19T15:00:00Z', ended: null },
           { ...run, id: 'f' },
@@ -403,7 +422,7 @@ describe('Runs', () => {
     expect(rows[0]).toContain('running 4h 30m · overdue')
     expect(rows[1]).toContain('test · kit · list-sorting')
     expect(rows[1]).toContain('running 56 min · counted lost at')
-    expect(rows[2]).toContain('build · kit · list-paging')
+    expect(rows[2]).toContain('implement · kit · list-paging')
     expect(rows[2]).toContain('waiting for a runner · 12 min')
   })
 
@@ -472,8 +491,8 @@ describe('BEH-SPACE-5: each project has its own runs', () => {
       pipeline: {
         on: true,
         items: [
-          { project: 'kit', slug: 'kit-item', stage: 'build', status: 'done' },
-          { project: 'snip-it', slug: 'snip-item', stage: 'build', status: 'done' },
+          { project: 'kit', slug: 'kit-item', stage: 'implement', status: 'done' },
+          { project: 'snip-it', slug: 'snip-item', stage: 'implement', status: 'done' },
         ],
       },
     })
