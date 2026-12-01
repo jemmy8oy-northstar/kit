@@ -108,7 +108,7 @@ public static class TriageStage
             .Append(ContextBundle.MaxSlug).Append(" characters.\n");
         sb.Append("4. For each work item, on branch ").Append(Branch("<work-item-slug>"))
             .Append(" (if it already exists on origin, check it out; otherwise create it from the branch you started on, not the default branch), change only the spec and the bundle:\n");
-        // BEH-ORCH-16 slice 2: the first agent writes the spec change; the spec stage after it only plans the tests.
+        // BEH-ORCH-16 slice 2: the first agent writes the spec change; the design stage after it only plans the tests.
         sb.Append("   a. Edit the spec at ").Append(spec).Append(". For each existing card the notes touch, add or correct its contract lines so they say what the notes ask. Reuse a card already sourced from the note. For each new card, add a behaviour card shaped like the cards around it, with a new id in the same area and the lines \"review unreviewed\" and \"pending\". Start every contract line you write with \"contract my assumption:\". Change no other card. Delete no card: when a note says one should go, add to it \"contract my assumption: delete this card, because <reason>\".\n");
         sb.Append("   b. Write one bundle at ").Append(BundlePath("<work-item-slug>")).Append(", listing under Cards the ids of every card you added or changed.\n");
         if (ticketSection.Length > 0)
