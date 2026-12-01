@@ -109,6 +109,7 @@ public class TesterFeatureAccessTests
         [
             $"/api/projects/{app}/promote",
             $"/api/projects/{app}/depth",
+            $"/api/projects/{app}/review",
             $"/api/projects/{app}/conflicts",
             "/api/settings/idle",
             "/api/settings/features",

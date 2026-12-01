@@ -1763,7 +1763,6 @@ behaviour BEH-ORCH-13 "A stronger model reviews the pipeline on a timer the user
   source defined kit-ui.notes.md#2026-11-07-0132
   review approved
   priority 4
-  pending
   actor engineer
   when opens page:KitSettings
   then sees region:KitMain
@@ -1773,6 +1772,11 @@ behaviour BEH-ORCH-13 "A stronger model reviews the pipeline on a timer the user
   contract my assumption: it has its own switch, off until he turns it on, because it spends his subscription, as each BEH-ORCH-11 job does
   contract his answer (kit-ui.notes.md#2026-11-15-1251): "Yes, on Settings as its own row, next to the pipeline. The cadence can be set per project."
   contract my assumption: the row lists each project with its own cadence (off, daily, every two days, weekly), and every project starts off
+  contract my assumption (built): the cadence is a "# kit:review off|daily|every-two-days|weekly" line in the project's primary file, like kit:depth; no line is off. Settings → the project's Scheduled review row writes it (POST /api/projects/<app>/review, operator only) and each project's own Settings page shows its own row, as the Pipeline row does
+  contract my assumption (built): the review needs the project's pipeline on as well as a cadence, because it is part of the pipeline
+  contract my assumption (built): the timer is the pipeline's existing 10-minute look (PipelineSilence), the one timed job BEH-ORCH-3 allows. A project is due when no review run (stage review, work item "scheduled-review") has started within its period, read from the run store so a restart does not start one early
+  contract my assumption (built): a review run that fails still counts as that period's run, so a broken runner cannot loop a review every ten minutes
+  contract my assumption (built): the review runs on the review model (opus), is given the project's open tickets in its task, and writes each finding as a note (from: agent) appended to the project's notes file and committed straight to the base branch; it changes no code, spec or test and opens no pull request. Ticket age is not stored, so "neglected" is judged from state: blocked, stopped, or still new, ready or planned
 
 behaviour BEH-ORCH-14 "A run that outlives its time limit fails and frees its runner, so one hung run cannot hold the pipeline"
   in FEAT-AGENT-PIPELINE

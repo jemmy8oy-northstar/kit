@@ -54,6 +54,12 @@ public interface ICorpusWriter
     /// </summary>
     IWriteResult SetDepth(string text, string mode);
 
+    /// <summary>
+    /// Sets the file's <c># kit:review</c> line to <c>daily</c>, <c>every-two-days</c> or <c>weekly</c> (BEH-ORCH-13);
+    /// <c>off</c> is the default and is stored as no line. Asking for what it already says rewrites nothing.
+    /// </summary>
+    IWriteResult SetReviewCadence(string text, string mode);
+
     /// <summary>Adds or removes the file's <c># kit:goal maintained</c> line (BEH-NARR-2); the state it is already in changes nothing.</summary>
     IWriteResult SetGoalMaintained(string text, bool on);
 
