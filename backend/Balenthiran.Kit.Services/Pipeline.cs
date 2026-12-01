@@ -241,18 +241,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     {
         try
         {
-            var project = app;
-            foreach (var line in corpora.ReadText(app).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
-            {
-                if (ProjectLine.Match(line) is { Success: true } m)
-                {
-                    project = m.Groups[1].Value;
-                    break;
-                }
-            }
-
-            var src = project == app ? corpora.ReadText(app) : corpora.ReadText(project);
-            if (PipelineDirective.Read(src) is { } on)
+            if (PipelineDirective.Read(PrimaryText(app)) is { } on)
             {
                 return on;
             }
@@ -263,6 +252,42 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         }
 
         return PipelineDirective.StartsOn(projects, app);
+    }
+
+    /// <summary>
+    /// The text of <paramref name="app"/>'s PROJECT's primary file, where a project-wide directive lives: the file named by the app's
+    /// <c># kit:project &lt;name&gt;</c> line, or the app's own file with none. Throws when a file cannot be read.
+    /// </summary>
+    private string PrimaryText(string app)
+    {
+        var own = corpora.ReadText(app);
+        foreach (var line in own.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
+        {
+            if (ProjectLine.Match(line) is { Success: true } m)
+            {
+                return m.Groups[1].Value == app ? own : corpora.ReadText(m.Groups[1].Value);
+            }
+        }
+
+        return own;
+    }
+
+    /// <summary>
+    /// BEH-ORCH-18 slice 2: the suite a test run of <paramref name="app"/> runs as a command at <paramref name="sha"/> on
+    /// <paramref name="branch"/>, from the <c># kit:test</c> line in its project's primary file; null with no line, and null when the
+    /// file cannot be read, so the run falls back to the agent's test run, which the task already describes.
+    /// </summary>
+    private TestCommand? TestCommandFor(string app, string branch, string sha)
+    {
+        try
+        {
+            return TestDirective.Read(PrimaryText(app)) is { } command ? new TestCommand(command, branch, sha) : null;
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: reading {app}'s test command threw {e.GetType().Name}; its test run is the agent's");
+            return null;
+        }
     }
 
     /// <summary>
@@ -2250,7 +2275,11 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 return Stop(item, e.Message);
             }
 
-            return Enqueue(index, item, repoAt, text, [], bundle);
+            // BEH-ORCH-18 slice 2: a project that names its suite runs it with no model call, at the same branch and commit the task names.
+            var test = item.Stage == PipelineStage.Test
+                ? TestCommandFor(item.Project, TrainLedBy((item.Project, item.Slug), repoAt)?.Branch ?? TriageStage.Branch(bundle.Slug), testing[(item.Project, item.Slug)])
+                : null;
+            return Enqueue(index, item, repoAt, text, [], bundle, test);
         }
 
         // BEH-ORCH-16 slice 3: his replies on blocked tickets first, so a long run of notes cannot crowd them out.
@@ -2312,7 +2341,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     }
 
     /// <summary>Hands a run of <paramref name="item"/>'s stage to the pool and records it; Stopped when the pool will not take it.</summary>
-    private WorkItem Enqueue(int index, WorkItem item, string repoAt, string task, IReadOnlyList<string> notes, ContextBundle? given)
+    private WorkItem Enqueue(int index, WorkItem item, string repoAt, string task, IReadOnlyList<string> notes, ContextBundle? given, TestCommand? test = null)
     {
         // The merge job's run is the one that resolves a conflict, and Runs shows it so.
         // A fix run of a red head (claude-code-bot#151) is the merge job's too, and is shown as what it is.
@@ -2326,7 +2355,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             item.Stage == PipelineStage.Triage ? null : item.Slug, stage);
         try
         {
-            pool.Enqueue(run, token, repoAt[..at], task, repoAt[(at + 1)..], Orchestrator.TurnsFor(item.Stage, turns ?? StageTurnSettings.Defaults), Orchestrator.SecondsFor(item.Stage));
+            pool.Enqueue(run, token, repoAt[..at], task, repoAt[(at + 1)..], Orchestrator.TurnsFor(item.Stage, turns ?? StageTurnSettings.Defaults), Orchestrator.SecondsFor(item.Stage), test);
         }
         catch (Exception e)
         {

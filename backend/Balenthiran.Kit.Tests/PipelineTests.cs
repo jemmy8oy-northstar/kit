@@ -4543,6 +4543,97 @@ public class PipelineTests
         Assert.Null(rig.Claim());
     }
 
+    // ---- BEH-ORCH-18 slice 2: a project that names its suite (# kit:test) has it run with no model call ---------
+
+    private static void NameSuite(Rig rig, string line)
+    {
+        var file = Path.Combine(rig.Root, "demo.beh");
+        File.WriteAllText(file, line + "\n" + File.ReadAllText(file));
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_18_a_test_run_of_a_project_with_a_test_line_carries_the_command_and_the_branch_and_commit_its_task_names()
+    {
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        NameSuite(rig, "# kit:test   ./ci.sh --all  ");
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        var claim = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("test", claim.Stage);
+        Assert.Equal(("./ci.sh --all", "kit/work/a", HeadA), (claim.TestCommand, claim.TestBranch, claim.TestSha));
+        // The task still says it all, for a runner older than the command.
+        Assert.Contains("kit/work/a", claim.Task);
+        Assert.Contains(HeadA, claim.Task);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_18_a_test_run_of_a_project_with_no_test_line_carries_no_command()
+    {
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        var claim = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("test", claim.Stage);
+        Assert.Equal((null, null, null), (claim.TestCommand, claim.TestBranch, claim.TestSha));
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_18_a_trains_test_run_with_a_test_line_runs_the_command_on_the_train_branch_at_the_train_head()
+    {
+        var (rig, _) = TrainRig(BuiltSeed("a", 1, "demo", "BEH-B"), BuiltSeed("b", 2, "demo", "BEH-A"));
+        using var _r = rig;
+        NameSuite(rig, "# kit:test make test");
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        var claim = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal(("make test", "kit/train/dev", TrainHead), (claim.TestCommand, claim.TestBranch, claim.TestSha));
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_only_a_test_run_carries_a_command()
+    {
+        using var rig = new Rig("# kit:test make test\n" + Corpus);
+
+        rig.Note("a page that exports the list");
+
+        var claim = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.NotEqual("test", claim.Stage);
+        Assert.Null(claim.TestCommand);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_18_a_ticket_on_an_app_reads_the_test_line_from_its_projects_primary_file()
+    {
+        // demo's primary is "other": the line there names the suite, and one in demo's own file is not read.
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        NameSuite(rig, "# kit:project other\n# kit:test ./not-this.sh");
+        File.WriteAllText(Path.Combine(rig.Root, "other.beh"), "# kit:test ./project-wide.sh\n" + File.ReadAllText(Path.Combine(rig.Root, "other.beh")));
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        Assert.Equal("./project-wide.sh", Assert.IsType<PoolClaim>(rig.Claim()).TestCommand);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_18_a_primary_file_that_cannot_be_read_falls_back_to_the_agents_test_run()
+    {
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        NameSuite(rig, "# kit:project gone");
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        var claim = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("test", claim.Stage);
+        Assert.Null(claim.TestCommand);
+    }
+
     [Fact]
     public async Task BEH_ORCH_18_a_repo_refused_a_train_once_is_asked_again_at_the_next_look()
     {
