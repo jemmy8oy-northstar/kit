@@ -2392,7 +2392,6 @@ behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views
   source defined kit.notes.md#2026-11-15-1247
   review unreviewed
   priority 2
-  pending
   actor engineer
   when opens page:KitProjects
   then sees region:KitNav
@@ -2400,6 +2399,7 @@ behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views
   contract his note (kit.notes.md#2026-11-15-1300): splitting out the projects is his top priority, together with BEH-USERS-12
   contract my assumption: the global header keeps the epic board, the ticket board, Projects and Settings (BEH-NAV-4, kit.beh). Opening a project shows that project's own row of views (its spec, notes, chat, runs, health and its own settings), and every link in that row stays inside the project
   contract my assumption: the global board still shows every project's cards, each labelled with its project, and a project's own board view is the same board filtered to it
+  contract built (by BEH-NAV-4 in kit.beh and BEH-SPACE-5/6, no new code): the top bar holds Epics, Tickets, Projects and Settings only; every page under a project carries its "This project" tab row, and each tab stays inside the project; the all-projects board lists every project's cards, each naming its project, and ?project=<app> is that board filtered to one project and named for it. This card is mapped to the tests that already pin those, in kit-ui.tests.json. Whether to merge this card into BEH-NAV-4 is his call (BEH-NAV-4's reconcile line), so it is kept
 
 behaviour BEH-BOARD-19 "On a wide screen the board uses the width of the window, and no column is narrower than a card can read"
   in FEAT-BOARD

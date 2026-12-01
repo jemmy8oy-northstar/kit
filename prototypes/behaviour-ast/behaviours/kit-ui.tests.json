@@ -552,6 +552,15 @@
   "BEH-NAV-2": [
     { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "puts the links on their own scrolling line on a phone, and hides the tagline (BEH-NAV-2)" }
   ],
+  "BEH-NAV-3": [
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the global top bar on the epic board page holds only the epic board, the ticket board, the projects list and Settings, with no project views in it (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "opening a project shows its views as a tab row beneath the top bar, and the tab for the current page is marked active (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the tab row appears on every page under a project (spec, notes, chat, runs, health, settings), and every tab stays inside that project (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links a card to its behaviour page and names its project" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "with no project picked, lists the cards of every project, not one" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "filters to the selected projects, in the url" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "a board filtered to one project is named for it, and See every project clears the filter" }
+  ],
   "BEH-ACTIVITY-2": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Activity.test.tsx", "title": "links an id the project has to its page and leaves an unknown id as text (BEH-ACTIVITY-2)" }
   ],
