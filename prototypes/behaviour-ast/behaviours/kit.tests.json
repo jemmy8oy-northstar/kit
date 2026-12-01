@@ -787,6 +787,32 @@
       }
     }
   ],
+  "BEH-ADJ-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_an_assumed_behaviour_with_no_owner_approval_merges_and_reports_assumed"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_the_merged_assumed_line_keeps_the_contract_my_assumption_prefix"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_an_owner_behaviour_on_the_same_thing_replaces_the_assumed_line_quietly"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_a_supersession_is_not_reported_as_a_conflict_but_the_same_disagreement_between_owners_still_is"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_an_assumed_behaviour_with_no_owner_behaviour_on_it_is_still_reported_and_not_dropped"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "BEH_ADJ_2_a_merged_assumed_behaviour_stays_unreviewed_so_it_stays_in_the_queue"
+    }
+  ],
   "BEH-UI-1": [
     {
       "file": "backend/Balenthiran.Kit.Tests/RoutesConformanceTests.cs",

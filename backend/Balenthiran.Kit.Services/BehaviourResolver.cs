@@ -29,12 +29,25 @@ public sealed class BehaviourResolver : IBehaviourResolver
                 $"resolve takes the behaviours the parser returned; {b.Id} is a {b.GetType().Name}",
                 nameof(behaviours))).ToList();
 
+        // BEH-ADJ-2: every key an owner defines. Computed before the table is built, so the order of the
+        // files never decides whether an assumed value survives.
+        var owned = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var b in parsed.Where(b => !b.Assumed))
+        {
+            foreach (var p in b.Provides) owned.Add($"{p.Kind}:{p.Name}.{p.Slot}");
+        }
+
         var symbols = new OrderedDictionary<string, Symbol>(StringComparer.Ordinal);
         foreach (var b in parsed)
         {
             foreach (var p in b.Provides)
             {
                 var key = $"{p.Kind}:{p.Name}.{p.Slot}";
+
+                // BEH-ADJ-2: an assumption yields to an owner's definition of the same thing. It is dropped,
+                // not recorded as a challenger, so it is neither kept beside the owner's value nor a conflict.
+                if (b.Assumed && owned.Contains(key)) continue;
+
                 if (!symbols.TryGetValue(key, out var existing))
                 {
                     // `contributors` is a NEW list, but `value` is the provide's own

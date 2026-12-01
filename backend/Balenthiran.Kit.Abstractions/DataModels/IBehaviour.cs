@@ -39,6 +39,9 @@ public interface IBehaviour
     /// <summary>Held on the Backlog and not built (BEH-BOARD-16); a <c>paused</c> line.</summary>
     bool Paused { get; }
 
+    /// <summary>A pipeline agent's guess (BEH-ADJ-2): a <c>contract my assumption:</c> line on a behaviour the owner has not approved.</summary>
+    bool Assumed { get; }
+
     /// <summary>The <c>YYYY-MM-DD</c> in <c>paused until</c> (BEH-BOARD-26); null for a bare <c>paused</c>.</summary>
     string? PausedUntil { get; }
 
