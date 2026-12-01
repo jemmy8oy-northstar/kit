@@ -25,6 +25,7 @@
     <ProjectReference Include="..\Balenthiran.Kit.Database\Balenthiran.Kit.Database.csproj" />
     <ProjectReference Include="..\Balenthiran.Kit.WebApi\Balenthiran.Kit.WebApi.csproj" />
     <ProjectReference Include="..\Balenthiran.Kit.Cli\Balenthiran.Kit.Cli.csproj" />
+    <ProjectReference Include="..\Balenthiran.Kit.Claimer\Balenthiran.Kit.Claimer.csproj" />
   </ItemGroup>
 
 </Project>
