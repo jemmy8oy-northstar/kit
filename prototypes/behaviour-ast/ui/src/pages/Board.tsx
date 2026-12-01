@@ -98,8 +98,6 @@ export default function Board() {
         </p>
       )}
       <BoardViews />
-      {/* BEH-ORCH-16 slice 4: a project's own board leads with its tickets, where Kit asks its questions. */}
-      {selected.length === 1 && <Tickets app={selected[0]} />}
       <p className="muted">
         Every behaviour by where it stands: an inference nobody has adjudicated is proposed; a
         pending one is in the queue, ready to build, unless it is paused (backlog) or waiting on
@@ -150,6 +148,9 @@ export default function Board() {
                 </Button>
               </div>
               <LayerChips layers={layers} onToggle={toggleLayer} />
+              {/* BEH-ORCH-16, last slice: the board leads with the tickets of every project it shows, where Kit asks its
+                  questions; a project's own board shows only its own. */}
+              <Tickets apps={selected.length > 0 ? selected : projects} />
 
               {failed.map((e) => (
                 <Card key={e.summary.app} elevation="flat">

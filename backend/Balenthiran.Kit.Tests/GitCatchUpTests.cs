@@ -40,6 +40,7 @@ public sealed class GitCatchUpTests : IDisposable
 
     private static void Commit(string cwd, string file, string text, string message)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(cwd, file))!);
         File.WriteAllText(Path.Combine(cwd, file), text);
         Git(cwd, "add", file);
         Git(cwd, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message);
@@ -100,6 +101,69 @@ public sealed class GitCatchUpTests : IDisposable
         // No merge in progress and no conflict markers: the next edit commits as if nothing happened.
         Assert.Equal(string.Empty, Git(pod, "status", "--porcelain"));
         Assert.False(File.Exists(Path.Combine(pod, ".git", "MERGE_HEAD")));
+    }
+
+    // BEH-USERS-12: once kit's own spec is in kit's .kit/, Kit writes it through the Contents API straight
+    // onto the remote kit/hosted, so the pod's clone is no longer the branch's only writer.
+    private void CommitElsewhereOnTheEditsBranch(string file, string text, string message)
+    {
+        var api = Path.Combine(root, "api");
+        if (!Directory.Exists(api))
+        {
+            Git(root, "clone", "-q", "--branch", "kit/hosted", bare, api);
+        }
+
+        Git(api, "pull", "-q", "--ff-only", "origin", "kit/hosted");
+        Commit(api, file, text, message);
+        Git(api, "push", "-q", "origin", "HEAD:kit/hosted");
+    }
+
+    [Fact]
+    public void BEH_USERS_12_dev_still_reaches_an_edits_branch_another_writer_moved_on()
+    {
+        CommitElsewhereOnTheEditsBranch(".kit/kit.notes.md", "## a note written through the API\n", "kit: leave a note (kit)");
+        Commit(dev, "kit-ui.beh", "behaviour BEH-2 \"two\"\n", "spec: merged into dev");
+        Git(dev, "push", "-q", "origin", "HEAD:dev");
+
+        var r = Store().CatchUp(pod);
+
+        Assert.True(r.Pushed, r.Reason);
+        Assert.True(GitStore.Git(["--git-dir", bare, "merge-base", "--is-ancestor", Remote("dev"), Remote("kit/hosted")], root).Ok);
+        // The other writer's commit is kept: the clone followed it, it did not push over it.
+        Assert.Contains("kit: leave a note (kit)", Git(root, "--git-dir", bare, "log", "--format=%s", "kit/hosted"));
+        Assert.Equal(Remote("kit/hosted"), Git(pod, "rev-parse", "HEAD"));
+    }
+
+    [Fact]
+    public void BEH_USERS_12_with_nothing_new_on_dev_the_clone_follows_the_edits_branch_and_pushes_nothing()
+    {
+        CommitElsewhereOnTheEditsBranch(".kit/kit.notes.md", "## a note\n", "kit: leave a note (kit)");
+        var remote = Remote("kit/hosted");
+
+        var r = Store().CatchUp(pod);
+
+        Assert.False(r.Committed);
+        Assert.Equal("kit/hosted already has everything on dev", r.Reason);
+        Assert.Equal(remote, Remote("kit/hosted"));
+        Assert.Equal(remote, Git(pod, "rev-parse", "HEAD"));
+    }
+
+    [Fact]
+    public void BEH_USERS_12_a_clone_with_commits_the_remote_lacks_is_left_alone_and_says_so()
+    {
+        CommitElsewhereOnTheEditsBranch(".kit/kit.notes.md", "## a note\n", "kit: leave a note (kit)");
+        Commit(pod, "trial-lend.beh", "behaviour BEH-9 \"unpushed\"\n", "kit: an edit whose push was rejected");
+        Commit(dev, "kit-ui.beh", "behaviour BEH-2 \"two\"\n", "spec");
+        Git(dev, "push", "-q", "origin", "HEAD:dev");
+        var head = Git(pod, "rev-parse", "HEAD");
+        var remote = Remote("kit/hosted");
+
+        var r = Store().CatchUp(pod);
+
+        Assert.False(r.Committed);
+        Assert.StartsWith("kit/hosted moved on origin and the clone cannot fast-forward to it, so it was left as it was", r.Reason);
+        Assert.Equal(head, Git(pod, "rev-parse", "HEAD"));
+        Assert.Equal(remote, Remote("kit/hosted"));
     }
 
     [Fact]
