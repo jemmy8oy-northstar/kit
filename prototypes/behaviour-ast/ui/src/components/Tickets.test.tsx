@@ -57,7 +57,7 @@ function renderTickets(tickets: Ticket[], detail: { features: Feature[]; behavio
   )
   render(
     <MemoryRouter>
-      <Tickets app="alpha" />
+      <Tickets apps={['alpha']} />
     </MemoryRouter>,
   )
 }
