@@ -307,7 +307,7 @@ describe('Pipeline switch (BEH-ORCH-15)', () => {
     expect(s.posted).toEqual([{ path: '/api/projects/snip-it/pipeline', body: { pipeline: true } }])
   })
 
-  it('shows the server reason when the change is refused', async () => {
+  it("shows the server reason when the pipeline switch can't be changed", async () => {
     vi.stubGlobal('fetch', server([james], { status: 403, body: { error: 'not-yours', reason: 'not yours to change' } }, projects).fn)
     render(<SignIn>{projectPage}</SignIn>)
     fireEvent.click(await screen.findByRole('switch', { name: 'snip-it: pipeline' }))
