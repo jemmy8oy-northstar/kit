@@ -1222,3 +1222,9 @@ The pipelines view needs to be streamlined currently it is just so much text. No
 <!-- from: note-button -->
 
 Kit when you click project currently there are massive cards not easy to find the project that you want to get to maybe we could refine this ux
+
+## 2026-12-01 23:08Z
+
+<!-- from: note-button -->
+
+There should be a tab in the projects view which lets you view that projects tixkets
