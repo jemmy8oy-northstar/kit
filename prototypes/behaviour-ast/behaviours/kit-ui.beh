@@ -1280,7 +1280,7 @@ epic EPIC-ONBOARD "Onboard existing projects onto Kit"
 # His note (kit-ui.notes.md#2026-11-06-1804) brought EPIC-ONBOARD into scope, starting with Lovable.
 feature FEAT-ONBOARD-LOVABLE "An app built in Lovable can be brought onto Kit"
   in EPIC-ONBOARD
-  stage problem
+  stage development
 
 behaviour BEH-LOVABLE-1 "A user can onboard an existing app built in Lovable onto Kit"
   in FEAT-ONBOARD-LOVABLE
@@ -1288,15 +1288,31 @@ behaviour BEH-LOVABLE-1 "A user can onboard an existing app built in Lovable ont
   source defined kit-ui.notes.md#2026-11-06-1804
   review approved
   priority 4
-  pending
   actor engineer
   when opens page:KitProjects
   then sees region:KitMain
+  contract my assumption: this card is the entry and the picker of the user's own Lovable repos; writing the first spec from the chosen repo is BEH-LOVABLE-2, so this card is built while onboarding end to end is not
   contract his answer (kit-ui.notes.md#2026-11-15-1250): "Yes. The Lovable app is already in the user's own GitHub through Lovable's GitHub sync, and onboarding starts from that repo."
   contract his note (kit-ui.notes.md#2026-11-06-1804): "EPIC-ONBOARD: drop the 'backlog, out of scope for now' label and bring it into scope. Add a behaviour under it: a user can onboard an existing app built in Lovable onto Kit. Other tech stacks come after, once that works."
   contract my assumption: onboarding starts from the app's GitHub repo, which Lovable syncs to, and Kit writes a first spec of what the app already does as unreviewed cards for the user to approve or deny
   contract my assumption: other stacks wait until a Lovable app has been onboarded end to end
-  contract question, blocks the other five tests: where the onboarding entry leads, how a Lovable repo is told from other repos (no marker in the GitHub data Kit reads today), and whether the first spec is written by reading the repo's code. Default until he answers: the entry opens a picker of his own GitHub repos, a repo counts as Lovable once Lovable's GitHub sync has written to it, and the first spec is unreviewed cards written from the repo's code
+  contract my assumption: a repo is a Lovable repo when one of its 30 most recent commits is by Lovable's GitHub sync bot (GitHub login lovable-dev[bot], id 159125892, or git author name gpt-engineer-app[bot])
+  contract my assumption: a repo is the user's own when its owner is the GitHub account Kit's installation is on, compared without regard to case; a repo owned by anyone else, an organisation included, is refused and never read
+  contract my assumption: a repo that already carries a .beh file is a Kit project and is not offered for onboarding, so a repo is in the projects list or the onboarding list, never both
+  contract question, blocks the other five tests: where the onboarding entry leads, how a Lovable repo is told from other repos (no marker in the GitHub data Kit reads today), and whether the first spec is written by reading the repo's code. Default until he answers: the entry opens a picker of his own GitHub repos, a repo counts as Lovable once Lovable's GitHub sync has written to it, and the first spec is unreviewed cards written from the repo's code. Built on that default; the first-spec half is BEH-LOVABLE-2
+
+behaviour BEH-LOVABLE-2 "Onboarding a Lovable repo writes a first spec of what the app already does, as unreviewed cards"
+  in FEAT-ONBOARD-LOVABLE
+  layer ux
+  source inferred kit-ui.notes.md#2026-11-06-1804
+  review unreviewed
+  priority 4
+  pending
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract my assumption: split from BEH-LOVABLE-1 so its picker could ship; choosing a repo in that picker starts an agent run that reads the repo's code and writes a corpus into the repo's own .kit/ as unreviewed cards, none approved by default
+  contract my assumption: the corpus is written on a branch and offered to the user as a pull request in their repo, never pushed to its default branch
 
 # ═══ EPIC-KIT-USERS, drafted (BEH-EPIC-7) ═════════════════════════════════════
 # His 17:21Z list, split into features by the agent. Every behaviour here is
