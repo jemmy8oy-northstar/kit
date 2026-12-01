@@ -1,6 +1,7 @@
 # Production Kit has a splash page with a register-interest page, served from the preprod cluster for now
 Work-item: beh-splash-1
 Flag: the bundle says nothing on BEH-SPLASH-1 is left, but the owner's last request (kit.notes.md 2026-11-07 14:22Z, www.kitstudio.dev broken) stays open until balenthiran.co.uk#42 merges, and the card's move date of 2026-11-09 has passed with the card still here (level: high)
+Review: escalated — the flag holds: "nothing left" dates from his 2026-11-03 approval, before his 2026-11-07 www.kitstudio.dev request, whose fix (balenthiran.co.uk#40) is built and waits only on him merging the promotion balenthiran.co.uk#42; he needs to decide whether to merge #42 now or say why it is held. Silence: keep BEH-SPLASH-1 open with no new build work, remind him of #42 at the next triage, and close the card once #42 is merged and www.kitstudio.dev serves the splash with no 526.
 Cards:
 - BEH-SPLASH-1
 Notes:
