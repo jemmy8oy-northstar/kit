@@ -23,6 +23,11 @@ Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-ORCH-
 - my assumption: Runs → Now shows a train's test run as stage test with its work item "train: <slug>, <slug>, …", so he can see what is riding on it
 - built, slice 2 (TestDirective, runner/entrypoint.sh): the "# kit:test <command>" line is read from the project's primary file, as kit:pipeline is. A test run of that project (single or train) carries the command, branch and commit in its claim, and the runner runs the command at that commit with no model call and no token or git credential. Exit 0 passes; any other exit is "verdict exit 1", the same red a fix run answers; a SIGKILL or SIGTERM (out of memory, eviction) or the time limit is not a verdict. A runner image older than this ignores the fields and runs the agent's test task, which is unchanged
 - my assumption: Kit's own corpus gets no kit:test line yet, because the runner image has no .NET SDK, so the command would have to install one in every test run. Adding the line (or the SDK to the image) is the next step, and the image is his (packaging, #83)
+Built:
+- BEH_ORCH_18_a_train_test_run_is_shown_as_the_work_item_of_the_tickets_riding_it
+- BEH_ORCH_18_a_restart_forgets_the_train_and_the_next_look_builds_it_again
+- BEH_ORCH_18_a_rider_whose_head_moved_is_refused_and_the_riders_after_it_go_the_single_way
+Whole suite: 2379 C# tests (Release, dotnet test ./backend) and 698 UI tests (vitest) ran and all passed; lint, build and both spec gates (kit, kit-ui) pass too.
 Test plan:
 - BEH-ORCH-18: built private tickets on one repo ride one train, and one test run tests the train (PipelineTests: built_tickets_on_one_private_repo_ride_one_train_and_one_test_run_tests_it)
 - BEH-ORCH-18: the train's test run is told the branch kit/train/<base>, the train head commit, and the pull requests riding (PipelineTests: built_tickets_on_one_private_repo_ride_one_train_and_one_test_run_tests_it, which asserts the branch and head in the claim)

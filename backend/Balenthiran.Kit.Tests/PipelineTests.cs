@@ -4481,6 +4481,9 @@ public class PipelineTests
 
         public List<(string Url, string Sha)> MergedAt { get; } = [];
 
+        // Pull requests whose head moved after the train was built, so GitHub will not merge the commit it rode at.
+        public HashSet<string> Moved { get; } = [];
+
         public Task<IPullRequestMerge> MergeIfGreenAsync(string pullRequestUrl, string? repository, CancellationToken cancellationToken, bool updateFirst = false, string? testedSha = null) =>
             Single.MergeIfGreenAsync(pullRequestUrl, repository, cancellationToken, updateFirst, testedSha);
 
@@ -4495,7 +4498,7 @@ public class PipelineTests
         public Task<string?> MergeAtAsync(string pullRequestUrl, string headSha, CancellationToken cancellationToken)
         {
             MergedAt.Add((pullRequestUrl, headSha));
-            return Task.FromResult<string?>(null);
+            return Task.FromResult<string?>(Moved.Contains(pullRequestUrl) ? "its head moved since the train was built" : null);
         }
 
         public Task<string?> HeadOfAsync(string repository, string branch, CancellationToken cancellationToken) => Task.FromResult<string?>(Base);
@@ -4671,6 +4674,62 @@ public class PipelineTests
         var test = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Equal("test", test.Stage);
         Assert.Contains("kit/train/dev", test.Task);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_18_a_train_test_run_is_shown_as_the_work_item_of_the_tickets_riding_it()
+    {
+        // Runs → Now shows what is riding on the test run, so he can see it without opening the bundles.
+        var (rig, _) = TrainRig(BuiltSeed("a", 1, "demo", "BEH-B"), BuiltSeed("b", 2, "demo", "BEH-A"), BuiltSeed("c", 3, "demo", "BEH-C"));
+        using var _r = rig;
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        var run = Assert.Single(rig.Store.List(), r => r.Stage == "test");
+        Assert.Equal("train: b, a, c", run.WorkItem);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_18_a_restart_forgets_the_train_and_the_next_look_builds_it_again()
+    {
+        var (rig, train) = TrainRig(BuiltSeed("a", 1, "demo", "BEH-B"), BuiltSeed("b", 2, "demo", "BEH-A"));
+        using var _ = rig;
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        Assert.Single(train.Built);
+
+        // Kit restarts: the tickets are kept, but the train and its test run are not (held in memory only).
+        using var restarted = new Rig(PriorityCorpus(), mergeJob: true, tickets: rig.Tickets, merger: train, root: rig.Root);
+        restarted.Pipeline!.Resume();
+        Assert.Null(restarted.Claim());
+
+        await restarted.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        Assert.Equal(2, train.Built.Count);
+        Assert.Contains("kit/train/dev", Assert.IsType<PoolClaim>(restarted.Claim()).Task);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_18_a_rider_whose_head_moved_is_refused_and_the_riders_after_it_go_the_single_way()
+    {
+        var (rig, train) = TrainRig(BuiltSeed("a", 1, "demo", "BEH-B"), BuiltSeed("b", 2, "demo", "BEH-A"), BuiltSeed("c", 3, "demo", "BEH-C"));
+        using var _ = rig;
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        var order = train.Built[0].Pulls;
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
+        train.Moved.Add(order[1]);
+        rig.Merges.Asked.Clear();
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        // The first rider merged at the commit it rode at; the second was refused and the look stopped there, so the
+        // third was never tried through the train.
+        Assert.Equal(order.Take(2).Select(u => (u, TrainMerger.HeadAt(u))).ToList(), train.MergedAt);
+        Assert.Single(train.Built);
+
+        // The riders that did not merge go the single way: the first rider is not asked again, and the second is.
+        Assert.DoesNotContain(order[0], rig.Merges.Asked);
+        Assert.Contains(order[1], rig.Merges.Asked);
+        Assert.DoesNotContain("kit/train/", Assert.IsType<PoolClaim>(rig.Claim()).Task);
     }
 
     [Fact]
