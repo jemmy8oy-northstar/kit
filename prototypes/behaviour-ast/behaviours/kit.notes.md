@@ -1194,3 +1194,13 @@ When definition of done is defined if some features seem out of scope of the epi
 <!-- from: note-button -->
 
 All kit projects need to be migrated to ticket boards and behaviour boards need to be retired. This includes writing tickets that will represent the status of all the remaining open tickets
+
+## 2026-12-01 23:04Z
+
+<!-- from: note-button -->
+
+Let’s streamline the ui the top nav bar doesn’t need to have global epics and tickets necessarily. Maybe instead we can do what GitHub does and have a button for the inbox and a button which opens a menu. Then the menu shows all Epics, All Tickets, Projects, Settings. Maybe the experience is different on bigger screens
+
+Streamline it. Also those two buttons can be inline with the menu.
+
+Then when in a project view the tabs can be inline with the project name, maybe we could even use a menu or a burger to make this better ux in mobile.
