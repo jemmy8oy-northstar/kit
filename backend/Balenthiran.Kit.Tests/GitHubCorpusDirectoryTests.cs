@@ -541,6 +541,8 @@ public sealed class GitHubCorpusDirectoryTests : IDisposable
         var gh = new FakeGitHub(
             FakeGitHub.Json(HttpStatusCode.OK, """[{"type": "file", "name": "gamma.beh", "sha": "g1"}]"""),
             Beh("BEH-G"),
+            // BEH-USERS-12: the second read first asks whether kit/hosted lags dev in gamma's own repository.
+            FakeGitHub.Json(HttpStatusCode.OK, """{"status":"identical"}"""),
             FakeGitHub.Json(HttpStatusCode.OK, """[{"type": "file", "name": "delta.beh", "sha": "d1"}]"""),
             Beh("BEH-D"));
         var clock = new ManualClock();
