@@ -1426,7 +1426,10 @@
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the global top bar on the epic board page holds only the epic board, the ticket board, the projects list and Settings, with no project views in it (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "opening a project shows its views as a tab row beneath the top bar, and the tab for the current page is marked active (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the tab row appears on every page under a project (spec, notes, chat, runs, health, settings), and every tab stays inside that project (BEH-NAV-4)" },
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the project tab row changes only the layout: the project page keeps its heading, its tab row and its behaviours (BEH-NAV-4)" }
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the project tab row changes only the layout: the project page keeps its heading, its tab row and its behaviours (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "scrolls the project tab row sideways only, with no transform that could move it (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "shows the eight tabs in order, with the current page marked, for a signed-in operator with every flag on (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "leaves Runs out for a signed-in non-operator, and the other seven tabs stay in order (BEH-NAV-4, BEH-USERS-9)" }
   ],
   "BEH-TICKET-7": [
     { "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx", "title": "still shows a ticket that names no epic, on the ticket board (BEH-TICKET-7)" },

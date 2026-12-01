@@ -520,10 +520,14 @@ pre {
   text-decoration: none;
 }
 
-/* BEH-SPACE-6: a project's page tabs, GitHub-style; never wrap, scroll sideways on a phone. */
+/* BEH-SPACE-6: a project's page tabs, GitHub-style; never wrap, scroll sideways on a phone.
+ * BEH-NAV-4: the row moves along its own line only. overflow-y is hidden, not left to follow
+ * overflow-x (which would compute it to auto), so a diagonal or vertical wheel cannot shift the tabs. */
 .project-nav {
   flex-wrap: nowrap;
   margin: var(--space-2) 0 var(--space-4);
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .tabs [role='tab'][aria-selected='true'],
