@@ -1,6 +1,7 @@
 # When the bot wakes, it reads how the pipeline did and fixes its weakest stage
 Work-item: beh-orch-6
 Flag: the card's built lines cover the read key and the summed Runs row, but no built line or card covers the bot's fix-the-weakest-stage loop the Context assumptions describe, so it is unclear whether that loop belongs on BEH-ORCH-6 or on a card of its own (level: low)
+Review: agreed — the loop is the card's own title and its last test-plan line already names it as not yet built, so it belongs on BEH-ORCH-6 and the bundle stands; the read key and Runs row are the built groundwork for it
 Cards:
 - BEH-ORCH-6
 Notes:
