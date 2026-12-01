@@ -9,28 +9,22 @@ public enum PipelineStage
     /// <summary>A stronger model checks a flagged stage's bundle (BEH-ORCH-2).</summary>
     Review,
 
-    /// <summary>
-    /// BEH-ORCH-11: adds to a triaged ticket's bundle what a planner needs. Only entered with
-    /// <c>KIT_PIPELINE_JOB_CONTEXT=on</c>, by the context job; otherwise a triaged item goes straight to Spec.
-    /// </summary>
-    Context,
-
     /// <summary>Formalises the cards and plans the tests.</summary>
-    Spec,
+    Design,
 
     /// <summary>Tests first, then code, until they pass.</summary>
-    Build,
+    Implement,
 
     /// <summary>
     /// BEH-ORCH-11, slice 7: a job. Owning it (<c>KIT_PIPELINE_JOB_MERGE=on</c>) moves the merge of a built item's pull
     /// request from <c>MergeReadyAsync</c> to <c>MergeTickAsync</c>. Slice 7b: also the stage of a work item for exactly as
-    /// long as its conflict-resolution run is in flight (it is a built ticket meanwhile), and Build, Done again after.
+    /// long as its conflict-resolution run is in flight (it is a built ticket meanwhile), and Implement, Done again after.
     /// </summary>
     Merge,
 
     /// <summary>
     /// BEH-ORCH-12: the stage of a work item for exactly as long as Kit's own test run of its pull request's head commit is in
-    /// flight (a built ticket meanwhile), and Build, Done again after a pass. Never a queued stage a job takes.
+    /// flight (a built ticket meanwhile), and Implement, Done again after a pass. Never a queued stage a job takes.
     /// </summary>
     Test,
 }
@@ -81,7 +75,7 @@ public static class Orchestrator
 
         if (bundle is null)
         {
-            return item.Stage == PipelineStage.Build ? Next(item, item.Stage) : Stop(item, "the stage left no bundle");
+            return item.Stage == PipelineStage.Implement ? Next(item, item.Stage) : Stop(item, "the stage left no bundle");
         }
 
         return bundle.Flag is not null && bundle.Review is null
@@ -116,15 +110,17 @@ public static class Orchestrator
             ? item with { Status = WorkItemStatus.Running }
             : throw new InvalidOperationException($"only a queued item can start, not one that is {item.Status}");
 
-    /// <summary>The model <paramref name="stage"/> runs on; a review of a low-level <paramref name="flag"/> runs on the cheaper review model (BEH-ORCH-2).</summary>
+    /// <summary>
+    /// The model <paramref name="stage"/> runs on. A review of a low or medium <paramref name="flag"/> runs on the cheaper
+    /// review model, and a high one (or none) on the strongest (BEH-ORCH-2, BEH-ROUTE-3).
+    /// </summary>
     public static string ModelFor(PipelineStage stage, StageModelSettings models, string? flag = null) => stage switch
     {
         PipelineStage.Triage => models.Triage,
-        PipelineStage.Review => FlagLevels.Of(flag) == FlagLevel.Low ? models.ReviewLow ?? StageModels.DefaultReviewLow : models.Review,
-        PipelineStage.Context => models.Context ?? StageModels.DefaultContext,
-        PipelineStage.Spec => models.Spec,
-        PipelineStage.Build => models.Build,
-        PipelineStage.Merge => models.Resolve ?? models.Build,
+        PipelineStage.Review => FlagLevels.Of(flag) is FlagLevel.Low or FlagLevel.Medium ? models.ReviewLow ?? StageModels.DefaultReviewLow : models.Review,
+        PipelineStage.Design => models.Design,
+        PipelineStage.Implement => models.Implement,
+        PipelineStage.Merge => models.Resolve ?? models.Implement,
         PipelineStage.Test => models.Test ?? models.Triage,
         _ => throw new InvalidOperationException($"no model is set for stage {stage}"),
     };
@@ -153,24 +149,22 @@ public static class Orchestrator
     {
         PipelineStage.Triage => turns.Triage,
         PipelineStage.Review => turns.Review,
-        PipelineStage.Context => turns.Context,
-        PipelineStage.Spec => turns.Spec,
-        PipelineStage.Build => turns.Build,
-        PipelineStage.Merge => turns.Resolve ?? turns.Build,
-        PipelineStage.Test => turns.Test ?? turns.Build,
+        PipelineStage.Design => turns.Design,
+        PipelineStage.Implement => turns.Implement,
+        PipelineStage.Merge => turns.Resolve ?? turns.Implement,
+        PipelineStage.Test => turns.Test ?? turns.Implement,
         _ => throw new InvalidOperationException($"no turn limit is set for stage {stage}"),
     };
 
     private static WorkItem Stop(WorkItem item, string because) =>
         item with { Status = WorkItemStatus.Stopped, StoppedBecause = because };
 
-    /// <summary>The item queued for the stage after <paramref name="finished"/>; after Build it is Done on Build.</summary>
+    /// <summary>The item queued for the stage after <paramref name="finished"/>; after Implement it is Done on Implement.</summary>
     private static WorkItem Next(WorkItem item, PipelineStage finished) => finished switch
     {
-        PipelineStage.Triage => item with { Stage = PipelineStage.Spec, Status = WorkItemStatus.Queued, ReviewedStage = null },
-        PipelineStage.Context => item with { Stage = PipelineStage.Spec, Status = WorkItemStatus.Queued, ReviewedStage = null },
-        PipelineStage.Spec => item with { Stage = PipelineStage.Build, Status = WorkItemStatus.Queued, ReviewedStage = null },
-        PipelineStage.Build => item with { Stage = PipelineStage.Build, Status = WorkItemStatus.Done, ReviewedStage = null },
+        PipelineStage.Triage => item with { Stage = PipelineStage.Design, Status = WorkItemStatus.Queued, ReviewedStage = null },
+        PipelineStage.Design => item with { Stage = PipelineStage.Implement, Status = WorkItemStatus.Queued, ReviewedStage = null },
+        PipelineStage.Implement => item with { Stage = PipelineStage.Implement, Status = WorkItemStatus.Done, ReviewedStage = null },
         _ => throw new InvalidOperationException($"nothing follows {finished}"),
     };
 }

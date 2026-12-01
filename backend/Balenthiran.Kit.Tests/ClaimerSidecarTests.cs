@@ -221,7 +221,39 @@ public sealed class ClaimerSidecarTests : IDisposable
         var report = _seen[1];
         Assert.EndsWith("/api/runs/finished", report.Path);
         Assert.Equal("run-tok-1", report.Key);
-        Assert.Equal("{\"status\":\"failed\",\"failure\":\"pod stopped\"}", report.Body);
+        Assert.Equal("{\"status\":\"failed\",\"failure\":\"pod exit 143\"}", report.Body);
+    }
+
+    /// <summary>
+    /// The other side of the seam. The fake Kit above accepts anything, so for months the sidecar sent "pod stopped",
+    /// which the real Kit refuses (400 bad-failure): a dead run held Kit's one slot for its whole 150-minute lease.
+    /// Every reason the sidecar can send must pass Kit's own rule.
+    /// </summary>
+    [Fact]
+    public void Every_reason_the_sidecar_abandons_with_is_one_Kit_accepts()
+    {
+        var src = File.ReadAllText(Path.Combine(RepoLayout.Root, "runner", "claimer.js"));
+        var reasons = System.Text.RegularExpressions.Regex.Matches(src, @"abandon\(""([^""]*)""\)").Select(m => m.Groups[1].Value).ToList();
+
+        Assert.Equal(2, reasons.Count); // the stop handler and the age limit; a new call site must be added here
+        Assert.All(reasons, r => Assert.True(RunnerPoolRoutes.AcceptsFailure(r), $"Kit refuses the failure \"{r}\""));
+        Assert.False(RunnerPoolRoutes.AcceptsFailure("pod stopped"));
+    }
+
+    [Fact]
+    public async Task A_claim_Kit_has_already_ended_is_let_go_and_the_pod_claims_again()
+    {
+        _claims.Enqueue((200, ClaimJson("r1", "run-tok-1")));
+        _claims.Enqueue((200, ClaimJson("r2", "run-tok-2")));
+        StartClaimer(env: "1");
+        await Post("/next");
+        await Task.Delay(1300);
+        _finishedStatus = 409; // Kit failed it as lost already
+
+        var next = await Post("/next");
+
+        Assert.Equal(200, next.Status);
+        Assert.Contains("r2", next.Body);
     }
 
     [Fact]
