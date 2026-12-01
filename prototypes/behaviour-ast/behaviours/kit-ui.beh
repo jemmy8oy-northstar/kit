@@ -1446,6 +1446,7 @@ behaviour BEH-USERS-12 "Each project's spec lives in a hidden .kit/ directory in
   review approved
   priority 2
   pending
+  needs-context "Kit's move waits on your kit#919 (CI reads .kit/). Will you merge it? Once you do, I move Kit's spec the next wake. If you never do, Kit's own spec stays in prototypes/ and this card stays parked; nothing else here is left to build."
   actor engineer
   when opens page:KitProjects
   then sees region:KitMain
