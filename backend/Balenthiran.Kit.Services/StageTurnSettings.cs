@@ -3,9 +3,9 @@ namespace Balenthiran.Kit.Services;
 /// <summary>
 /// kit-ui.beh <c>BEH-ORCH-5</c>: how many turns each pipeline stage's run may take. The limit travels with the run
 /// (the claim's <c>maxTurns</c>), the way its model does. <c>Resolve</c> is the merge job's conflict-resolution run (BEH-ORCH-11,
-/// slice 7b); null is <c>Build</c>. <c>Test</c> is the test run of a private project's pull request (BEH-ORCH-12); null is <c>Build</c> too. A run started by hand carries none and keeps the runner's own 100.
+/// slice 7b); null is <c>Implement</c>. <c>Test</c> is the test run of a private project's pull request (BEH-ORCH-12); null is <c>Implement</c> too. A run started by hand carries none and keeps the runner's own 100.
 /// </summary>
-public sealed record StageTurnSettings(int Triage, int Review, int Spec, int Build, int? Resolve = null, int? Test = null)
+public sealed record StageTurnSettings(int Triage, int Review, int Design, int Implement, int? Resolve = null, int? Test = null)
 {
     /// <summary>
     /// BEH-ORCH-1: was 15. No triage has pushed a bundle since that limit went live (2026-11-07 12:01Z), and pushing
@@ -14,11 +14,11 @@ public sealed record StageTurnSettings(int Triage, int Review, int Spec, int Bui
     public const int DefaultTriage = 30;
 
     public const int DefaultReview = 20;
-    public const int DefaultSpec = 30;
-    public const int DefaultBuild = 100;
+    public const int DefaultDesign = 30;
+    public const int DefaultImplement = 100;
 
     /// <summary>The limits when nothing is set.</summary>
-    public static StageTurnSettings Defaults { get; } = new(DefaultTriage, DefaultReview, DefaultSpec, DefaultBuild);
+    public static StageTurnSettings Defaults { get; } = new(DefaultTriage, DefaultReview, DefaultDesign, DefaultImplement);
 
     /// <summary>
     /// The value of environment variable <paramref name="name"/>: unset or blank is <paramref name="fallback"/>;

@@ -521,7 +521,7 @@ public class OrchestrationStageTests
 
         Assert.Equal("m-low", Orchestrator.ModelFor(PipelineStage.Review, models, "x (level: low)"));
         Assert.Equal("m-review", Orchestrator.ModelFor(PipelineStage.Review, models, "x"));
-        Assert.Equal("m-spec", Orchestrator.ModelFor(PipelineStage.Spec, models, "x (level: low)"));
+        Assert.Equal("m-spec", Orchestrator.ModelFor(PipelineStage.Design, models, "x (level: low)"));
     }
 
     [Fact]
