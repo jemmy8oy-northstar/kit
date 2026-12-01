@@ -28,7 +28,7 @@ public class LovableReposTests
 
         Assert.Equal(["ann-gh/by-git-name", "ann-gh/by-id", "ann-gh/by-login"], found.Select(r => r.FullName).Order(StringComparer.Ordinal));
         var one = found.First(r => r.FullName == "ann-gh/by-login");
-        Assert.Equal(("https://github.example/ann-gh/by-login", "2026-11-01T10:00:00Z"), (one.Url, one.PushedAt));
+        Assert.Equal(("https://github.example/ann-gh/by-login", "2026-11-01T10:00:00Z"), (one.HtmlUrl, one.PushedAt));
         Assert.Contains("/repos/ann-gh/by-login/commits?per_page=30", gh.Requests);
     }
 

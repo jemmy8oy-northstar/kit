@@ -254,7 +254,7 @@ public sealed partial class KitRouter
         {
             // Sync over async, as Commit does: the host has no synchronisation context to deadlock on.
             var found = userProjects.LovableReposAsync(link.Installation, link.Account).GetAwaiter().GetResult();
-            return Json(200, new LovableRepoList { Repos = found.Select(r => new LovableRepo { FullName = r.FullName, Url = r.Url, PushedAt = r.PushedAt }).ToList() });
+            return Json(200, new LovableRepoList { Repos = found.Select(r => new LovableRepo { FullName = r.FullName, HtmlUrl = r.HtmlUrl, PushedAt = r.PushedAt }).ToList() });
         }
         catch (GitHubReadException e)
         {

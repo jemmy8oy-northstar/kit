@@ -44,13 +44,8 @@ describe('EPIC-ONBOARD: the epic is in scope and holds the Lovable feature', () 
   })
 })
 
-// Pending: the bundle's other five BEH-LOVABLE-1 tests need an onboarding entry, a repo
-// source with an ownership check, and a first-spec writer. None exists yet, and the choices
-// are the owner's (see the contract question on BEH-LOVABLE-1 in kit-ui.beh).
+// The entry, the repo source and the ownership rule are built and tested in pages/Projects.test.tsx
+// and LovableReposTests.cs. Pending: the first-spec writer, the next slice.
 describe('BEH-LOVABLE-1: a user can onboard an existing app built in Lovable onto Kit', () => {
-  it.todo('BEH-LOVABLE-1: opening the projects page (KitProjects) shows the onboarding entry in KitMain')
-  it.todo('BEH-LOVABLE-1: the onboarding source is a GitHub repo the user owns; a Lovable export file is not accepted')
-  it.todo('BEH-LOVABLE-1: a repo the user does not own is refused as an onboarding source')
   it.todo('BEH-LOVABLE-1: onboarding produces a first spec of unreviewed cards; none is approved by default')
-  it.todo('BEH-LOVABLE-1: a non-Lovable repo or other tech stack is not offered in this slice')
 })

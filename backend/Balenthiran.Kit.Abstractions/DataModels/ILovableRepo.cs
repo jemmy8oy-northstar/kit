@@ -7,7 +7,7 @@ public interface ILovableRepo
     string FullName { get; }
 
     /// <summary>The repo's page on GitHub.</summary>
-    string Url { get; }
+    string HtmlUrl { get; }
 
     /// <summary>When the repo was last pushed to, as GitHub spells it, or null when GitHub did not say.</summary>
     string? PushedAt { get; }

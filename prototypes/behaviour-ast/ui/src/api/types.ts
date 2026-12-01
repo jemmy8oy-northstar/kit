@@ -67,6 +67,21 @@ export interface GitHubProject {
   corpus: string[]
 }
 
+/** BEH-LOVABLE-1: a repo in the user's own GitHub that Lovable's sync wrote to and that has no `.beh` file yet. */
+export interface LovableRepo {
+  fullName: string
+  /** The repo's page on GitHub. */
+  htmlUrl: string
+  pushedAt?: string
+}
+
+/** The body of `/api/github/lovable-repos`. */
+export interface LovableRepoList {
+  repos: LovableRepo[]
+  /** Present when GitHub could not be read: an empty list would read as "you have no Lovable app". */
+  gitHubError?: string
+}
+
 /** The body of `/api/projects`. */
 export interface ProjectListBody {
   projects: ProjectSummary[]

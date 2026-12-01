@@ -344,6 +344,104 @@ describe('BEH-WELCOME-1: a new user connects their GitHub, then sees their proje
   })
 })
 
+describe('BEH-LOVABLE-1: a user can onboard an existing app built in Lovable onto Kit', () => {
+  const ann = { required: true, signedIn: true, accounts: true, user: 'ann', gitHub: 'ann-gh' } as SessionState
+
+  /** The projects list and the Lovable list answer separately, as the two routes do; every path asked is kept. */
+  function mockRoutes(lovable: unknown) {
+    const asked: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) => {
+        asked.push(path)
+        const body = path.startsWith('/api/github/lovable-repos') ? lovable : { projects: [], gitHub: [] }
+        return { ok: true, status: 200, statusText: 'OK', json: async () => body }
+      }),
+    )
+    return asked
+  }
+
+  const repo = { fullName: 'ann-gh/todo-app', htmlUrl: 'https://github.com/ann-gh/todo-app', pushedAt: '2026-11-01T10:00:00Z' }
+
+  it('BEH-LOVABLE-1: opening the projects page (KitProjects) shows the onboarding entry in KitMain', async () => {
+    const asked = mockRoutes({ repos: [repo] })
+    renderProjects(ann)
+
+    expect(await screen.findByRole('heading', { name: 'Onboard a Lovable app' })).toBeInTheDocument()
+    const link = await screen.findByRole('link', { name: 'ann-gh/todo-app' })
+    expect(link).toHaveAttribute('href', 'https://github.com/ann-gh/todo-app')
+    expect(screen.getByText(/first spec of this app comes next/)).toBeInTheDocument()
+    expect(asked).toContain('/api/github/lovable-repos')
+  })
+
+  it('BEH-LOVABLE-1: with no Lovable repo found, the entry says so and that Lovable\'s GitHub sync must be on', async () => {
+    mockRoutes({ repos: [] })
+    renderProjects(ann)
+
+    expect(await screen.findByText(/No Lovable repo was found/)).toHaveTextContent(/GitHub sync must be on/)
+    expect(screen.queryByRole('list', { name: 'Lovable repo list' })).not.toBeInTheDocument()
+  })
+
+  it('BEH-LOVABLE-1: a GitHub that could not be read is said, never shown as no Lovable repo', async () => {
+    mockRoutes({ repos: [], gitHubError: 'GitHub answered 503 when listing your repositories' })
+    renderProjects(ann)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('GitHub answered 503 when listing your repositories')
+    expect(screen.queryByText(/No Lovable repo was found/)).not.toBeInTheDocument()
+  })
+
+  it('BEH-LOVABLE-1: the onboarding source is a GitHub repo the user owns; a Lovable export file is not accepted', async () => {
+    mockRoutes({ repos: [repo] })
+    const { container } = renderProjects(ann)
+
+    await screen.findByRole('link', { name: 'ann-gh/todo-app' })
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    // The choices are repos, each a link to its repo on github.com; nothing else is offered as a source.
+    const choices = within(screen.getByRole('list', { name: 'Lovable repo list' })).getAllByRole('link')
+    expect(choices.map((a) => a.getAttribute('href'))).toEqual(['https://github.com/ann-gh/todo-app'])
+  })
+
+  it('BEH-LOVABLE-1: a repo the user does not own is refused as an onboarding source', async () => {
+    // The refusal is the server's (xunit: BEH_LOVABLE_1_a_repo_owned_by_someone_else_is_refused_and_never_read):
+    // the owner is the account Kit's installation is on. What the page owns is that it offers no way round it:
+    // it asks one route with no owner or repo in the request, and has no field to type a repo into.
+    const asked = mockRoutes({ repos: [repo] })
+    renderProjects(ann)
+
+    await screen.findByRole('link', { name: 'ann-gh/todo-app' })
+    expect(asked.filter((p) => p.includes('lovable'))).toEqual(['/api/github/lovable-repos'])
+    expect(screen.queryByRole('textbox', { name: /repo/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('other-gh/their-app')).not.toBeInTheDocument()
+  })
+
+  it('BEH-LOVABLE-1: a non-Lovable repo or other tech stack is not offered in this slice', async () => {
+    // The page lists exactly what the Lovable route returned, and not the user's other repos, which the projects route knows.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) => {
+        const body = path.startsWith('/api/github/lovable-repos')
+          ? { repos: [repo] }
+          : { projects: [], gitHub: [{ name: 'plain', fullName: 'ann-gh/plain', url: 'https://github.com/ann-gh/plain', corpus: ['a.beh'] }] }
+        return { ok: true, status: 200, statusText: 'OK', json: async () => body }
+      }),
+    )
+    renderProjects(ann)
+
+    const list = await screen.findByRole('list', { name: 'Lovable repo list' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(list).queryByText('ann-gh/plain')).not.toBeInTheDocument()
+    expect(screen.queryByText(/React|Vue|Angular|Next\.js|Rails/)).not.toBeInTheDocument()
+  })
+
+  it('BEH-LOVABLE-1: the entry is not shown before a GitHub is connected', async () => {
+    mockRoutes({ repos: [repo] })
+    renderProjects({ ...ann, gitHub: undefined })
+
+    expect(await screen.findByTestId('welcome-steps')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Onboard a Lovable app' })).not.toBeInTheDocument()
+  })
+})
+
 describe('BEH-FEAT-4: the three files of kit are one project', () => {
   // The directive is what groups the files; a file without it would be a card of its own.
   const behaviours = path.resolve(process.cwd(), '..', 'behaviours')

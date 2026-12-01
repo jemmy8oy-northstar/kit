@@ -373,7 +373,7 @@ public sealed class UserProjects(HttpClient http, Func<long, IGitHubTokenSource>
         public string? PushedAt { get; init; }
     }
 
-    private sealed record Lovable(string FullName, string Url, string? PushedAt) : ILovableRepo;
+    private sealed record Lovable(string FullName, string HtmlUrl, string? PushedAt) : ILovableRepo;
 
     private sealed record Project(string Name, string FullName, string Url, IReadOnlyList<string> Corpus) : IUserProject;
 }

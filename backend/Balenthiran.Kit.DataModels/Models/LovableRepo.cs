@@ -10,7 +10,7 @@ public sealed class LovableRepo : ILovableRepo
     public required string FullName { get; init; }
 
     [JsonPropertyOrder(2)]
-    public required string Url { get; init; }
+    public required string HtmlUrl { get; init; }
 
     [JsonPropertyOrder(3)]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
