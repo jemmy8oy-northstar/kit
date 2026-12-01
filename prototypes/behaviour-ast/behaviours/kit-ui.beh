@@ -3384,12 +3384,14 @@ behaviour BEH-CHAT-19 "The chat shows the state of the item it is showing him"
   source defined kit.notes.md#2026-11-15-1250
   review unreviewed
   priority 3
-  pending
   actor engineer
   when opens page:KitChat
   then sees region:KitMain
   contract his note (kit.notes.md#2026-11-15-1250): "When in chat you should see the state of the top of stack item that you are being shown"
   contract my assumption: the state is the one the board shows for that item (for example pending, approved, blocked, built), next to its id, and it updates when he answers the item from the chat
+  contract my assumption: the state is the board column's words (Review requested, Proposed, Backlog, Queue, Blocked, In progress, Done, Denied), read with the item's schedule place as the board reads it
+  contract my assumption: he acts on an item in the chat by taking it off the block, so after Approve or Skip the block shows the next item's state and the approved item's new column is not shown there; Undo brings it back with its earlier state
+  contract my assumption: the chat holds only items that are his move, so Queue and Done are labelled from the board's own column titles and never show in the block
 
 # His 2026-11-02 17:47Z note: robustness when specs conflict. Backlog ideas only, in his
 # words: "priority is still getting ready for users". BEH-CONFLICT-3 is built (2026-11-03).

@@ -21,3 +21,14 @@ Test plan:
 - BEH-CHAT-19: Skip to next item shows the label of the next item in hand, not the skipped one.
 - BEH-CHAT-19: with nothing in hand, no state label is shown.
 - BEH-CHAT-19: the state is shown as words, so it reads without colour.
+
+Built:
+- BEH-CHAT-19: with an item in hand, the chat-in-hand block shows its board column as text next to its id (Chat.test.tsx).
+- BEH-CHAT-19: each column is labelled as the board names it, for a review request, a proposed item, a paused one and a needs-context one (Chat.test.tsx).
+- BEH-CHAT-19: a pending item with no schedule place reads Queue, and a built one Done, as the board names them (Chat.test.tsx).
+- BEH-CHAT-19: Approve in the chat brings up the next item with its own label, with no reload (Chat.test.tsx).
+- BEH-CHAT-19: Undo after Approve puts the previous label back (Chat.test.tsx).
+- BEH-CHAT-19: Skip to next item shows the label of the next item in hand, not the skipped one (Chat.test.tsx).
+- BEH-CHAT-19: with nothing in hand, no state label is shown (Chat.test.tsx).
+- BEH-CHAT-19: the state is shown as words, so it reads without colour (Chat.test.tsx).
+Whole suite: 2365 backend tests (dotnet test ./backend) and 708 UI tests (npm test) ran, plus lint, build and both stage-0 gates; all passed.
