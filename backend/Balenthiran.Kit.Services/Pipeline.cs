@@ -152,11 +152,14 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     private readonly Dictionary<(string App, string Slug), int> tries = [];
 
     // BEH-ORCH-19: a block a run made, not a decision: the run failed or was lost, changed nothing, or reported no bundle; or
-    // a test run failed or was lost. Resume tries such a ticket again rather than waiting for a reply. Not a review run's: a
-    // ticket comes back at the state it reached, so its review would not be what ran again. A genuinely red pull request is
-    // tested once more per restart; a built ticket has no other way out of a block (a reply wakes only new, ready, planned).
+    // a test run failed or was lost. Resume tries such a ticket again rather than waiting for a reply. A genuinely red pull
+    // request is tested once more per restart; a built ticket has no other way out of a block (a reply wakes only new, ready,
+    // planned). claude-code-bot#151: a review RUN that failed is retried too (its verdict is never "the review run failed").
+    // The ticket comes back at the state it reached, so its stage runs again and is reviewed again: one more run, where
+    // before it stayed blocked for good. Measured 2026-12-01: four tickets were blocked on 2026-11-25 13:31Z when every run
+    // failed within seconds (an outage before usage limits were told apart), and had stayed blocked since.
     private static readonly System.Text.RegularExpressions.Regex RetryableBlock =
-        new(@"^(the (context|spec|build|design|implement) run (failed|left the bundle unchanged|reported no bundle for its work item)|the project's tests failed at |the test run was lost"
+        new(@"^(the (context|spec|build|design|implement|review) run (failed|left the bundle unchanged|reported no bundle for its work item)|the project's tests failed at |the test run was lost"
             // claude-code-bot#151: a conflict is dev moving under the branch, not a decision; its resolve run may now succeed.
             + @"|the conflict-resolution run failed|its pull request was not merged: (it has a conflict with its base branch|it still conflicts with its base|its base kept moving)"
             // claude-code-bot#151: a red head is a run's to fix, like a conflict.
@@ -168,7 +171,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     // reset. Such a ticket is still planned, so a reply wakes its triage; it waits for that instead. A lost TEST run is
     // still retried: it is capped at 30 minutes, and a built ticket has no reply path out of a block.
     private static readonly System.Text.RegularExpressions.Regex LostEveryTime =
-        new(@"^the (context|spec|build|design|implement) run failed \(lost\), \d+ runs in a row$");
+        new(@"^the (context|spec|build|design|implement|review) run failed \(lost\), \d+ runs in a row$");
 
     /// <summary>BEH-ORCH-19: whether <paramref name="because"/> is a block a run made rather than one that needs a person.</summary>
     public static bool Retryable(string? because) =>
