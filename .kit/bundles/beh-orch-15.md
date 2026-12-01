@@ -1,6 +1,7 @@
 # The pipeline is switched on and off per project, and starts off for every project except kit
 Work-item: beh-orch-15
 Flag: BEH-ORCH-15 is marked pending but its contract says built and PipelineSwitchTests.cs already holds its tests, and Files is empty so there are no files to start from (level: low)
+Review: escalated — the card is marked pending but its own contract says built, and I was told to read no files beyond the bundle (Files is empty), so I could not check whether PipelineSwitchTests.cs and the code exist. He needs to say whether BEH-ORCH-15 is already built (then its status should be fixed to built) or still to build. Silence: treat it as built, mark the card built, build nothing, and only add tests for the two Test plan lines with no named test (the 400/403 refusal and the PipelineTests per-project switch) if a later check finds them missing.
 Cards:
 - BEH-ORCH-15
 Notes:
