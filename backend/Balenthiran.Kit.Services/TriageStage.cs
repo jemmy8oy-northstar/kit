@@ -75,8 +75,10 @@ public static class TriageStage
     /// A note's text as the triage reads it: one left on a card says which, on its own first line, so the text need not
     /// name the card it is about. A note on the project (null card) is its text unchanged.
     /// </summary>
-    public static string OnCard(string? card, string text) =>
-        card is null ? text : $"(Left on card {card}.)\n{text}";
+    public static string OnCard(string? card, string text, string? by = null) =>
+        // BEH-USERS-15: a collaborator's note is never read as the operator's.
+        (by is null ? "" : $"(Left by {by}, a collaborator on this project's repo, not the operator: cite it as {by}'s note, never as his.)\n")
+        + (card is null ? text : $"(Left on card {card}.)\n{text}");
 
     /// <summary>
     /// The task for a triage run of <paramref name="project"/>: notes are (source ref, text) in the order to triage

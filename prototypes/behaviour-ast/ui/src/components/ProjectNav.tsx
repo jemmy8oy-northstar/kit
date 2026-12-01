@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Badge } from '@jemmy8oy-northstar/design-system'
+import { loadTickets } from '../tickets'
 import { useFlags } from './flags'
 import { useSession } from './session'
 import { useReloadableResource } from '../hooks/useResource'
@@ -20,6 +22,8 @@ type Entry = { label: string; to: string; current: boolean; count?: { n: number;
  * (BEH-SPACE-6, BEH-FEAT-6): Features and Questions always; Notes and Schedule; Principles and
  * Architecture only for a project that has principles or decisions (BEH-FEAT-7, BEH-ARCH-1).
  * `open` is the number of open notes, once the project page has read them (BEH-FEAT-7).
+ * BEH-TICKET-9: the Board tab goes once the project's tickets are written, as the ticket board replaces it;
+ * the project page and its spec pages stay. A project whose tickets cannot be read keeps the tab.
  */
 export default function ProjectNav({ app, open }: { app: string; open?: number | null }) {
   const flags = useFlags()
@@ -30,6 +34,19 @@ export default function ProjectNav({ app, open }: { app: string; open?: number |
   const principles = files.some((f) => (f.principles?.length ?? 0) > 0)
   const decisions = files.some((f) => (f.decisions?.length ?? 0) > 0)
   const waiting = files.length ? waitingOn(files) : 0
+  const [migrated, setMigrated] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    loadTickets(app)
+      .then((list) => {
+        if (live) setMigrated((list?.tickets.length ?? 0) > 0)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [app])
 
   const name = encodeURIComponent(app)
   const base = `/projects/${name}`
@@ -47,7 +64,7 @@ export default function ProjectNav({ app, open }: { app: string; open?: number |
     { label: 'Questions', ...page('questions'), count: waiting > 0 ? { n: waiting, tone: 'warning' } : undefined },
     ...(flags.isOn('FEAT-CHAT') ? [{ label: 'Chat', to: `/chat?project=${name}`, current: pathname === '/chat' }] : []),
     ...(flags.isOn('FEAT-INBOX') ? [{ label: 'Inbox', to: `${base}/inbox`, current: pathname === `${base}/inbox` }] : []),
-    ...(flags.isOn('FEAT-BOARD') ? [{ label: 'Board', to: `/board?project=${name}`, current: pathname === '/board' }] : []),
+    ...(flags.isOn('FEAT-BOARD') && !migrated ? [{ label: 'Board', to: `/board?project=${name}`, current: pathname === '/board' }] : []),
     ...(!(session?.accounts && !session.operator)
       ? [{ label: 'Runs', to: `${base}/runs`, current: pathname === `${base}/runs` }]
       : []),

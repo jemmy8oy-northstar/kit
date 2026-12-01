@@ -8,6 +8,10 @@
 # kit:repo jemmy8oy-northstar/kit@dev
 #   BEH-HEALTH-1: where this app's tests live (see kit.beh).
 #
+# kit:drive on
+#   BEH-TICKET-11 (kit#932): with nothing in flight, Kit starts the next approved card of the
+#   first open epic (today EPIC-KIT-USERS), one ticket at a time. Delete the line to turn it off.
+#
 # kit:self-authored
 #   Read by saturation.js, which excludes this corpus from the binding-saturation
 #   study. None of its other three axes is true here: this describes a UI, for
@@ -1761,6 +1765,10 @@ behaviour BEH-ORCH-14 "A run that outlives its time limit fails and frees its ru
   contract my assumption: a kill inside the limit (out of memory) stays a "claude" failure, so Runs does not blame the limit for it; a limit that is not a whole number of seconds above zero refuses the run before the agent starts
   contract measured 2026-11-17 from git: his kit.notes.md notes of 2026-11-16 22:56Z and 22:58Z were not triaged until 07:33Z the next day, 4 minutes after a promotion restarted Kit, while his kit-ui note of 22:56Z was triaged in 21 seconds. That fits a run on the kit project left "not over" all night (Runs was not read, so it is not proven). The runner's own limit cannot end a run whose runner pod has died, because then no report ever comes
   contract my assumption: Kit counts a run's runner lost when the run has not reported 150 minutes after it was handed out, which is past the runner's 6600-second limit and the claimer's two hours. Kit then fails the run with "lost", exactly as if the runner had reported failing, so its project is free and a failed triage retries as usual. The check runs on every runner's claim. A report that arrives afterwards is refused as already over. A run handed out before a restart is not counted, because the restart has already freed its project
+  contract measured 2026-11-30 on production: the runner pod died, so nothing claimed, and the check above (which ran only on a claim) never ran. A build handed out at 19:30Z was still "running" with 0 tokens at 23:50Z, a triage queued since 21:27Z had not started, and Runs, GET /api/pipeline and GET /api/runs all showed a healthy-looking "running" run
+  contract my assumption (claude-code-bot#151, 2026-12-01): a run's HOME and TMPDIR are inside its own directory on the 3Gi /work scratch disk, not the 512Mi /home/runner one. The build and test tasks tell the agent to install what the project needs, and the runner image holds no .NET SDK (about 660MB) and no browser (Playwright's about 960MB). Filling an emptyDir past its size limit evicts the whole pod, which reports nothing, and is the likely end of tab-row-scroll-lock's 12 lost builds. Not proved: no pod events can be read from the bot
+  contract built (runner/entrypoint.sh, RunnerScriptTests.The_agents_home_and_temp_are_on_the_runs_scratch_disk_not_the_small_home_volume): HOME and TMPDIR are set under the run's directory before the clone
+  contract my assumption: a run whose runner is lost is failed with "lost" when Kit is next read, not only when a runner next asks for work: on GET /api/runs, on GET /api/pipeline and at each look of the merge job, which all do what a claim did (RunnerPool.FailLost), and each lost run is failed once however many of them happen at the same moment. No timer is added (BEH-ORCH-3). GET /api/pipeline also says when the runner last asked for work, any ask, even one answered with nothing (runner.lastClaim, null before the first since Kit started), and how many queued runs wait for one (runner.waiting), and Runs says "Runner last asked for work 2h 31m ago" when runs wait and that is longer than the 10-minute lease margin
 
 behaviour BEH-ORCH-15 "The pipeline is switched on and off per project, and starts off for every project except kit"
   in FEAT-AGENT-PIPELINE
@@ -1774,6 +1782,8 @@ behaviour BEH-ORCH-15 "The pipeline is switched on and off per project, and star
   contract his note (kit.notes.md#2026-11-15-1247): "Pipelines are run on projects independently. Pipeline can be switched on and off for individual projects. Let's start with all off but on for kit"
   contract my assumption: today the list is the KIT_PIPELINE_PROJECTS setting, which production sets to kit and kit-ui. This card moves it to a row per project on that project's Settings page, saved in Kit, with KIT_PIPELINE_PROJECTS read once as the starting values
   contract my assumption: "kit" means kit and kit-ui, which both live in the kit repo; every other project starts off
+  contract my assumption: the switch is a # kit:pipeline on|off line in the project's primary file, written from its Settings page like # kit:promote self, so each change is a commit he can see. No line means the starting value: on when KIT_PIPELINE_PROJECTS names the project (or it is unset), else off
+  contract built (PipelineDirective, Pipeline.On, POST /api/projects/{app}/pipeline, ProjectSettings row)
 
 behaviour BEH-ORCH-16 "A ticket is not a spec card: the first agent turns new input into a spec change on a branch and one ticket, and asks its questions on that ticket"
   in FEAT-AGENT-PIPELINE
@@ -1821,7 +1831,7 @@ behaviour BEH-ORCH-17 "Runs shows what each stage is working on now, how long it
   contract his note (kit.notes.md#2026-11-19-1929): "Maybe we can reduce the time to determine that a test run hung, how long does a test run actually take atm"
   contract his ask (claude-code-bot#145, 2026-11-19): "a page which shows what each stage is currently working on and it can show the status of the test run and how long until it gives up"
   contract measured 2026-11-19: kit's whole suite at dev 23562ec took 378 seconds (build 225s, .NET tests 31s, UI unit tests 74s) with a warm package cache. A hung run is caught only by the runner's 6600-second limit or by the 150-minute lease (BEH-ORCH-14), and until this card Runs showed a run still going as just "running"
-  contract my assumption: slice 1. GET /api/runs also serves claims: each run a runner has taken and not yet reported, with claimedAt (when a runner took it, which is when it began to run; a run's started is when it was queued) and lostAt (claimedAt plus the lease). Claims live in memory, as the lease does, so a run taken before Kit last started has none. Runs leads with a "Now" section, shown only while a run is going: each run not over, oldest first, with its stage, project and work item, and either "running N min · counted lost at HH:MM", "overdue: counted lost at the next claim" once past lostAt, "waiting for a runner · N min" while queued, or "running since before Kit last started"
+  contract my assumption: slice 1. GET /api/runs also serves claims: each run a runner has taken and not yet reported, with claimedAt (when a runner took it, which is when it began to run; a run's started is when it was queued) and lostAt (claimedAt plus the lease). Claims live in memory, as the lease does, so a run taken before Kit last started has none. Runs leads with a "Now" section, shown only while a run is going: each run not over, oldest first, with its stage, project and work item, and either "running N min · counted lost at HH:MM", "overdue: counted lost the next time Kit is read" once past lostAt, "waiting for a runner · N min" while queued, or "running since before Kit last started"
   contract my assumption: slice 2. A test run has a time limit of its own, 30 minutes (Orchestrator.TestSeconds), about three times the measured suite plus a cold restore; every other stage keeps the runner's 6600 seconds. The claim carries it as maxSeconds, beside maxTurns, and pool.sh gives it to kit-run as KIT_RUN_MAX_SECONDS, so the runner ends a hung test run at 30 minutes and reports it failed at step "time". A run with its own limit is counted lost 10 minutes after that limit (RunnerPool.LeaseMargin), so 40 minutes for a test run instead of 150; a run without one keeps the 150-minute lease. Each claim on GET /api/runs also carries givesUpAt (claimedAt plus the limit, null with none), and the Now section says "gives up at HH:MM" for such a run. A runner image older than this ignores maxSeconds, so until it is rebuilt a hung test run is still freed at 40 minutes, by the lease
   contract my assumption: built, slices 1 and 2. Which stages besides test should get a shorter limit is decided from what the Now section and Runs show they take
   contract his comment (claude-code-bot#145, 2026-11-19 20:29Z), on a screenshot of Now listing runs "waiting for a runner · 306h" and "running since before Kit last started": "Ok now I need some help digesting this"
@@ -1870,6 +1880,8 @@ behaviour BEH-ORCH-19 "A run that failed, was lost or changed nothing is tried a
   contract my assumption: when Kit starts, a run that has been going since more than a lease before the start is counted lost at once, instead of getting a fresh lease from each restart. Each release restarts Kit, so runs days old stayed "running since before Kit last started" on Runs → Now
   contract built (Pipeline.TryAgain, Pipeline.Retryable, RunnerPool.Forgotten): retries are counted in memory per ticket and reset when a run moves it on
   contract my assumption (claude-code-bot#151): a conflict block is a run's, not a decision, so it is retried at a restart like a failed test: "the conflict-resolution run failed", and a pull request not merged because it has a conflict, still conflicts after a resolve run, or conflicted again after 3. The ticket comes back built, and the merge job gives it a resolve run (BEH-ORCH-11). A red Actions check is still not retried. Kit#868, #878, #881, #889 and #895 were stopped for good before this, as a built ticket has no reply path
+  contract measured 2026-12-01 (claude-code-bot#151): tab-row-scroll-lock's build was lost 10 times from 11-28 to 11-30, in threes. Each restart and each usage-limit reset re-armed its block, and each loss held the project's only live-run slot for a whole 150-minute lease, so every other kit run queued behind it, about 25 hours in all
+  contract my assumption (claude-code-bot#151): a context, spec or build run lost 3 times in a row ("the build run failed (lost), 3 runs in a row") is not tried again at a restart or when the usage limit resets. Its runner died every time, so the ticket's own work is what kills it. It is still planned, so his reply wakes its triage, which is its way out. A test run lost 3 times is still retried, as it is capped at 30 minutes and a built ticket has no reply path
 
 behaviour BEH-ORCH-20 "A runner takes a test or merge run before any other"
   in FEAT-AGENT-PIPELINE
@@ -2114,6 +2126,25 @@ behaviour BEH-USERS-8 "A user sees only their own projects, notes and memory, wh
   contract my assumption: a tester sees only the projects from their own GitHub; none of James's projects, proposed ones included, unless they are a contributor on that repo (BEH-USERS-2)
   contract my assumption: a user's proposed project, before it has a repo, is kept in Kit's database against that user and shown only to them; when they create the repo (BEH-USERS-3) it becomes a normal project and the database row is dropped
   contract built: kit#431 put every write behind one check of whose session it is and emptied a user's project list and activity; this change pins every write route and the read by URL in tests. Every corpus Kit serves today lives in the public kit repo, so no project is private yet; the owner-only read arrives with a user's own repos (FEAT-USER-REPOS)
+  contract my assumption: the "unless they are a contributor" exception above is built as BEH-USERS-15
+
+behaviour BEH-USERS-15 "A test user who is a collaborator on one of the operator's project repos can open that project, leave notes, approve or deny its cards, and reply on its tickets"
+  in FEAT-USER-ISOLATION
+  source inferred kit-ui.beh#BEH-USERS-8
+  review unreviewed
+  priority 1
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract his ask (kit#930, 2026-11-29): share one of his repos with a tester and have his pipeline work it on his subscription; his answer (2026-11-30): "The project for the tester is holiday planner"
+  contract my assumption: a project is shared with a test user when it lives in its own repo (BEH-USERS-12) and GitHub says the account they connected (BEH-USERS-1) is a collaborator on that repo, asked with his App installation; Kit keeps no list of its own, so adding or removing the collaborator on GitHub is the switch
+  contract my assumption: a shared project is in their Projects list and every per-project read works for them as for him (the project, notes, pending edits, schedule, history, tickets); his projects that live only in the kit repo are never shared
+  contract my assumption: of the writes, they may leave a note, a behaviour request or a bell, approve or deny a card, and reply on a ticket; resolving a decision, dismissing a note, pausing, reprioritising, adding, removing or retitling a card, promotion and every setting stay his
+  contract my assumption: everything they write is signed with their GitHub login: a note carries a "by" line under its heading, the triage agent is told it is not his, a card's review line and the commit say "(by <login>, a collaborator)", and a ticket reply's author is "<login> (a collaborator)", which can never read as Kit's own author name
+  contract my assumption: GitHub counts an org member who reaches the repo through the org's base permission or a team as a collaborator, so on an org repo that is everyone in the org who can see it
+  contract my assumption: GitHub's answer is kept for 5 minutes, so someone removed from the repo loses the project within that time; a GitHub that cannot be asked shares nothing
+  contract my assumption: their notes and replies start his pipeline as his do, on his subscription, because that is the point of his ask; this is not BEH-USERS-9 (their own agent)
+  contract his words (kit#931, 2026-11-30): "can you record this as temporary for testing, in the future I think we should not give collaborators access via my subscription, instead everyone needs to pay and it goes via the api". So a collaborator's work running on his subscription is temporary, for testing only; the lasting route is each user paying for their own runs through the API (BEH-USERS-9)
 
 # His note of 2026-10-19 19:33Z: a "nudge", maybe a bell ("fits in with the cat theme"),
 # comments under items, and a floating button for notes. Captured, not scheduled.

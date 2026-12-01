@@ -335,6 +335,28 @@ describe('Runs', () => {
     expect(screen.queryByText(/Paused: usage limit/)).not.toBeInTheDocument()
   })
 
+  it('BEH-ORCH-14 says when the runner last asked for work once runs have waited longer than the lease margin, and nothing while it is recent', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-30T23:50:00Z'))
+    mockBoth({ capUsd: 5, runs: [] }, { on: true, items: [], runner: { lastClaim: '2026-11-30T21:19:00Z', waiting: 1 } })
+    renderRuns()
+
+    expect(await screen.findByText('Runner last asked for work 2h 31m ago')).toBeInTheDocument()
+    cleanup()
+
+    mockBoth({ capUsd: 5, runs: [] }, { on: true, items: [], runner: { lastClaim: '2026-11-30T23:48:00Z', waiting: 1 } })
+    renderRuns()
+    await screen.findByText('No work items since Kit last started.')
+    expect(screen.queryByText(/Runner last asked/)).not.toBeInTheDocument()
+    cleanup()
+
+    mockBoth({ capUsd: 5, runs: [] }, { on: true, items: [], runner: { lastClaim: '2026-11-30T21:19:00Z', waiting: 0 } })
+    renderRuns()
+    await screen.findByText('No work items since Kit last started.')
+    expect(screen.queryByText(/Runner last asked/)).not.toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
   it('BEH-ORCH-17 shows each run still going: how long it has run and when it counts as lost, or how long it has waited', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-19T19:30:00Z'))

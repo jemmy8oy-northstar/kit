@@ -448,6 +448,12 @@
     { "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs", "title": "A_user_cannot_read_one_of_his_projects_by_its_url" },
     { "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs", "title": "A_signed_token_names_its_user_and_a_pre_accounts_token_is_his" }
   ],
+  "BEH-USERS-15": [
+    { "file": "backend/Balenthiran.Kit.Tests/SharedProjectsTests.cs", "title": "BEH_USERS_15_a_collaborator_lists_and_reads_the_shared_project_and_nothing_else_of_his" },
+    { "file": "backend/Balenthiran.Kit.Tests/SharedProjectsTests.cs", "title": "BEH_USERS_15_someone_who_is_not_a_collaborator_is_refused_as_before" },
+    { "file": "backend/Balenthiran.Kit.Tests/SharedProjectsTests.cs", "title": "BEH_USERS_15_a_collaborators_note_is_signed_with_their_login_in_the_file_and_the_commit" },
+    { "file": "backend/Balenthiran.Kit.Tests/SharedProjectsTests.cs", "title": "BEH_USERS_15_every_other_write_to_a_shared_project_stays_the_operators" }
+  ],
   "BEH-USERS-14": [
     { "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs", "title": "BEH_USERS_14_no_sign_up_route_exists_and_a_sign_up_request_is_not_found" },
     { "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs", "title": "A_wrong_password_and_an_unknown_user_answer_alike" }
@@ -1067,7 +1073,11 @@
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_14_An_agent_that_ignores_the_stop_signal_is_killed_and_still_fails_at_the_time_step" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_14_A_process_the_agent_left_running_is_killed_when_the_agent_ends" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_14_An_agent_killed_inside_the_limit_is_a_claude_failure_not_a_timeout" },
-    { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_14_A_limit_that_is_not_a_whole_number_of_seconds_refuses_the_run_before_the_agent_starts" }
+    { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_14_A_limit_that_is_not_a_whole_number_of_seconds_refuses_the_run_before_the_agent_starts" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_14_A_lost_run_is_failed_when_Kit_is_read_with_no_claim_and_its_project_is_freed" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_14_The_merge_jobs_look_also_fails_a_lost_run_with_no_claim" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_14_The_pipeline_says_when_the_runner_last_asked_for_work_and_how_many_runs_wait" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-14 says when the runner last asked for work once runs have waited longer than the lease margin, and nothing while it is recent" }
   ],
   "BEH-ORCH-4": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_4_with_the_switch_off_a_scheduled_card_is_not_queued" },

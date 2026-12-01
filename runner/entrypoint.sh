@@ -230,6 +230,14 @@ export GIT_CONFIG_VALUE_0="!$helper"
 
 work="$(mktemp -d "$scratch/run.XXXXXX")"
 
+# claude-code-bot#151: the agent's home and temp live on the run's scratch disk, not on /home/runner. The tasks tell
+# the agent to install what the project needs, and a .NET SDK (~660MB) or Playwright's browsers (~960MB) land under
+# HOME. /home/runner is a 512Mi emptyDir and /work a 3Gi one, and going past an emptyDir's sizeLimit evicts the
+# whole pod (the likely end of tab-row-scroll-lock's 12 lost builds, 11-28 to 12-01): nothing reports, and Kit counts
+# the run lost only when its lease runs out. Both go with the run's own directory when it ends. Set after the credential helper, which needs nothing from HOME.
+export HOME="$work/home" TMPDIR="$work/tmp"
+mkdir -p "$HOME" "$TMPDIR"
+
 step=clone
 echo "kit-run[$KIT_RUN_ID]: cloning $KIT_REPO"
 git clone --quiet "https://github.com/${KIT_REPO}.git" "$work/repo"
