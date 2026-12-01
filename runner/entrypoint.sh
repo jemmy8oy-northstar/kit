@@ -299,7 +299,8 @@ if [ "${KIT_STAGE:-}" = test ] && [ -n "${KIT_TEST_COMMAND:-}" ]; then
     exit 124
   fi
   # Killed by a signal (out of memory, say) says nothing about the tests, so it is not the red verdict a fix run answers.
-  if [ "$status" -gt 128 ]; then
+  # Only SIGKILL (the OOM killer's) and SIGTERM (eviction) count: a suite may itself exit 255 or 130 on a failure, and that is red.
+  if [ "$status" -eq 137 ] || [ "$status" -eq 143 ]; then
     step=suite
     echo "kit-run[$KIT_RUN_ID]: the test command was killed (exit $status)" >&2
     exit "$status"

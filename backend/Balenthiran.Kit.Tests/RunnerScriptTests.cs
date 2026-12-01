@@ -1057,6 +1057,19 @@ public class RunnerScriptTests
         Assert.Equal("suite exit 137\n", s.Failure);
     }
 
+    [Theory]
+    [InlineData(255)]
+    [InlineData(130)]
+    public void BEH_ORCH_18_a_suite_that_exits_high_on_its_own_is_a_red_verdict_not_a_kill(int code)
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "exit " + code);
+
+        Assert.Equal(1, s.Ran.Status);
+        Assert.Equal("verdict exit 1\n", s.Failure);
+    }
+
     [Fact]
     public void BEH_ORCH_18_a_command_that_outlives_the_limit_fails_at_the_time_step()
     {
