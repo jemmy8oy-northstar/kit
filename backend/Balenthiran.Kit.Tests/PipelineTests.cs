@@ -33,7 +33,7 @@ public class PipelineTests
         private readonly string root;
         private readonly bool owned;
 
-        public Rig(string corpus = Corpus, bool on = true, IReadOnlySet<string>? projects = null, bool canOpenPulls = true, StageTurnSettings? turns = null, bool scheduled = false, string? schedule = null, ITriagedNoteStore? sorted = null, string? root = null, bool merge = false, TimeProvider? clock = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false, bool mergeJob = false, IPullRequestMerger? merger = null, int runRetries = 0)
+        public Rig(string corpus = Corpus, bool on = true, IReadOnlySet<string>? projects = null, bool canOpenPulls = true, StageTurnSettings? turns = null, bool scheduled = false, string? schedule = null, ITriagedNoteStore? sorted = null, string? root = null, bool merge = false, TimeProvider? clock = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false, bool mergeJob = false, IPullRequestMerger? merger = null, int runRetries = 0, MemoryAgentRunStore? store = null)
         {
             owned = root is null;
             Tickets = tickets ?? new MemoryTicketStore();
@@ -46,7 +46,7 @@ public class PipelineTests
                 File.WriteAllText(Path.Combine(root, "demo.schedule"), schedule);
             }
 
-            Store = new MemoryAgentRunStore();
+            Store = store ?? new MemoryAgentRunStore();
             Pool = new RunnerPool(Store, clock);
             var corpora = new CorpusDirectory(root, root);
             var viewer = new ProjectViewer(corpora, new CorpusParser(), new BehaviourResolver(), new TestGenerator(), new ProjectReporter());
@@ -103,8 +103,9 @@ public class PipelineTests
 
         // Kit restarting: the same files and the same triaged-notes store, but a new pool, run store and pipeline,
         // so everything kept in memory is gone. Disposing the restarted rig leaves the files to this one. Tickets
-        // are kept only when asked for (BEH-ORCH-11), so the BEH-ORCH-8 restarts above them are as they were.
-        public Rig Restart(ITriagedNoteStore? sorted = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false) => new(sorted: sorted ?? Sorted, root: root, tickets: tickets, planJob: planJob, buildJob: buildJob);
+        // are kept only when asked for (BEH-ORCH-11), so the BEH-ORCH-8 restarts above them are as they were; so are
+        // the runs, which Kit keeps in its database (claude-code-bot#151).
+        public Rig Restart(ITriagedNoteStore? sorted = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false, MemoryAgentRunStore? store = null) => new(sorted: sorted ?? Sorted, root: root, tickets: tickets, planJob: planJob, buildJob: buildJob, store: store);
 
         // The stages a job owns, from the switches (BEH-ORCH-11).
         private static IReadOnlySet<PipelineStage> Jobs(bool plan, bool build, bool mergeJob) =>
@@ -2465,6 +2466,59 @@ public class PipelineTests
         var build = Assert.IsType<PoolClaim>(restarted.Claim());
         Assert.Contains("You are the implement stage for project \"demo\"", build.Task);
         Assert.Contains("- BEH-A: the list is sorted by date", build.Task);
+    }
+
+    [Fact]
+    public void After_a_restart_a_build_run_still_going_is_the_items_run_and_is_not_started_again()
+    {
+        using var rig = new Rig();
+        var build = Specced(rig);
+
+        // A release while the build runs: the runner pod is not restarted with Kit, so the run reports to the new Kit.
+        using var restarted = rig.Restart(tickets: rig.Tickets, store: rig.Store);
+        restarted.Pipeline!.Resume();
+
+        Assert.Null(restarted.Claim());
+        var running = Assert.Single(restarted.Pipeline.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Running), (running.Stage, running.Status));
+
+        Assert.Equal(200, restarted.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting") }).Status);
+
+        var item = Assert.Single(restarted.Pipeline.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, "https://github.com/someone/demo/pull/7"), (item.Stage, item.Status, item.PullRequest));
+        Assert.Single(restarted.Pulls.Asked);
+        Assert.Single(restarted.Store.List(), r => r.Stage == "implement");
+    }
+
+    [Fact]
+    public void After_a_restart_a_design_run_still_going_is_the_items_run_and_its_report_starts_the_build()
+    {
+        using var rig = new Rig();
+        var design = Triaged(rig);
+
+        using var restarted = rig.Restart(tickets: rig.Tickets, store: rig.Store);
+        restarted.Pipeline!.Resume();
+        Assert.Null(restarted.Claim());
+
+        Assert.Equal(200, restarted.FinishWith(design, new { slug = "list-sorting", text = Specced("list-sorting") }).Status);
+
+        Assert.Contains("You are the implement stage", Assert.IsType<PoolClaim>(restarted.Claim()).Task);
+        Assert.Single(restarted.Store.List(), r => r.Stage == "design");
+    }
+
+    [Fact]
+    public void After_a_restart_a_build_run_that_had_already_ended_is_built_again()
+    {
+        using var rig = new Rig();
+        Specced(rig);
+        // Over in the store, but the old Kit went before its pipeline moved on: nothing to adopt, so the stage runs again.
+        rig.Store.SetStatus(rig.Store.List().Single(r => r.Stage == "implement").Id, AgentRunStatus.Failed, DateTimeOffset.UtcNow, "lost");
+
+        using var restarted = rig.Restart(tickets: rig.Tickets, store: rig.Store);
+        restarted.Pipeline!.Resume();
+
+        Assert.Contains("You are the implement stage", Assert.IsType<PoolClaim>(restarted.Claim()).Task);
+        Assert.Equal(2, restarted.Store.List().Count(r => r.Stage == "implement"));
     }
 
     [Fact]
