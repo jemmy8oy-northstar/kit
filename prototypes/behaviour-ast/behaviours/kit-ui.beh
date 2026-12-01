@@ -1280,7 +1280,7 @@ epic EPIC-ONBOARD "Onboard existing projects onto Kit"
 # His note (kit-ui.notes.md#2026-11-06-1804) brought EPIC-ONBOARD into scope, starting with Lovable.
 feature FEAT-ONBOARD-LOVABLE "An app built in Lovable can be brought onto Kit"
   in EPIC-ONBOARD
-  stage problem
+  stage development
 
 behaviour BEH-LOVABLE-1 "A user can onboard an existing app built in Lovable onto Kit"
   in FEAT-ONBOARD-LOVABLE
