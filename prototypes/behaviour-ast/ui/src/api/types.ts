@@ -149,6 +149,8 @@ export interface ProjectSummary {
    * for the default, build anyway.
    */
   onConflict?: 'ask' | 'wait'
+  /** BEH-ORCH-13: how often a stronger model reviews this project's pipeline; absent when off. */
+  reviewCadence?: 'daily' | 'every-two-days' | 'weekly'
   /**
    * `"goals"` or `"architecture"` when the project says how involved its user is (BEH-ARCH-3): its
    * primary file carries `# kit:depth goals|architecture`. Absent, never null, for the default, behaviours.
@@ -158,6 +160,9 @@ export interface ProjectSummary {
 
 /** How involved the user chooses to be (BEH-ARCH-3). `behaviours` is the default and is no line. */
 export type DepthMode = 'goals' | 'behaviours' | 'architecture'
+
+/** How often a stronger model reviews a project's pipeline (BEH-ORCH-13); `off` is the default. */
+export type ReviewCadence = 'off' | 'daily' | 'every-two-days' | 'weekly'
 
 /** What the agent does when two specs conflict (BEH-CONFLICT-2). `build` is the default and is no line. */
 export type ConflictMode = 'build' | 'ask' | 'wait'

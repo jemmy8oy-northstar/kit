@@ -914,6 +914,14 @@
     { "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs", "title": "Reading_a_users_files_fetches_only_the_wanted_blobs_and_each_sha_once" },
     { "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs", "title": "A_file_read_that_times_out_or_a_repo_with_too_many_files_is_a_read_failure_not_a_crash" }
   ],
+  "BEH-ORCH-13": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx", "title": "BEH-ORCH-13: opening the settings page (KitSettings) shows the scheduled review row in KitMain, with this project's own cadence, off for a new project" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx", "title": "BEH-ORCH-13: choosing a cadence posts it for that project alone, and says so" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_a_project_with_no_review_line_is_off_and_starts_no_review" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_a_due_project_gets_one_review_run_on_the_stronger_model_and_not_another_within_its_period" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_the_review_task_asks_for_notes_and_changes_no_code" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_the_cadence_is_set_per_project_and_every_project_starts_off" }
+  ],
   "BEH-LOVABLE-1": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: opening the projects page (KitProjects) shows the onboarding entry in KitMain" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: with no Lovable repo found, the entry says so and that Lovable's GitHub sync must be on" },
