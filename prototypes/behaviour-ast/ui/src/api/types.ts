@@ -748,6 +748,15 @@ export interface PipelineItemList {
   items: PipelineItem[]
   /** BEH-ORCH-21: "Paused: usage limit, resumes 13:00Z" while no run starts for the usage limit. */
   paused?: string | null
+  /** BEH-ORCH-14: when the runner last asked for work, and how many queued runs wait for it. */
+  runner?: RunnerStatus
+}
+
+/** The runner pool's state on `GET /api/pipeline` (BEH-ORCH-14). */
+export interface RunnerStatus {
+  /** ISO 8601 UTC: the last ask for work since Kit started, even one answered with nothing; null before the first. */
+  lastClaim: string | null
+  waiting: number
 }
 
 /** One comment on a ticket (BEH-ORCH-16): a question, a block reason, or a reply. */

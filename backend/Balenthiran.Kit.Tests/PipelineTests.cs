@@ -299,6 +299,74 @@ public class PipelineTests
         Assert.Contains("the list should sort by date", retry.Task);
     }
 
+    [Theory]
+    [InlineData("/api/pipeline")]
+    [InlineData("/api/runs")]
+    public void BEH_ORCH_14_A_lost_run_is_failed_when_Kit_is_read_with_no_claim_and_its_project_is_freed(string route)
+    {
+        // 2026-11-30: the runner pod died, so nothing ever claimed, and a run past its lease stayed "running" for hours.
+        var clock = new Ticking();
+        using var rig = new Rig(clock: clock);
+        rig.Note("the list should sort by date");
+        var lost = Assert.IsType<PoolClaim>(rig.Claim());
+
+        clock.Advance(RunnerPool.Lease - TimeSpan.FromMinutes(1));
+        Assert.Equal(200, rig.Router.Route("GET", route).Status);
+        Assert.Equal(AgentRunStatus.Running, rig.Store.List().Single(r => r.Id == lost.Id).Status);
+
+        // No runner asks for work from here on: only Kit is read.
+        clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(200, rig.Router.Route("GET", route).Status);
+        var run = rig.Store.List().Single(r => r.Id == lost.Id);
+        Assert.Equal((AgentRunStatus.Failed, RunnerPool.LostFailure), (run.Status, run.Failure));
+        Assert.Equal(409, rig.Routes.Finished(lost.Token, Json(new { status = "finished" })).Status);
+        Assert.Empty(rig.Pool.Lost());
+
+        // Its work item was told, so the failed triage retries and its project is free to run it.
+        clock.Advance(Pipeline.RetryAfter);
+        var retry = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.NotEqual(lost.Id, retry.Id);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_14_The_merge_jobs_look_also_fails_a_lost_run_with_no_claim()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(clock: clock);
+        rig.Note("the list should sort by date");
+        var lost = Assert.IsType<PoolClaim>(rig.Claim());
+
+        clock.Advance(RunnerPool.Lease + TimeSpan.FromMinutes(1));
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        var run = rig.Store.List().Single(r => r.Id == lost.Id);
+        Assert.Equal((AgentRunStatus.Failed, RunnerPool.LostFailure), (run.Status, run.Failure));
+    }
+
+    [Fact]
+    public void BEH_ORCH_14_The_pipeline_says_when_the_runner_last_asked_for_work_and_how_many_runs_wait()
+    {
+        var clock = new Ticking();
+        using var rig = new Rig(clock: clock);
+        rig.Note("the list should sort by date");
+        var before = Assert.IsType<PipelineItemList>(rig.Router.Route("GET", "/api/pipeline").Body).Runner;
+        Assert.Null(before.LastClaim);
+        Assert.Equal(1, before.Waiting);
+
+        // An ask answered with nothing waiting still counts: it shows the runner is alive.
+        Assert.IsType<PoolClaim>(rig.Claim());
+        clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Null(rig.Claim());
+        var after = Assert.IsType<PipelineItemList>(rig.Router.Route("GET", "/api/pipeline").Body).Runner;
+        Assert.Equal(clock.GetUtcNow(), after.LastClaim);
+        Assert.Equal(0, after.Waiting);
+        var wire = JsonSerializer.Serialize(rig.Router.Route("GET", "/api/pipeline").Body, typeof(PipelineItemList), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.Contains("\"runner\":{\"lastClaim\":\"2026-11-07T12:05:00+00:00\",\"waiting\":0}", wire);
+
+        clock.Advance(TimeSpan.FromHours(2));
+        Assert.Equal(clock.GetUtcNow() - TimeSpan.FromHours(2), Assert.IsType<PipelineItemList>(rig.Router.Route("GET", "/api/pipeline").Body).Runner.LastClaim);
+    }
+
     [Fact]
     public void BEH_ORCH_17_The_runs_list_says_when_a_runner_took_each_run_still_going_and_when_it_counts_as_lost()
     {

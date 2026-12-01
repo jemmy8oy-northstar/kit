@@ -51,7 +51,33 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
     private readonly DateTimeOffset bornAt = (clock ?? TimeProvider.System).GetUtcNow();
     private readonly HashSet<string> adopted = new(StringComparer.Ordinal);
     private bool lookedForForgotten;
+    private DateTimeOffset? lastClaim;
     private TaskCompletionSource signal = NewSignal();
+
+    /// <summary>
+    /// BEH-ORCH-14: when a runner last asked this pool for work, any ask, even one answered with nothing; null until the
+    /// first since Kit started. Memory only. A pool nobody has asked for a lease's worth of time has no runner to lose
+    /// a run to, which is what Runs shows.
+    /// </summary>
+    public DateTimeOffset? LastClaim
+    {
+        get
+        {
+            lock (gate)
+            {
+                return lastClaim;
+            }
+        }
+    }
+
+    /// <summary>BEH-ORCH-14: how many queued runs wait in this pool for a runner to take them.</summary>
+    public int Waiting()
+    {
+        lock (gate)
+        {
+            return queue.Count(i => Find(i.RunId) is { Status: AgentRunStatus.Queued });
+        }
+    }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -97,6 +123,7 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
         lock (gate)
         {
             changed = signal.Task;
+            lastClaim = Now;
         }
 
         if (TryClaim() is { } now)
@@ -301,6 +328,54 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
             }
 
             return before.Where(r => r.Status == AgentRunStatus.Queued && queue.All(i => i.RunId != r.Id)).Select(r => r.Id).ToList();
+        }
+    }
+
+    /// <summary>
+    /// BEH-ORCH-14: fails each run whose runner is lost (<see cref="Lost"/>) as if it had reported failing, so its project
+    /// is free for the next run. Done on every claim, and also whenever Kit is read (the runs list, the pipeline, the
+    /// merge job's look): with the runner pod dead nothing claims, and a lost run would otherwise stay "running" for
+    /// ever. A report that comes after all is then refused as already over. A run the store would not fail goes back to
+    /// the pool, so the next call tries it again; one failure never stops the rest. Each lost run is given out once
+    /// (<see cref="Lost"/> takes it under the lock), so two callers at once cannot both fail it.
+    /// BEH-ORCH-17: the first call also fails the runs a restart left queued (<see cref="Forgotten"/>).
+    /// </summary>
+    /// <param name="pipeline">Told of each failed run so its work item moves on (BEH-ORCH-3); null when <c>KIT_PIPELINE</c> is off.</param>
+    public void FailLost(Pipeline? pipeline)
+    {
+        IReadOnlyList<string> forgotten = [];
+        try
+        {
+            forgotten = Forgotten();
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: looking for the runs a restart forgot threw {e.GetType().Name}");
+        }
+
+        foreach (var id in forgotten.Concat(Lost()))
+        {
+            try
+            {
+                store.SetStatus(id, AgentRunStatus.Failed, Now, LostFailure);
+            }
+            catch (Exception e)
+            {
+                // The type only, as StartRun logs it.
+                Console.Error.WriteLine($"kit: failing a lost run threw {e.GetType().Name}");
+                StillLost(id);
+                continue;
+            }
+
+            Signal();
+            try
+            {
+                pipeline?.RunEnded(id, false, failure: LostFailure);
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"kit: ending a lost run's work item threw {e.GetType().Name}");
+            }
         }
     }
 

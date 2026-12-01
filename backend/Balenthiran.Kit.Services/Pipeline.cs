@@ -1068,6 +1068,8 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     /// </summary>
     public async Task MergeTickAsync(CancellationToken cancellationToken)
     {
+        // BEH-ORCH-14: with its runner dead nothing claims, so this look frees a lost run's project before it waits on it.
+        pool.FailLost(this);
         if (jobs?.Contains(PipelineStage.Merge) != true)
         {
             return;
