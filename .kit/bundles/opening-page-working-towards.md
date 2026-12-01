@@ -1,6 +1,7 @@
 # Opening page shows the projects page with Working towards first
 Work-item: opening-page-working-towards
 Flag: the note does not say which card the opening page belongs to, and "the current projects page" plus "first thing that shows" could mean the projects list or each project's own lead; I read it as the projects page opens first and each project leads with Working towards (level: high)
+Review: agreed — the reading stands: the note asks for the projects page as the opening page (BEH-NAV-1) and for "Working towards: {epic}" first on each project there (BEH-NARR-1), and Projects.tsx already lists projects one per row, so both contracts fit; both are written as unreviewed assumptions the user can deny. The 2026-11-24 22:46Z entry is not in kit.notes.md on this branch or main, so the quote in Context could not be checked against the note itself
 Cards:
 - BEH-NAV-1
 - BEH-NARR-1
