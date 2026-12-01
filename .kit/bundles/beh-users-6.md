@@ -1,6 +1,7 @@
 # Each user's apps get their own databases: a cheaper dev tier and a production tier
 Work-item: beh-users-6
 Flag: his pricing question (kit-ui.notes.md#2026-10-31-0107) is unanswered and its default date 2026-11-12 has passed, so the card's own default applies (their own account; Kit stores only the write-only connection string), and the Neon claims (branches, scale to zero, per-project metering) are from memory and unchecked against current pricing (level: high)
+Review: revised — the lapsed default (their own account) is what gets built; I dropped the three tests for Kit-made Neon databases (one project per app, asleep-not-broken, per-project usage), since they rest on an unreviewed answer and unchecked Neon claims and belong to a later card after BEH-USERS-9 and BEH-USERS-7
 Cards:
 - BEH-USERS-6
 Notes:
@@ -22,8 +23,6 @@ Test plan:
 - BEH-USERS-6: with no Kit-made database, a user's app accepts their own Postgres connection string and Kit calls no database provider API
 - BEH-USERS-6: the connection string is written through the BEH-USERS-5 write-only seam; no page, API response or log ever returns its value
 - BEH-USERS-6: each user app has a dev and a production database entry with separate connection secrets, and the dev entry never resolves to the production secret
-- BEH-USERS-6: once Kit provisions (after BEH-USERS-9 and BEH-USERS-7), creating a user app makes exactly one Neon project for it, and its dev tier is a branch of that project, not a second project
-- BEH-USERS-6: a Kit-made dev database that suspends when idle shows the app as asleep, not as broken
 - BEH-USERS-6: a database entry is readable and changeable only by the user who owns the app; another signed-in user gets 403 not-yours
-- BEH-USERS-6: usage is recorded per project against the owning user, so BEH-USERS-7 can bill it
+- BEH-USERS-6: no code path in this build provisions a database or holds a provider (Neon or other) API key; Kit-made databases wait for their own card
 - BEH-USERS-6: the two "my answer, unreviewed" contract lines stay unreviewed after the build; the build does not promote them to approved
