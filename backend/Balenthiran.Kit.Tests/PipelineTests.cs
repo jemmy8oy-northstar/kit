@@ -56,6 +56,8 @@ public class PipelineTests
             Routes = new RunnerPoolRoutes(Pool, Store, PoolToken, TimeSpan.Zero, clock: clock, pipeline: Pipeline);
         }
 
+        public string Root => root;
+
         public MemoryAgentRunStore Store { get; }
 
         public ITriagedNoteStore Sorted { get; }
@@ -1457,6 +1459,37 @@ public class PipelineTests
         using var inside = new Rig(projects: new HashSet<string> { "kit", "demo" });
         inside.Note("the list should sort by date");
         Assert.NotNull(inside.Claim());
+    }
+
+    [Fact]
+    public void BEH_ORCH_15_a_project_outside_the_starting_set_but_switched_on_is_triaged()
+    {
+        using var rig = new Rig("# kit:pipeline on\n" + Corpus, projects: new HashSet<string> { "kit" });
+        rig.Note("the list should sort by date");
+        Assert.NotNull(rig.Claim());
+    }
+
+    [Fact]
+    public void BEH_ORCH_15_a_project_in_the_starting_set_but_switched_off_is_not()
+    {
+        using var rig = new Rig("# kit:pipeline off\n" + Corpus, projects: new HashSet<string> { "kit", "demo" });
+        rig.Note("the list should sort by date");
+        Assert.Null(rig.Claim());
+        Assert.Empty(rig.Pipeline!.Items());
+    }
+
+    [Fact]
+    public void BEH_ORCH_15_a_secondary_file_follows_its_primary_files_switch()
+    {
+        using var off = new Rig("# kit:pipeline off\n" + Corpus, projects: new HashSet<string> { "demo", "demo-ui" });
+        File.WriteAllText(Path.Combine(off.Root, "demo-ui.beh"), "# kit:project demo\n" + Corpus);
+        Assert.Equal(200, off.Router.Route("POST", "/api/projects/demo-ui/notes", body: Json(new { text = "a note", kind = "note" })).Status);
+        Assert.Null(off.Claim());
+
+        using var on = new Rig("# kit:pipeline on\n" + Corpus, projects: new HashSet<string> { "kit" });
+        File.WriteAllText(Path.Combine(on.Root, "demo-ui.beh"), "# kit:project demo\n" + Corpus);
+        Assert.Equal(200, on.Router.Route("POST", "/api/projects/demo-ui/notes", body: Json(new { text = "a note", kind = "note" })).Status);
+        Assert.NotNull(on.Claim());
     }
 
     [Fact]
