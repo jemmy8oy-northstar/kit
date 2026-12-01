@@ -15,3 +15,9 @@ Context:
 - BEH-NAV-1 (kit-ui.beh) has the navbar and the projects link. The new contract makes the projects page the opening page once the UI is split by project.
 - The cards live in kit-ui.beh, not kit.beh, so the spec edit went there.
 - No open ticket covers this, so it is a new slug.
+Test plan:
+- BEH-NAV-1: opening the app at / shows the projects page (KitProjects) with the navbar (KitNav) on it, and the navbar marks the projects link as the view you are on.
+- BEH-NAV-1: the navbar's board link (KitNavBoard) still opens the board (KitBoardTitle) from the projects page.
+- BEH-NARR-1: on the projects page each project row shows "Working towards: {epic}" with the goal epic linked, and it is the first element in that row, before its other content.
+- BEH-NARR-1: the epic shown on the projects page is the same goal epic the project page shows as "Working towards" (first open epic in the corpus, skipping any whose title parks it out of scope).
+- BEH-NARR-1: the project page still leads with "Working towards" after the projects-page change (no regression to the built contract).
