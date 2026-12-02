@@ -725,3 +725,16 @@ behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a r
   contract my assumption: this changes the layout only; no page's content or card changes, and BEH-NAV-1 to BEH-NAV-3 in kit-ui.beh are to be reconciled with this card by a builder after the owner confirms
   contract built (ui/src/App.tsx, ui/src/components/ProjectNav.tsx, ui/src/components/BoardViews.tsx): the top bar holds Epics, Tickets, Projects and Settings; the project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) sits above each page under a project, and the health page shows that project alone
   review requested conflict with BEH-IDEA-1, BEH-PRIN-1, BEH-ACTIVITY-1 and BEH-NOTIFY-1 in kit-ui.beh, which put their pages in the navbar: built this card as written, so those four pages keep their URLs and have no link in the top bar. Approve to keep this reading; deny to say which of them stay in the top bar, and I rebuild to that
+
+behaviour BEH-TICKET-12 "A note shows a triage tag once triage has taken it"
+  source defined kit.notes.md#2026-11-24-2245Z
+  review unreviewed
+  priority 3
+  actor engineer
+  given note:Triaged
+  when opens page:KitNotes
+  then sees tag:Triaged
+  contract my assumption: a note carries a triage tag once triage has turned it into a bundle, set it aside or put it in the backlog; a note triage has not reached shows no triage tag
+  contract my assumption: the triage tag is shown on the Notes page beside the note's source tag, and it is set by triage, never typed by the user
+  contract my assumption: the triage mark is stored beside the note, not written into the note's own text, so the note is not edited to show it
+  contract my assumption: the mark is the triaged-notes record BEH-ORCH-8 already keeps, keyed by the note's date and text, so no line is written into the notes file; a bell or a resolution never shows the tag
