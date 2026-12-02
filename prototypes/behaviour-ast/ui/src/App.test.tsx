@@ -458,5 +458,53 @@ describe('BEH-NAV-5: Notifications is a menu entry for him alone', () => {
       expect(within(nav).queryByRole('link', { name: 'Notifications' })).not.toBeInTheDocument()
       unmount()
     }
+    })
+  })
+
+describe('BEH-NAV-1: Kit opens on the projects page', () => {
+  // The project list, the session and the flags answer; every other read is a 404, so the page under test is the only one filled.
+  function stubSite() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const notes = noNotes(url, init)
+        if (notes) return notes
+        const body = url.endsWith('/api/session')
+          ? { required: false, signedIn: true }
+          : url.endsWith('/api/projects')
+            ? projectsFixture
+            : url.endsWith('/api/projects/snip-it')
+              ? snipIt
+              : null
+        return body
+          ? { ok: true, status: 200, statusText: 'OK', json: async () => body }
+          : { ok: false, status: 404, statusText: 'Not Found', json: async () => ({ error: 'no-such-route' }) }
+      }),
+    )
+  }
+
+  it('BEH-NAV-1: at / shows the projects page with the navbar, and marks Projects as the view you are on', async () => {
+    window.history.pushState({}, '', '/')
+    stubSite()
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Projects', level: 1 })).toBeInTheDocument()
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('button', { name: 'Menu' })).toBeInTheDocument()
+    const menu = await openMenu()
+    expect(within(menu).getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page')
+    expect(within(menu).getByRole('link', { name: 'All Tickets' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('BEH-NAV-1: the navbar board link opens the board from the projects page', async () => {
+    window.history.pushState({}, '', '/')
+    stubSite()
+    render(<App />)
+
+    await screen.findByRole('heading', { name: 'Projects', level: 1 })
+    const menu = await openMenu()
+    fireEvent.click(within(menu).getByRole('link', { name: 'All Tickets' }))
+    expect(await screen.findByRole('heading', { name: /^Board/, level: 1 })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/board')
   })
 })
