@@ -30,6 +30,11 @@ public sealed class Note : INote
     [JsonPropertyOrder(8)]
     public string? From { get; init; }
 
+    /// <inheritdoc cref="INote.By"/>
+    [JsonPropertyOrder(9)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? By { get; init; }
+
     IReadOnlyList<INoteEntry> INote.Thread => Thread;
 
     IReadOnlyList<string> INote.Questions => Questions;
