@@ -806,6 +806,10 @@ export interface Ticket {
   pullRequest?: string | null
   /** The blocked tag's reason; null when the ticket is not blocked. */
   blockedBecause?: string | null
+  /** The ticket ids this one depends on (BEH-TICKET-14); empty when none. */
+  dependsOn?: string[]
+  /** The dependencies not yet merged (BEH-TICKET-13): the ticket waits on these, and is not blocked by them. */
+  waitingOn?: string[]
   /** Oldest first. */
   comments: TicketComment[]
 }
