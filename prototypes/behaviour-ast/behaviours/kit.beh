@@ -485,6 +485,7 @@ behaviour BEH-TICKET-2 "A loose item (a note, a chat message, a comment, an appr
   contract my assumption: triage makes every change on a new feature branch, and a card it removes is marked as to be deleted, with the reason written beside it
   contract my assumption: one note may produce several tickets; triage makes one ticket for each separate change the note asks for, so a note that asks for two things gives two tickets
   contract my assumption: triage runs in serial, one note at a time, so a later note is triaged against the tickets an earlier note has already made, and no two triage runs add a duplicate or an overlapping change in parallel
+  contract my assumption: triage may add a ticket to the backlog marked as depending on other tickets (BEH-TICKET-12), which then waits as BEH-TICKET-13 says (kit.notes.md#2026-12-02 08:01Z)
   contract my question: approving or rejecting a card does not reach triage today, because an approval only writes the card's review and starts no run. Are these to reach triage as a note? Default until you answer: no; a note or a comment on the card is how he reaches triage
 
 behaviour BEH-TICKET-3 "A ticket with a question for him is blocked, and triage discusses it with him until no question is left, then moves it to ready"
@@ -546,6 +547,7 @@ behaviour BEH-ROUTE-2 "The pipeline wakes for a backlog item that the opus agent
   then reports wake:Scheduled
   review unreviewed
   contract my assumption: the opus agent's mark is written into the corpus, so the wake reads the corpus and not chat
+  contract my assumption: a backlog item marked as depending on tickets that are not all met (BEH-TICKET-13) does not wake the pipeline; it wakes once they are met and the opus agent marks it ready to schedule
   contract his note (kit.notes.md#2026-11-08 22:06Z): "actioning will take place based off priority not based off a hook". My assumption: once the pipeline is woken for a scheduled backlog item, the stages after triage take the waiting ticket with the highest priority, not whichever note hooked in last, so existing tickets are actioned as well as new ones
 
 behaviour BEH-ROUTE-3 "A review goes to the model its uncertainty flag's level asks for, so a low flag never takes opus"
@@ -706,6 +708,33 @@ behaviour BEH-TICKET-11 "A project with nothing in flight starts the next card t
   contract my assumption: it starts at spec with a bundle Kit writes from the card, as a scheduled card does (BEH-ORCH-4), and Kit says on the ticket that it picked it up toward the goal
   contract my assumption: a ticket BEH-TICKET-9 migrated has no bundle, so the pipeline never resumed it; the driver is what moves those; a blocked ticket stays his
   contract my assumption: when the goal epic has nothing left the driver may take, it does nothing; asking him in Chat is the next slice of kit#932
+
+behaviour BEH-TICKET-12 "Triage can add a backlog ticket that depends on other tickets, and the board shows what it waits on"
+  source defined kit.notes.md#2026-12-02-0801
+  review unreviewed
+  pending
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: triage may add a ticket to the backlog and mark it as depending on one or more other tickets, each named by its id; the mark is written on the ticket, not in the spec
+  contract my assumption: a dependent ticket shows on the board with the tickets it waits on named beside it, so he can see why it is not moving
+  contract my assumption: a dependency is met once the ticket it names reaches done (merged); a denied dependency is never met, so the dependent ticket waits for him to decide
+  contract my assumption: triage names a dependency that matches no ticket as a question on the dependent ticket, and does not add the dependency silently
+
+behaviour BEH-TICKET-13 "A ticket that depends on tickets not yet met is not picked up until every one of them is met"
+  source defined kit.notes.md#2026-12-02-0801
+  review unreviewed
+  pending
+  priority 2
+  actor engineer
+  given item:WaitingOnDependency
+  when runs command:KitPipeline
+  then reports wake:Waiting
+  contract my assumption: the pipeline wake (BEH-ROUTE-2) and the driver (BEH-TICKET-11) skip such a ticket and take the next ticket by priority that has no unmet dependency
+  contract my assumption: once the last dependency is met, the dependent ticket is eligible at its own priority with no note needed, and its wake follows BEH-ROUTE-2
+  contract my assumption: a dependency on a blocked ticket is unmet, so the dependent ticket waits behind it, and the blocked ticket's own default (BEH-TICKET-10) still applies to the blocked ticket only
+  contract my assumption: a dependent ticket is not blocked by its dependencies; it is shown as waiting, not as holding a question for him
 
 behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a row of tabs under each project for its own views"
   source defined kit.notes.md#2026-11-25-1916
