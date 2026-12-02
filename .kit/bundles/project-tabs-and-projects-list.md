@@ -1,6 +1,7 @@
 # Project name inline with its tabs, a Tickets tab, and a compact projects list
 Work-item: project-tabs-and-projects-list
 Flag: note 1 is split on purpose: its project-tab part is here and its top-bar part is in top-bar-inbox-and-menu; note 4 changes the projects page that opening-page-working-towards also changes, but asks for a different thing; BEH-NAV-7 says its tickets are ordered "blocked first then by priority, as the ticket board orders tickets", but BEH-UI-6, the board it names, is built and under review as priority first with blocked inside each priority, so the Tickets tab and the board would disagree whichever reading he picks; NAV-7 should cite whichever BEH-UI-6 reading he approves (level: high)
+Review: revised — the flag is right that NAV-7's wording (blocked first, then priority) disagrees with the board as built (ticketColumns: priority first, blocked first within one priority), but no new decision is needed: NAV-7 says its aim is to agree with the board, and BEH-UI-6's open review already settles which order that is; Context now says to sort with ticketColumns, not the blocked-first sort above it in tickets.ts, and to record the mismatch on NAV-7 without picking a winner
 Cards:
 - BEH-NAV-6
 - BEH-NAV-7
@@ -16,7 +17,7 @@ Files:
 - prototypes/behaviour-ast/ui/src/tickets.ts
 - the projects list page under prototypes/behaviour-ast/ui/src/components (builder to find it)
 Context:
-Project page: the name sits inline with the tab row; on a phone the tabs fold into a menu (BEH-NAV-6, NAV-4 tab row). Add a Tickets tab listing that project's tickets in ticket-board order (BEH-NAV-7, BEH-UI-6). Projects list: each project a compact row with name and goal, not a tall card; add a name filter (BEH-NAV-8, BEH-NARR-1). Keep the top bar, which is top-bar-inbox-and-menu's. Cards in kit.beh are written before BEH-NAV-4 so they do not clash with that bundle's edit.
+Project page: the name sits inline with the tab row; on a phone the tabs fold into a menu (BEH-NAV-6, NAV-4 tab row). Add a Tickets tab listing that project's tickets in ticket-board order (BEH-NAV-7, BEH-UI-6). Order them with ticketColumns in ui/src/tickets.ts (priority 1 first, blocked first within one priority, as BEH-UI-6 is built), not with the blocked-first sort above it in that file, so the tab follows whichever BEH-UI-6 reading he approves. NAV-7's second assumption says "blocked first then by priority", but it also says its aim is to match the board, so build to the board. Add a `contract built` line on NAV-7 saying the tab uses ticketColumns and so follows BEH-UI-6's review. Do not reword either card or BEH-UI-6's review request. Projects list: each project a compact row with name and goal, not a tall card; add a name filter (BEH-NAV-8, BEH-NARR-1). Keep the top bar, which is top-bar-inbox-and-menu's. Cards in kit.beh are written before BEH-NAV-4 so they do not clash with that bundle's edit.
 
 Test plan:
 - BEH-NAV-6: at desktop width the project name and the tab row render on one header line, the name at the left of the tabs
