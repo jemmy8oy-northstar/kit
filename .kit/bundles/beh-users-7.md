@@ -1,6 +1,7 @@
 # A user sees what their compute and AI tokens cost, and pays for them
 Work-item: beh-users-7
 Flag: the "my reading" line mixes £ and $ with no exchange rate, and its "3 to 6 PRs" range uses Opus at the low end and Sonnet at the high end, so the Sonnet figure is about 6 to 8 PRs (level: low)
+Review: revised — the reading line now states an assumed $1.30 to the £ and gives Opus (3 to 4 PRs) and Sonnet (6 to 8 PRs) separately instead of one mixed range
 Cards:
 - BEH-USERS-7
 Notes:
@@ -14,7 +15,7 @@ Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-USERS
 - in later testing, usage is tracked and billed before anyone is charged, so a user sees a bill coming before payment exists
 - his thoughts as we start to design this (kit.notes.md#2026-11-04-0052, kit.notes.md#2026-11-04-0057): a base subscription, say £15 a month, covering some number of projects, which gives £15 of monthly token credit priced with a premium, so about £10 is spent on tokens and £5 funds the pod and running costs; monthly credit expires unused, though that may push idle users to cancel; extra credit can be bought, does not expire, and needs an active subscription; refunds have to be supported
 - his ask (kit.notes.md#2026-11-04-1058): "we should start recording the cost that Claude code bot incurs from kit sessions… figure out weekly cost historically? And compare to subscription cost?" Done 2026-11-04: tools/session-cost.js in claude-code-bot prices every session at API list prices, per week; the figures are on BEH-USERS-9
-- my reading, unreviewed: at the measured $3 to $4 a merged PR with Opus (about half with Sonnet), £10 of tokens is roughly 3 to 6 PRs a month, so the £15 tier fits a light user; a busy one buys credit, which is where the premium earns
+- my reading, unreviewed: at the measured $3 to $4 a merged PR with Opus (about half with Sonnet), and an assumed rate of about $1.30 to the £ (£10 is about $13), £10 of tokens is roughly 3 to 4 PRs a month with Opus or 6 to 8 with Sonnet, so the £15 tier fits a light user; a busy one buys credit, which is where the premium earns
 - my assumption: no volume is priced, because a run needs none (BEH-USERS-9); the £5 pays for compute while a run is live
 
 Test plan:
