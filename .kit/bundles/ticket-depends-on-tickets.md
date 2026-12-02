@@ -1,6 +1,7 @@
 # Backlog tickets can depend on other tickets
 Work-item: ticket-depends-on-tickets
 Flag: the note does not say whether a dependency is met at done or at merged, nor whether the wake change belongs in this item; I chose done (merged) and included BEH-ROUTE-2 (level: high)
+Review: agreed — both readings are recorded as unreviewed contracts he can deny (met at done (merged) in BEH-TICKET-12; wake skip in BEH-ROUTE-2 and BEH-TICKET-13), and "until the rest of the code base is ready" means merged; the wake must skip waiting tickets or they get picked up, so BEH-ROUTE-2 belongs here
 Cards:
 - BEH-TICKET-2 (changed: triage may add a dependent backlog ticket)
 - BEH-ROUTE-2 (changed: a dependent backlog item does not wake the pipeline)
