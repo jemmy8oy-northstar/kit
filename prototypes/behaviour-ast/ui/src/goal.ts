@@ -14,7 +14,8 @@ export interface Goal {
  */
 export function goalOf(files: ProjectDetail[]): Goal | null {
   const cards = files.flatMap((f) =>
-    epicCards(f.app, f.project, f.epics ?? [], f.features ?? [], f.behaviours),
+    // A read with no behaviour list names no goal; it must not throw the page that asked (projects page rows).
+    epicCards(f.app, f.project, f.epics ?? [], f.features ?? [], f.behaviours ?? []),
   )
   if (cards.length === 0) return null
   return { goal: cards.find(isOpenEpic) ?? null }
