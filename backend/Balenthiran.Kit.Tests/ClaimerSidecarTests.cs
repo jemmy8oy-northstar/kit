@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Balenthiran.Kit.Services;
@@ -99,7 +100,8 @@ public sealed class ClaimerSidecarTests : IDisposable
         psi.Environment["PATH"] = Environment.GetEnvironmentVariable("PATH")!;
         if (impl != "node")
         {
-            foreach (var name in new[] { "HOME", "DOTNET_ROOT" })
+            // The invariant flag is passed on when test-suite.sh sets it (no ICU here), or the claimer aborts at start.
+            foreach (var name in new[] { "HOME", "DOTNET_ROOT", "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" })
                 if (Environment.GetEnvironmentVariable(name) is { } v) psi.Environment[name] = v;
         }
         return psi;
@@ -164,8 +166,10 @@ public sealed class ClaimerSidecarTests : IDisposable
     {
         StartClaimer(impl);
 
-        Assert.Equal(204, (await Post("/next")).Status);
-        Assert.Equal(204, (await Post("/next")).Status);
+        // Back to back, as a runner with nothing to do asks: the C# claimer once freed itself only after answering, so
+        // under load the next ask could beat it and be told 409 (claude-code-bot#151, 2026-12-02).
+        for (var i = 0; i < 25; i++)
+            Assert.Equal(204, (await Post("/next")).Status);
     }
 
     [Theory, MemberData(nameof(Impls))]
@@ -377,9 +381,16 @@ public sealed class ClaimerSidecarTests : IDisposable
         lock (_seen) Assert.Contains(_seen, s => s.Path.EndsWith("/finished") && s.Key == "run-tok-1");
     }
 
+    /// <summary>
+    /// Sends the signal by the kill(2) call, not the kill binary: Kit's runner image (node:22-bookworm-slim) has no
+    /// procps, so a test that ran /bin/kill failed only there, and Kit's own test runs went red on it (claude-code-bot#151).
+    /// </summary>
     private void Kill(string signal)
     {
-        using var k = Process.Start(new ProcessStartInfo("kill", ["-" + signal, _claimer!.Id.ToString()]))!;
-        k.WaitForExit();
+        var number = signal switch { "SIGTERM" => 15, "SIGINT" => 2, "SIGKILL" => 9, _ => throw new ArgumentOutOfRangeException(nameof(signal)) };
+        Assert.Equal(0, SysKill(_claimer!.Id, number));
     }
+
+    [DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+    private static extern int SysKill(int pid, int sig);
 }

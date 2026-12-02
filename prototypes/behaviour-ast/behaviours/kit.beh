@@ -9,6 +9,9 @@
 #   BEH-HEALTH-1: where this app's tests live. Hosted Kit reads them from there to count
 #   coverage; no line, no number — and the page says why.
 # kit:promote self
+# kit:test [ -f scripts/test-suite.sh ] || { mkdir -p scripts && git show origin/dev:scripts/test-suite.sh > scripts/test-suite.sh; } && bash scripts/test-suite.sh
+#   BEH-ORCH-18 slice 2: a test run of Kit runs this command at the branch's commit, no model call. Exit 0 passes.
+#   A branch cut before the script existed borrows dev's copy (the runner's checkout is a full clone).
 # kit:silence 24
 #   BEH-TICKET-10 (kit#932): a blocked ticket's default is acted on after 24h with no reply. Delete the line to turn it off.
 # kit:switch FEAT-PROJECTS testers on
@@ -741,10 +744,39 @@ behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a r
   actor engineer
   when opens page:KitBoard
   then sees region:KitMain
-  contract my assumption: the top bar holds only global links (the epic board, the ticket board, the projects list and Settings), as GitHub's top bar holds only global places
+  contract my assumption: the top bar holds only the Inbox and a menu button, as GitHub's top bar holds few links; the menu lists every global page (the epic board, the ticket board, Projects, Settings and the rest), so the row of separate buttons goes (kit.notes.md#2026-11-28-0938Z)
+  contract my assumption: the title sits on the same line as the top bar's buttons, so the bar is one line tall (kit.notes.md#2026-11-28-0938Z)
+  contract my assumption: the Inbox and the menu button sit inline on the title's line, not on a row of their own, so the menu is one tap from every page (kit.notes.md#2026-12-01-2304Z)
+  contract my assumption: on a wide screen the menu opens as a dropdown from its button, as GitHub's does; on a phone it opens as a full panel; both list the same global pages (kit.notes.md#2026-12-01-2304Z)
   contract my assumption: opening a project shows its views as a tab row beneath the top bar, as GitHub shows a repository's tabs, and the active tab is marked
   contract my assumption: the tab row appears on every page under that project, so the project's views are reached without going back to the board
   contract my assumption: the tab row stays inside its strip when scrolled: a scroll that is not exactly horizontal moves the tabs along the row only, so no tab leaves the tab area and the row is locked to its vertical position (note kit.notes.md#2026-11-28 09:36Z)
   contract my assumption: this changes the layout only; no page's content or card changes, and BEH-NAV-1 to BEH-NAV-3 in kit-ui.beh are to be reconciled with this card by a builder after the owner confirms
-  contract built (ui/src/App.tsx, ui/src/components/ProjectNav.tsx, ui/src/components/BoardViews.tsx): the top bar holds Epics, Tickets, Projects and Settings; the project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) sits above each page under a project, and the health page shows that project alone
-  review requested conflict with BEH-IDEA-1, BEH-PRIN-1, BEH-ACTIVITY-1 and BEH-NOTIFY-1 in kit-ui.beh, which put their pages in the navbar: built this card as written, so those four pages keep their URLs and have no link in the top bar. Approve to keep this reading; deny to say which of them stay in the top bar, and I rebuild to that
+  contract built (ui/src/App.tsx, ui/src/components/TopMenu.tsx, ui/src/components/ProjectNav.tsx, ui/src/components/BoardViews.tsx; top-bar-inbox-and-menu): the top bar holds the Inbox and a menu button; the menu lists Epics, All Tickets, Projects, Settings, Ideas, Principles, Activity, Health and Chat, and Notifications for the operator alone (BEH-NAV-5); on a wide screen it is a dropdown from the button, and on a phone a full panel. This replaces the earlier top bar of Epics, Tickets, Projects and Settings. The project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) sits above each page under a project, and the health page shows that project alone
+  review requested conflict with BEH-IDEA-1, BEH-PRIN-1, BEH-ACTIVITY-1 and BEH-NOTIFY-1 in kit-ui.beh, which put their pages in the navbar: built as the menu reading (kit.notes.md#2026-12-01-2304Z), so those four pages keep their URLs and are listed in the menu, not the top bar. Approve to keep this reading; deny to say which of them stay in the top bar, and I rebuild to that
+
+behaviour BEH-NAV-5 "Notifications is a menu entry for him alone, and no other user sees it"
+  source defined kit.notes.md#2026-12-01-2305Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the top bar's menu holds a Notifications entry that opens the notifications page (BEH-NOTIFY-1 in kit-ui.beh), listed with Epics, All Tickets, Projects and Settings (BEH-NAV-4); it is a menu entry, not a top-bar button
+  contract my assumption: the entry shows only for him, the operator; another signed-in user sees no Notifications entry and the page refuses them, under the existing sign-in gate (BEH-GATE-H1), with no new check
+  contract my assumption: the page BEH-NOTIFY-1 still lists the agent's messages as it does now; this card changes only where the page is reached from
+  contract built (ui/src/components/TopMenu.tsx, ui/src/App.tsx; top-bar-inbox-and-menu): Notifications is listed in the menu only when accounts are off or the signed-in person is the operator, the same test that hides the Runs tab (BEH-USERS-9); it is not a top-bar button for any user
+  review requested conflict with BEH-NOTIFY-1 (kit-ui.beh): this card says another signed-in user is refused the page, and BEH-NOTIFY-1 says their feed is empty (BEH-USERS-8). Built the empty feed with no new check: another signed-in user sees no entry and, at /notifications, the server's empty feed. Approve to keep this reading; deny to say the page refuses them, and I add the refusal under the existing sign-in gate
+
+behaviour BEH-TICKET-12 "A note shows a triage tag once triage has taken it"
+  source defined kit.notes.md#2026-11-24-2245Z
+  review unreviewed
+  priority 3
+  actor engineer
+  given note:Triaged
+  when opens page:KitNotes
+  then sees tag:Triaged
+  contract my assumption: a note carries a triage tag once triage has turned it into a bundle, set it aside or put it in the backlog; a note triage has not reached shows no triage tag
+  contract my assumption: the triage tag is shown on the Notes page beside the note's source tag, and it is set by triage, never typed by the user
+  contract my assumption: the triage mark is stored beside the note, not written into the note's own text, so the note is not edited to show it
+  contract my assumption: the mark is the triaged-notes record BEH-ORCH-8 already keeps, keyed by the note's date and text, so no line is written into the notes file; a bell or a resolution never shows the tag

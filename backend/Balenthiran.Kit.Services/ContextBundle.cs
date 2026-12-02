@@ -10,11 +10,11 @@ namespace Balenthiran.Kit.Services;
 /// <code>
 /// # Title
 /// Work-item: the-slug
-/// Flag: one-line reason        (optional, BEH-ORCH-2)
+/// Flag: one-line reason        (optional, BEH-ORCH-2; several Flag lines are read as one)
 /// Review: agreed — one line    (optional, only after a Flag; agreed, revised or escalated)
 /// Depends-on: ticket-a, ticket-b (optional, BEH-TICKET-12: the tickets this one waits on, by id)
 /// Cards:
-/// - BEH-X-1                    (existing id, or "new: one line")
+/// - BEH-X-1                    (existing id, or "new: one line"; "BEH-X-1 (a note)" reads as BEH-X-1)
 /// Notes:
 /// - kit-ui.notes.md#2026-11-04-1807
 /// Files:
@@ -147,11 +147,13 @@ public sealed record ContextBundle(
         var slug = lines[at++]["Work-item:".Length..].Trim();
         if (slug.Length == 0) return Fail("the work-item slug is missing");
 
-        string? flag = null;
-        if (at < lines.Length && lines[at].StartsWith("Flag:", StringComparison.Ordinal))
+        var flags = new List<string>();
+        while (at < lines.Length && lines[at].StartsWith("Flag:", StringComparison.Ordinal))
         {
-            flag = lines[at++]["Flag:".Length..].Trim();
+            flags.Add(lines[at++]["Flag:".Length..].Trim());
         }
+
+        var flag = JoinFlags(flags);
 
         BundleReview? review = null;
         if (at < lines.Length && lines[at].StartsWith("Review:", StringComparison.Ordinal))
@@ -203,7 +205,12 @@ public sealed record ContextBundle(
             {
                 var line = lines[at];
                 if (line.Trim().Length == 0) continue;
-                if (line.StartsWith("- ", StringComparison.Ordinal)) { items.Add(line[2..].Trim()); continue; }
+                if (line.StartsWith("- ", StringComparison.Ordinal))
+                {
+                    var item = line[2..].Trim();
+                    items.Add(name == "Cards" ? StripCardNote(item) : item);
+                    continue;
+                }
                 if (SectionLine.IsMatch(line))
                 {
                     break;
@@ -226,5 +233,38 @@ public sealed record ContextBundle(
         return bundle.Check() is { } why ? Fail(why) : new Parsed(bundle, null);
 
         static Parsed Fail(string why) => new(null, why);
+    }
+
+    private static readonly Regex AnnotatedCard = new(@"^(?<id>[A-Z][A-Z0-9]*(-[A-Z0-9]+)+)\s+\(.*\)\z", RegexOptions.Compiled);
+
+    /// <summary>
+    /// <c>BEH-TICKET-2 (changed: …)</c> is read as <c>BEH-TICKET-2</c>. Stages annotate the card they wrote or changed on
+    /// the branch, and the spec on the branch already says what changed, so the note carries nothing the next stage
+    /// needs. ticket-depends-on-tickets stopped on exactly this (2026-12-02). Anything else unusual is still refused.
+    /// </summary>
+    private static string StripCardNote(string card) =>
+        AnnotatedCard.Match(card) is { Success: true } m ? m.Groups["id"].Value : card;
+
+    /// <summary>
+    /// Several Flag lines are one flag: their reasons joined by "; ", ending with the highest level any of them asked for,
+    /// so adding a doubt never lowers the review it gets. A later stage adding its own flag under an earlier one stopped
+    /// beh-users-7 (2026-12-02).
+    /// </summary>
+    private static string? JoinFlags(IReadOnlyList<string> flags)
+    {
+        if (flags.Count == 0) return null;
+        if (flags.Count == 1 || flags.Any(f => f.Length == 0)) return flags.Count == 1 ? flags[0] : "";
+        var level = flags.Max(FlagLevels.Of);
+        var reasons = flags.Select(StripLevel).Where(r => r.Length > 0);
+        return $"{string.Join("; ", reasons)} (level: {level.ToString().ToLowerInvariant()})";
+    }
+
+    private static string StripLevel(string flag)
+    {
+        var text = flag.TrimEnd();
+        var open = text.LastIndexOf('(');
+        return open >= 0 && text.EndsWith(')') && text[(open + 1)..].TrimStart().StartsWith("level", StringComparison.OrdinalIgnoreCase)
+            ? text[..open].TrimEnd()
+            : text;
     }
 }
