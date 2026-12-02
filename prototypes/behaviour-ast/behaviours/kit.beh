@@ -730,6 +730,7 @@ behaviour BEH-NAV-7 "A project has a Tickets tab that lists that project's ticke
   contract my assumption: the project's tab row (BEH-NAV-6) has a Tickets tab, which lists only the tickets whose spec sits in that project (kit.notes.md#2026-12-01-2308Z)
   contract my assumption: the list is ordered as the ticket board orders tickets, blocked first then by priority (BEH-UI-6), so the two views never disagree
   contract my assumption: the all-projects Tickets page in the top menu (BEH-NAV-4) is unchanged
+  contract built (ui/src/components/ProjectNav.tsx, ui/src/components/Tickets.tsx, ui/src/tickets.ts, ui/src/App.tsx): the project's Tickets tab orders its tickets with ticketColumns, as the ticket board does, so it follows BEH-UI-6's review; this card's "blocked first then by priority" is not what is built, since BEH-UI-6 as built sorts by priority first and blocked first within one priority, and the tab takes whichever order his review of BEH-UI-6 approves
 
 behaviour BEH-NAV-8 "The projects list shows each project as a compact row, so one is found by name at a glance"
   source defined kit.notes.md#2026-12-01-2307Z

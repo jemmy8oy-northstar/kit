@@ -48,3 +48,18 @@ describe('layout', () => {
     expect(rule(css, '.board')).toMatch(/overflow-x:\s*auto/)
   })
 })
+
+describe('the project header line (BEH-NAV-6)', () => {
+  it('holds the project name and its tab row on one line, the name first and not wrapping (BEH-NAV-6)', () => {
+    const head = rule(css, '.project-head')
+    expect(head).toMatch(/display:\s*flex/)
+    expect(head).toMatch(/align-items:\s*center/)
+    expect(head).toMatch(/flex-wrap:\s*nowrap/)
+    expect(rule(css, '.project-head > .project-name')).toMatch(/flex:\s*none/)
+    expect(rule(css, '.project-head > .project-nav')).toMatch(/flex:\s*1 1 auto/)
+  })
+
+  it('opens the phone menu over the page, not inside the header line (BEH-NAV-6)', () => {
+    expect(rule(css, '.project-menu > .project-nav')).toMatch(/position:\s*absolute/)
+  })
+})

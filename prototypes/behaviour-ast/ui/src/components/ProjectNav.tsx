@@ -25,7 +25,7 @@ type Entry = { label: string; to: string; current: boolean; count?: { n: number;
  * BEH-TICKET-9: the Board tab goes once the project's tickets are written, as the ticket board replaces it;
  * the project page and its spec pages stay. A project whose tickets cannot be read keeps the tab.
  */
-export default function ProjectNav({ app, open }: { app: string; open?: number | null }) {
+export default function ProjectNav({ app, open, heading }: { app: string; open?: number | null; heading?: boolean }) {
   const flags = useFlags()
   const session = useSession()
   const { pathname, search } = useLocation()
@@ -65,6 +65,8 @@ export default function ProjectNav({ app, open }: { app: string; open?: number |
     ...(flags.isOn('FEAT-CHAT') ? [{ label: 'Chat', to: `/chat?project=${name}`, current: pathname === '/chat' }] : []),
     ...(flags.isOn('FEAT-INBOX') ? [{ label: 'Inbox', to: `${base}/inbox`, current: pathname === `${base}/inbox` }] : []),
     ...(flags.isOn('FEAT-BOARD') && !migrated ? [{ label: 'Board', to: `/board?project=${name}`, current: pathname === '/board' }] : []),
+    // BEH-NAV-7: the project's tickets, as the ticket board orders them (ticketColumns), for this project alone.
+    ...(flags.isOn('FEAT-BOARD') ? [{ label: 'Tickets', to: `${base}/tickets`, current: pathname === `${base}/tickets` }] : []),
     ...(!(session?.accounts && !session.operator)
       ? [{ label: 'Runs', to: `${base}/runs`, current: pathname === `${base}/runs` }]
       : []),
@@ -76,7 +78,7 @@ export default function ProjectNav({ app, open }: { app: string; open?: number |
     { label: 'Settings', to: `${base}/settings`, current: pathname === `${base}/settings` },
   ]
 
-  return (
+  const list = (
     <nav className="tabs project-nav" aria-label="This project">
       {tabs.map((t) => (
         <Link key={t.label} to={t.to} aria-current={t.current ? 'page' : undefined}>
@@ -90,5 +92,43 @@ export default function ProjectNav({ app, open }: { app: string; open?: number |
         </Link>
       ))}
     </nav>
+  )
+
+  // BEH-NAV-6: the name is at the left of the tab row, on the same line; on a phone the tabs fold into one menu.
+  const phone = usePhone()
+  return (
+    <div className="project-head">
+      {heading ? <h1 className="project-name">{app}</h1> : <span className="project-name">{app}</span>}
+      {phone ? <ProjectMenu>{list}</ProjectMenu> : list}
+    </div>
+  )
+}
+
+/** BEH-NAV-6: a phone's narrow width, where the project's tabs fold into one menu button. */
+const PHONE = '(max-width: 40rem)'
+
+function usePhone(): boolean {
+  const query = () => (typeof window.matchMedia === 'function' ? window.matchMedia(PHONE) : null)
+  const [phone, setPhone] = useState(() => !!query()?.matches)
+  useEffect(() => {
+    const media = query()
+    if (!media) return
+    const onChange = () => setPhone(media.matches)
+    media.addEventListener?.('change', onChange)
+    return () => media.removeEventListener?.('change', onChange)
+  }, [])
+  return phone
+}
+
+/** BEH-NAV-6: the one button beside the name on a phone; opened, it holds the same tabs, with the current one marked. */
+function ProjectMenu({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="project-menu">
+      <button type="button" aria-label="Project menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        Menu
+      </button>
+      {open && children}
+    </div>
   )
 }
