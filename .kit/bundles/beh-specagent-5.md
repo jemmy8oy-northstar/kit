@@ -1,6 +1,7 @@
 # In a new project's first analysis, the spec agent researches the market and what competitors already do
 Work-item: beh-specagent-5
 Flag: The spend cap counts replies only, but the card says web search costs per query, so the cents-a-reply estimate and the "at most about a dollar a day" ceiling do not bound search spend; he should set or confirm a search cap (level: high)
+Review: escalated — the flag holds: the 100-replies cap limits model tokens but not web searches, which are billed per search, so one research run can cost well over the cents-a-reply estimate and comes out of his $10 with no top-up; spending money is his call, so he must set the search cap. Silence: build with at most 5 searches per research run, run research only when the project starts or when he asks, count each run as one reply against KIT_TRIAGE_DAILY_LIMIT, and record that as an unreviewed contract
 Cards:
 - BEH-SPECAGENT-5
 Notes:
