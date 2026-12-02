@@ -14,6 +14,7 @@ import Runs from './pages/Runs'
 import RunDetails from './pages/RunDetails'
 import Inbox from './pages/Inbox'
 import Chat from './pages/Chat'
+import Tickets from './components/Tickets'
 import Notifications from './pages/Notifications'
 import Settings, { GitHubReturn, ProjectSettings } from './pages/Settings'
 import ProjectNav from './components/ProjectNav'
@@ -84,6 +85,12 @@ function ProjectInbox() {
       <Inbox only={app} />
     </>
   )
+}
+
+/** BEH-NAV-7: one project's tickets, in the ticket board's order, the tickets of that project alone. */
+function ProjectTickets() {
+  const { app = '' } = useParams()
+  return <Tickets apps={[app]} tab />
 }
 
 /** BEH-SPACE-5: one project's runs, the runs and pipeline items of that project alone. */
@@ -177,6 +184,7 @@ export default function App() {
               <Route path="/projects/:app"element={<Project />} />
               <Route path="/projects/:app/inbox" element={gated('FEAT-INBOX', <ProjectInbox />)} />
               <Route path="/projects/:app/runs" element={<ProjectRuns />} />
+              <Route path="/projects/:app/tickets" element={gated('FEAT-BOARD', <InProject><ProjectTickets /></InProject>)} />
               <Route path="/projects/:app/health" element={gated('FEAT-HEALTH', <InProject><ProjectHealth /></InProject>)} />
               <Route path="/projects/:app/settings" element={<ProjectSettings />} />
               <Route path="/projects/:app/behaviours/:id" element={<InProject><BehaviourPage /></InProject>} />

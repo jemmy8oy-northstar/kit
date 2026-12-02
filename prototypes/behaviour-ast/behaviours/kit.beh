@@ -710,6 +710,43 @@ behaviour BEH-TICKET-11 "A project with nothing in flight starts the next card t
   contract my assumption: a ticket BEH-TICKET-9 migrated has no bundle, so the pipeline never resumed it; the driver is what moves those; a blocked ticket stays his
   contract my assumption: when the goal epic has nothing left the driver may take, it does nothing; asking him in Chat is the next slice of kit#932
 
+behaviour BEH-NAV-6 "A project's name sits on the same line as its tabs, and on a phone the tabs fold into a menu"
+  source defined kit.notes.md#2026-12-01-2304Z
+  review unreviewed
+  pending
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: when a project is open, its name is at the left of the tab row, on the same line as the tabs, so the page has one header line (kit.notes.md#2026-12-01-2304Z)
+  contract my assumption: on a phone the tabs fold into one menu button beside the project's name, opened to list the same tabs as BEH-NAV-4; the active tab stays marked in the menu
+  contract my assumption: this replaces the tab row placement in BEH-NAV-4 for a project only; the top bar is BEH-NAV-4's and is not changed here
+
+behaviour BEH-NAV-7 "A project has a Tickets tab that lists that project's tickets"
+  source defined kit.notes.md#2026-12-01-2308Z
+  review unreviewed
+  pending
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the project's tab row (BEH-NAV-6) has a Tickets tab, which lists only the tickets whose spec sits in that project (kit.notes.md#2026-12-01-2308Z)
+  contract my assumption: the list is ordered as the ticket board orders tickets, blocked first then by priority (BEH-UI-6), so the two views never disagree
+  contract my assumption: the all-projects Tickets page in the top menu (BEH-NAV-4) is unchanged
+  contract built (ui/src/components/ProjectNav.tsx, ui/src/components/Tickets.tsx, ui/src/tickets.ts, ui/src/App.tsx): the project's Tickets tab orders its tickets with ticketColumns, as the ticket board does, so it follows BEH-UI-6's review; this card's "blocked first then by priority" is not what is built, since BEH-UI-6 as built sorts by priority first and blocked first within one priority, and the tab takes whichever order his review of BEH-UI-6 approves
+
+behaviour BEH-NAV-8 "The projects list shows each project as a compact row, so one is found by name at a glance"
+  source defined kit.notes.md#2026-12-01-2307Z
+  review unreviewed
+  pending
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: each project on the projects list is one compact row, its name first, with its goal line (BEH-NARR-1) beside it, not a tall card (kit.notes.md#2026-12-01-2307Z)
+  contract my assumption: the list has a filter box that narrows the rows by project name as he types; he is not asked for this, it is the obvious way to find one project quickly
+  contract my assumption: the opening page's projects content (BEH-NAV-1, BEH-NARR-1 and the opening-page-working-towards ticket) keeps what it shows; this card changes only how each project is laid out
+
 behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a row of tabs under each project for its own views"
   source defined kit.notes.md#2026-11-25-1916
   review unreviewed

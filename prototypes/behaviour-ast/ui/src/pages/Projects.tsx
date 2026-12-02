@@ -3,9 +3,12 @@ import { Link } from 'react-router-dom'
 import { Badge, Card } from '@jemmy8oy-northstar/design-system'
 import { fetchGitHubHealth, fetchLovableRepos, fetchProjects } from '../api/client'
 import { useResource } from '../hooks/useResource'
-import type { GitHubProject, ProjectSummary, SessionState } from '../api/types'
+import type { GitHubProject, ProjectDetail, ProjectSummary, SessionState } from '../api/types'
 import CoverageBadge from '../components/CoverageBadge'
 import Count from '../components/Count'
+import WorkingTowards from '../components/WorkingTowards'
+import { filesOf } from '../projectFiles'
+import { goalOf } from '../goal'
 import ResourceView from '../components/Resource'
 import { useSession } from '../components/session'
 import { useFlags } from '../components/flags'
@@ -17,6 +20,7 @@ import { isIdea } from '../board'
 /** Step 1 of his loop: see the projects Kit knows about. */
 export default function Projects() {
   const projects = useResource(fetchProjects, [])
+  const [filter, setFilter] = useState('')
   const session = useSession()
   const inboxOn = useFlags().isOn('FEAT-INBOX')
   // BEH-WELCOME-1: a user, not the operator, whose GitHub is not connected yet has nothing to list,
@@ -49,26 +53,44 @@ export default function Projects() {
       )}
 
       <ResourceView resource={projects}>
-        {({ projects: rows, gitHub, gitHubError }) => (
-          <>
-            <ul className="cards" aria-label="Project list">
-              {/* Ideas have their own page in the nav, and are not projects yet (kit#284 slice 4). */}
-              {byProject(rows.filter((r) => !isIdea(r))).map((g) =>
-                // BEH-FEAT-4: one file that is its own project reads as it always did.
-                g.files.length === 1 && g.files[0].app === g.project ? (
-                  <li key={g.project}>
-                    <ProjectRow project={g.files[0]} />
-                  </li>
-                ) : (
-                  <li key={g.project}>
-                    <ProjectGroup project={g.project} files={g.files} />
-                  </li>
-                ),
+        {({ projects: rows, gitHub, gitHubError }) => {
+          // Ideas have their own page in the nav, and are not projects yet (kit#284 slice 4).
+          const groups = byProject(rows.filter((r) => !isIdea(r)))
+          // BEH-NAV-8: the filter narrows the rows by project name, ignoring case; an empty filter shows every row.
+          const needle = filter.trim().toLowerCase()
+          const shown = needle ? groups.filter((g) => g.project.toLowerCase().includes(needle)) : groups
+          return (
+            <>
+              {groups.length > 0 && (
+                <>
+                  <input
+                    className="project-filter"
+                    aria-label="Filter projects"
+                    placeholder="Filter by name"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                  />
+                  {shown.length === 0 && <p className="muted">No project is called “{filter.trim()}”.</p>}
+                </>
               )}
-            </ul>
-            <GitHubProjects projects={gitHub} error={gitHubError} />
-          </>
-        )}
+              <ul className="project-list" aria-label="Project list">
+                {shown.map((g) =>
+                  // BEH-FEAT-4: one file that is its own project reads as it always did.
+                  g.files.length === 1 && g.files[0].app === g.project ? (
+                    <li key={g.project} className="project-row">
+                      <ProjectRow project={g.files[0]} />
+                    </li>
+                  ) : (
+                    <li key={g.project} className="project-row">
+                      <ProjectGroup project={g.project} files={g.files} />
+                    </li>
+                  ),
+                )}
+              </ul>
+              <GitHubProjects projects={gitHub} error={gitHubError} />
+            </>
+          )
+        }}
       </ResourceView>
       {session?.gitHub && <OnboardLovable />}
     </>
@@ -266,10 +288,13 @@ function ProjectGroup({ project, files }: { project: string; files: ProjectSumma
   const conflicts = sum((f) => f.conflicts)
   const unreviewed = sum((f) => f.unreviewed)
   return (
-    <Card interactive>
-      <h2>
-        <Link to={`/projects/${encodeURIComponent(project)}`}>{project}</Link>
-      </h2>
+    <>
+      <div className="project-line">
+        <h2>
+          <Link to={`/projects/${encodeURIComponent(project)}`}>{project}</Link>
+        </h2>
+        <ProjectGoal app={project} />
+      </div>
       <div className="badges">
         <Count n={sum((f) => f.behaviours)} one="behaviour" tone="primary" />
         {conflicts ? <Count n={conflicts} one="conflict" tone="warning" /> : null}
@@ -281,8 +306,26 @@ function ProjectGroup({ project, files }: { project: string; files: ProjectSumma
           {f.app}: {f.error}
         </p>
       ))}
-    </Card>
+    </>
   )
+}
+
+/**
+ * BEH-NAV-8, BEH-NARR-1: a project's goal beside its name in the list, as its project page says it. The project's files are
+ * read for this row alone, so a project that cannot be read shows no goal rather than failing the list.
+ */
+function ProjectGoal({ app }: { app: string }) {
+  const files = useResource(readGoalFiles(app), [app])
+  return files.state === 'ready' ? <WorkingTowards files={files.value} /> : null
+}
+
+/** The files of one project, read through goalOf so that a file which will not read fails this row alone. */
+function readGoalFiles(app: string): () => Promise<ProjectDetail[]> {
+  return async () => {
+    const files = await filesOf(app)
+    goalOf(files)
+    return files
+  }
 }
 
 function ProjectRow({ project }: { project: ProjectSummary }) {
@@ -291,19 +334,24 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
   // than showing a plausible-looking "0 behaviours".
   if (project.error) {
     return (
-      <Card elevation="flat">
-        <h2>{project.app}</h2>
-        <Badge tone="danger">corpus will not parse</Badge>
+      <>
+        <div className="project-line">
+          <h2>{project.app}</h2>
+          <Badge tone="danger">corpus will not parse</Badge>
+        </div>
         <p role="alert">{project.error}</p>
-      </Card>
+      </>
     )
   }
 
   return (
-    <Card interactive>
-      <h2>
-        <Link to={`/projects/${encodeURIComponent(project.app)}`}>{project.app}</Link>
-      </h2>
+    <>
+      <div className="project-line">
+        <h2>
+          <Link to={`/projects/${encodeURIComponent(project.app)}`}>{project.app}</Link>
+        </h2>
+        <ProjectGoal app={project.app} />
+      </div>
       <p className="muted">{project.corpus}</p>
       <div className="badges">
         {/* A trial corpus describes an app that does not exist. It belongs in
@@ -338,6 +386,6 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
           <Badge tone="warning">{project.unreviewed} unreviewed</Badge>
         ) : null}
       </div>
-    </Card>
+    </>
   )
 }
