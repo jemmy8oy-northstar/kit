@@ -165,8 +165,10 @@ public sealed class ClaimerSidecarTests : IDisposable
     {
         StartClaimer(impl);
 
-        Assert.Equal(204, (await Post("/next")).Status);
-        Assert.Equal(204, (await Post("/next")).Status);
+        // Back to back, as a runner with nothing to do asks: the C# claimer once freed itself only after answering, so
+        // under load the next ask could beat it and be told 409 (claude-code-bot#151, 2026-12-02).
+        for (var i = 0; i < 25; i++)
+            Assert.Equal(204, (await Post("/next")).Status);
     }
 
     [Theory, MemberData(nameof(Impls))]
