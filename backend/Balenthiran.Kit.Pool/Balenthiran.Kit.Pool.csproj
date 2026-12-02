@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    BEH-ORCH-7 slice 2: the runner pool's loop as a C# program, as Kit is. It does what runner/pool.sh does
+    (BEH-USERS-9) and is tested against the same cases. No package references: HttpClient and System.Text.Json are
+    in the framework. The runner image still runs pool.sh until the switch is made.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Balenthiran.Kit.Pool</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
