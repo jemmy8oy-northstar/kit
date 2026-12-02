@@ -1465,7 +1465,7 @@
     { "file": "backend/Balenthiran.Kit.Tests/OrchestratorTests.cs", "title": "BEH_ROUTE_3_a_flag_at_level_medium_reports_sonnet" }
   ],
   "BEH-TICKET-6": [
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the global top bar links to the epic board and the ticket board, and neither the feature board nor the spec board is linked from it (BEH-TICKET-6)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the global menu links to the epic board and the ticket board, and neither the feature board nor the spec board is in it (BEH-TICKET-6)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the board switch offers the epic board and the ticket board and no feature or spec view (BEH-TICKET-6)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-EPIC-4 is its own page: /epics opens the epic board, with no switch option standing for it (BEH-TICKET-6)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "a ticket's feature page still opens from its feature branch (BEH-TICKET-6)" },
@@ -1477,13 +1477,22 @@
     { "file": "prototypes/behaviour-ast/ui/src/test/ticketBoardSpec.test.ts", "title": "BEH-EPIC-4 and BEH-NARR-1 are kept, unmarked (BEH-TICKET-6)" }
   ],
   "BEH-NAV-4": [
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the global top bar on the epic board page holds only the epic board, the ticket board, the projects list and Settings, with no project views in it (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "on the board, the top bar holds only the Inbox and a menu button, with no Epics, Tickets, Projects or Settings button in it (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the menu button opens the menu, and the menu lists Epics, All Tickets, Projects, Settings, Ideas, Principles, Activity, Health and Chat, each linking to its own page (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "under a project the project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) is unchanged and sits beneath the top bar, and the menu does not replace it (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "opens the menu as a dropdown from its button on a wide screen, and as a full panel on a phone at 390px (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "at 390px the header holds the title, the Inbox and the menu button on one line (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "opening a project shows its views as a tab row beneath the top bar, and the tab for the current page is marked active (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the tab row appears on every page under a project (spec, notes, chat, runs, health, settings), and every tab stays inside that project (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the project tab row changes only the layout: the project page keeps its heading, its tab row and its behaviours (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "scrolls the project tab row sideways only, with no transform that could move it (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "shows the project tabs in order, with the current page marked, for a signed-in operator with every flag on (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx", "title": "leaves Runs out for a signed-in non-operator, and the other tabs stay in order (BEH-NAV-4, BEH-USERS-9)" }
+  ],
+  "BEH-NAV-5": [
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the operator sees a Notifications entry in the menu, and it opens the notifications page (BEH-NAV-5)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "a signed-in user who is not the operator sees no Notifications entry in the menu, and opening /notifications directly shows an empty feed and never the messages of the operator (BEH-NAV-5)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "Notifications is not a button in the top bar for any user (BEH-NAV-5)" }
   ],
   "BEH-TICKET-7": [
     { "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx", "title": "still shows a ticket that names no epic, on the ticket board (BEH-TICKET-7)" },

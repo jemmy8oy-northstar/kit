@@ -94,3 +94,9 @@
 - The Chat's in-hand block only ever holds his moves: `mine()` in `ui/src/inbox.ts` keeps `ownerOf === 'james'`. So Queue and Done never appear there; their words come from `COLUMN_TITLE` in `ui/src/board.ts`, which the Board also uses.
 - Approve and Skip take the item off the block (BEH-CHAT-3), so the approved item's new column is not shown there. Undo brings it back with its earlier label.
 - The UI lives at `prototypes/behaviour-ast/ui/`, not `ui/`. Its job: `npm ci && npm run lint && npm run build && npm test`.
+
+## Top bar menu (BEH-NAV-4/5, bundle top-bar-inbox-and-menu)
+- The top bar is the Inbox and a Menu button (`ui/src/components/TopMenu.tsx`). The list is `ul[aria-label="Global pages"]` and exists only while open, so a test that reads Epics, All Tickets, Projects, Settings, Chat or Notifications must click Menu first. `openMenu()` helpers sit at the foot of App.test.tsx, FeatureGate.test.tsx and Board.test.tsx.
+- `layout.test.ts` reads the first `.top-menu {` rule in index.css, so the dropdown rule must stay before the phone override, which is its own `@media (max-width: 40rem)` block after it.
+- Claimer tests (`ClaimerSidecarTests`) start the child with a cleared environment (PATH, HOME, DOTNET_ROOT only), so `LD_LIBRARY_PATH` never reaches it. On a host with no system libicu the 13 tests fail with "claimer never listened ... ICU". That is the host, not the code: install libicu on the host.
+- A fresh checkout needs `npm ci` in `prototypes/behaviour-ast/ui` before lint, build or `npm test` will run.

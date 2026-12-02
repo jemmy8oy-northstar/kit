@@ -397,7 +397,7 @@ behaviour BEH-TITLE-1 "A behaviour is shown by its title, its id kept small"
 # file's schedule (BEH-SCHED, BEH-BOARD-3). Nor is when a behaviour was done:
 # BEH-BOARD-4 reads that from git, through GET /api/projects/<app>/history.
 
-behaviour BEH-NAV-1 "Every page carries a navbar with the board and the projects"
+behaviour BEH-NAV-1 "Every page carries a navbar with the Inbox and a menu, and the menu holds the board and the projects"
   in FEAT-NAV
   source defined kit#237
   priority 5
@@ -406,7 +406,7 @@ behaviour BEH-NAV-1 "Every page carries a navbar with the board and the projects
   then sees region:KitNav
   when activates link:KitNavBoard
   then sees heading:KitBoardTitle
-  contract the navbar marks the view you are on; the projects link is the existing project list
+  contract the navbar marks the view you are on, and the menu marks the view you are on too; the projects link is the existing project list, in the menu
   contract my assumption: the board link sits in the menu, so the navbar's direct links are the Inbox and the menu button (kit.notes.md#2026-11-28-0938Z)
   contract my assumption: the navbar is on every page, feature and behaviour pages included, not only the board and the project list (kit.notes.md#2026-10-11-1239: "a docker or navbar with two views")
 
@@ -484,7 +484,7 @@ behaviour BEH-BOARD-6 "Review requested comes first: built work the agent wants 
   contract it is how built-and-merged work asks for his eyes without blocking on them
 
 behaviour BEH-IDEA-1 "App ideas have their own page in the navbar, and are never on the board"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-NAV
   in FEAT-BOARD
   source defined kit#284
@@ -498,7 +498,7 @@ behaviour BEH-IDEA-1 "App ideas have their own page in the navbar, and are never
   contract it is off the board and the project list even with trials shown: an idea is not work until it graduates to its own <app>.beh
 
 behaviour BEH-PRIN-1 "Principles have their own page in the navbar: global ones first, then each project's own"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-NAV
   source defined kit#284
   priority 2
@@ -2290,7 +2290,7 @@ feature FEAT-ACTIVITY "Recent activity"
   stage ui
 
 behaviour BEH-ACTIVITY-1 "An activity page lists what changed recently, newest first"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-ACTIVITY
   in FEAT-NAV
   source defined kit.notes.md#2026-10-20-1221
@@ -2301,7 +2301,7 @@ behaviour BEH-ACTIVITY-1 "An activity page lists what changed recently, newest f
   then sees region:KitMain
   contract "a chronological feed which shows recent actions so i can easily [see] what has happened recently"
   contract my assumption: an action is a commit that touched a corpus or its notes, since every Kit edit, approval, note and build already lands as one, so nothing new is stored
-  contract my assumption: each entry shows when, which project, and the commit's own summary, and the page is reached from the navbar as Activity
+  contract my assumption: each entry shows when, which project, and the commit's own summary, and the page is reached from the menu as Activity
   contract my assumption: a pull request's merge reads as its title, and a branch sync (kit/hosted taking dev) reads as the pull requests it brought in, not as one "up to date with dev" line
   contract a project this server reads from GitHub without a local clone has no history here, and the page says so rather than showing it as quiet
 
@@ -2312,7 +2312,7 @@ feature FEAT-NOTIFICATIONS "Kit tells him what the agent is doing, and wakes it 
   stage ui
 
 behaviour BEH-NOTIFY-1 "A notifications page lists the agent's messages, newest first"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-NOTIFICATIONS
   in FEAT-NAV
   source defined kit.notes.md#2026-10-24-1400
@@ -2412,7 +2412,7 @@ behaviour BEH-NOTIFY-5 "The notifications page says when the agent next wakes"
 
 # His notes of 2026-10-25 12:32-12:34Z, left from his phone while using the board.
 # The iPhone push note is answered on BEH-NOTIFY-3; the other three are below.
-behaviour BEH-NAV-2 "On a phone the header is one tidy line, with the links in a row that scrolls"
+behaviour BEH-NAV-2 "On a phone the header is one tidy line, with the Inbox and the menu button on it"
   in FEAT-NAV
   source defined kit.notes.md#2026-10-25-1232
   priority 2
@@ -2424,7 +2424,7 @@ behaviour BEH-NAV-2 "On a phone the header is one tidy line, with the links in a
   contract my assumption: the wide-screen header is unchanged; on a phone the Inbox and the menu button sit on the header line, and the menu holds the other links one tap away (kit.notes.md#2026-11-28-0938Z), so no link is lost off-screen
   contract built 2026-10-25: on a 390px phone the header went from 119px to 93px tall
 
-behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views sit under that project, and only the two boards, Projects and Settings are global"
+behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views sit under that project, and the top bar holds only the Inbox and a menu of the global pages"
   in FEAT-NAV
   layer ux
   source defined kit.notes.md#2026-11-15-1247
@@ -3821,6 +3821,7 @@ behaviour BEH-SPACE-3 "Each project has its own board, and a button takes the us
   contract built: a project's page links to "Its board" (/board?project=x); a board filtered to one project is headed "Board · x" and has "See every project", which clears the filter
 
 behaviour BEH-SPACE-5 "Each project has its own inbox, runs and settings, and only the entry page, global notifications and global settings are kept above projects"
+  review requested conflict with BEH-NAV-4 (kit.beh): this card keeps the Inbox out of the global navigation, and BEH-NAV-4 (2026-12-01 23:04Z note) puts the Inbox in the top bar. Built as BEH-NAV-4: the top bar holds the Inbox and a menu, and the all-projects Inbox stays at its URL too. Approve to keep this reading; deny to say the Inbox leaves the top bar, and I rebuild to that
   in FEAT-PROJECT-SPACES
   layer ux
   source defined kit.notes.md#2026-11-23-2257

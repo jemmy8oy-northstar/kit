@@ -1232,7 +1232,7 @@ describe('board rules', () => {
 })
 
 describe('navbar', () => {
-  it('links the board and the projects and marks the current view', async () => {
+  it('links the board and the projects from the menu and marks the current view', async () => {
     window.history.pushState({}, '', '/board')
     // App wraps everything in SignIn, which asks /api/session first.
     vi.stubGlobal(
@@ -1247,12 +1247,13 @@ describe('navbar', () => {
     )
     render(<App />)
 
-    const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'Tickets' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('link', { name: 'Projects' })).not.toHaveAttribute('aria-current')
+    await screen.findByRole('navigation', { name: 'Main' })
+    const menu = await openMenu()
+    expect(within(menu).getByRole('link', { name: 'All Tickets' })).toHaveAttribute('aria-current', 'page')
+    expect(within(menu).getByRole('link', { name: 'Projects' })).not.toHaveAttribute('aria-current')
   })
 
-  it('switches between the epic board and the ticket board, with the top bar link for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)', async () => {
+  it('switches between the epic board and the ticket board, with the menu entry for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)', async () => {
     window.history.pushState({}, '', '/board')
     vi.stubGlobal(
       'fetch',
@@ -1266,15 +1267,15 @@ describe('navbar', () => {
     )
     render(<App />)
 
-    const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'Tickets' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).queryByRole('link', { name: 'Stages' })).not.toBeInTheDocument()
+    await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(await openMenu()).getByRole('link', { name: 'All Tickets' })).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).queryByRole('link', { name: 'Stages' })).not.toBeInTheDocument()
     const views = screen.getByRole('navigation', { name: 'Board view' })
     expect(within(views).getByRole('link', { name: 'Tickets' })).toHaveAttribute('aria-current', 'page')
     fireEvent.click(within(views).getByRole('link', { name: 'Epics' }))
     expect(await screen.findByRole('region', { name: 'Epics' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/epics')
-    expect(within(nav).getByRole('link', { name: 'Epics' })).toHaveAttribute('aria-current', 'page')
+    expect(within(await openMenu()).getByRole('link', { name: 'Epics' })).toHaveAttribute('aria-current', 'page')
     // BEH-TICKET-6: the feature and spec views are no longer switch options.
     expect(
       within(screen.getByRole('navigation', { name: 'Board view' }))
@@ -1283,7 +1284,7 @@ describe('navbar', () => {
     ).toEqual(['Epics', 'Tickets'])
   })
 
-  it('Ideas leaves the top bar, and the Ideas project still opens at its URL (BEH-IDEA-1, BEH-NAV-4)', async () => {
+  it('Ideas is in the menu and not the top bar, and the Ideas project still opens at its URL (BEH-IDEA-1, BEH-NAV-4)', async () => {
     window.history.pushState({}, '', '/board')
     vi.stubGlobal(
       'fetch',
@@ -1299,7 +1300,8 @@ describe('navbar', () => {
 
     const nav = await screen.findByRole('navigation', { name: 'Main' })
     expect(within(nav).queryByRole('link', { name: 'Ideas' })).not.toBeInTheDocument()
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Epics', 'Tickets', 'Projects', 'Settings'])
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Inbox'])
+    expect(within(await openMenu()).getByRole('link', { name: 'Ideas' })).toHaveAttribute('href', '/projects/ideas')
   })
 })
 
@@ -1341,3 +1343,9 @@ describe('BEH-SPACE-5: the global board still shows every project', () => {
     expect(await column('Done').findByText('B-DONE')).toBeInTheDocument()
   })
 })
+
+/** BEH-NAV-4: opens the top bar's menu and returns its list of pages. */
+async function openMenu(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }))
+  return screen.getByRole('list', { name: 'Global pages' })
+}
