@@ -5,8 +5,10 @@ FROM node:22-bookworm-slim
 
 ARG CLAUDE_CODE_VERSION=2.1.318
 
+# libicu72: Kit's own test runs (scripts/test-suite.sh) need ICU for its two collation tests; without it
+# they run with globalisation invariant and leave those two out (claude-code-bot#151).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git curl ca-certificates \
+ && apt-get install -y --no-install-recommends git curl ca-certificates libicu72 \
  && rm -rf /var/lib/apt/lists/* \
  && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
  && npm cache clean --force
