@@ -100,7 +100,8 @@ public sealed class ClaimerSidecarTests : IDisposable
         psi.Environment["PATH"] = Environment.GetEnvironmentVariable("PATH")!;
         if (impl != "node")
         {
-            foreach (var name in new[] { "HOME", "DOTNET_ROOT" })
+            // The invariant flag is passed on when test-suite.sh sets it (no ICU here), or the claimer aborts at start.
+            foreach (var name in new[] { "HOME", "DOTNET_ROOT", "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" })
                 if (Environment.GetEnvironmentVariable(name) is { } v) psi.Environment[name] = v;
         }
         return psi;
