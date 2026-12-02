@@ -39,7 +39,9 @@ describe('the project home timeline', () => {
     expect(dots).toHaveLength(1)
 
     const ticketReads = fetchMock.mock.calls.map((c) => c[0]).filter((u) => u.includes('/tickets'))
-    expect(ticketReads).toHaveLength(1)
-    expect(ticketReads[0].endsWith('/api/projects/snip-it/tickets')).toBe(true)
+    // The project page's ProjectNav (BEH-TICKET-9) also reads this project's tickets, so the page may ask more than
+    // once; the spec is that every ticket read is this project's, and no other project's.
+    expect(ticketReads.length).toBeGreaterThanOrEqual(1)
+    for (const url of ticketReads) expect(url.endsWith('/api/projects/snip-it/tickets')).toBe(true)
   })
 })

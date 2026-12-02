@@ -103,7 +103,7 @@ describe('StageTimeline', () => {
 
     const { container } = render(
       <MemoryRouter>
-        <Tickets app="alpha" />
+        <Tickets apps={['alpha']} />
         <StageTimeline tickets={tickets} />
       </MemoryRouter>,
     )
