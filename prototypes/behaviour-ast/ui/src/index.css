@@ -855,3 +855,47 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* BEH-UI-11: the project home's timeline. One column per pipeline stage, left to right; one dot per open ticket,
+   coloured by its stage. Every dot is the same size, so a crowded stage is not drawn heavier than a single ticket. */
+.stage-timeline {
+  display: flex;
+  gap: var(--space-3);
+  overflow-x: auto;
+  padding: var(--space-2) 0;
+}
+
+.stage-column {
+  display: flex;
+  flex: 1 0 var(--space-16);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.stage-label {
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  padding: var(--space-1) var(--space-3);
+  font-weight: 600;
+}
+
+.stage-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.stage-dot {
+  display: inline-block;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-full);
+}
+
+.stage-new { background: var(--color-text-muted); }
+.stage-ready { background: var(--color-primary); }
+.stage-planned { background: var(--color-secondary); }
+.stage-built { background: var(--color-warning); }
+.stage-stopped { background: var(--color-danger); }
+.stage-other { background: var(--color-border-strong); }

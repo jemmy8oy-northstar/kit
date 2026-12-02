@@ -1075,6 +1075,15 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "shows the open tickets in one column per state, each column by priority with blocked first within a priority (BEH-UI-6)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "shows each open state as a labelled column, then a closed column last for merged tickets, and no column for a state with none open (BEH-UI-6)" }
   ],
+  "BEH-UI-11": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/ProjectTimeline.test.tsx", "title": "shows the stage timeline on the project home when work is running, and asks for that project tickets only (BEH-UI-11)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx", "title": "has one labelled column per pipeline stage, in pipeline order from left to right, and each stage name sits outside the dots (BEH-UI-11)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx", "title": "shows each active work item as one dot in the column of its current stage, coloured by that stage, so two items in one stage give two dots (BEH-UI-11)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx", "title": "draws dot size and shade the same whatever number of tickets wait at a stage, so pressure is not shown in this step (BEH-UI-11)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx", "title": "draws no dot for a merged ticket, so a finished item is not drawn (BEH-UI-11)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx", "title": "agrees with the board: each stage has as many dots as the board lists open tickets in that state column (BEH-UI-11)" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx", "title": "with no active work the stages still show and no dot appears (BEH-UI-11)" }
+  ],
   "BEH-WRITE-1": [
     {
       "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",

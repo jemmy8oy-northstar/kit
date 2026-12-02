@@ -64,6 +64,18 @@ export function ticketColumns(tickets: Ticket[]): TicketColumn[] {
 }
 
 /**
+ * BEH-UI-11: the project home's timeline has one column per pipeline stage, every listed state in
+ * {@link TICKET_STATES} order even when it has no open ticket, then any unlisted open state after them. Each
+ * column's tickets are the board's own column for that state (from {@link ticketColumns}), so the dots and the
+ * board's cards can never disagree. Merged tickets are not in any stage.
+ */
+export function stageColumns(tickets: Ticket[]): TicketColumn[] {
+  const byState = new Map(ticketColumns(tickets).map((c) => [c.state, c.tickets]))
+  const unlisted = [...byState.keys()].filter((s) => s !== CLOSED_COLUMN && !TICKET_STATES.includes(s))
+  return [...TICKET_STATES, ...unlisted].map((state) => ({ state, tickets: byState.get(state) ?? [] }))
+}
+
+/**
  * BEH-TICKET-7: the features a ticket touches, from the specs it names. A spec sits in the features its `in` lines
  * name, so the features are those, once each, in the order the specs name them. A spec Kit cannot find is skipped.
  */

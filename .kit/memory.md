@@ -72,3 +72,9 @@
 - A ticket has no epic field. It names the epics of the features its specs sit in (`epicsOfTicket` in `ui/src/epics.ts`, the BEH-TICKET-7 contract), so an epic's ticket counts are derived in the page, not stored.
 - The feature board (`/stages`) and the spec board (`/board` behaviour list) are out of the navbar and the view switch; the routes still work by URL. The `/board` page still lists behaviour cards under the tickets until the owner answers the spec-board question on BEH-TICKET-6.
 - `ui/src/tickets.ts` and `ui/src/components/Tickets.tsx` do exist, under `prototypes/behaviour-ast/ui/src/`.
+
+## Project home timeline (BEH-UI-11, bundle project-pipeline-timeline)
+- The card was BEH-UI-10 in kit.beh and was renumbered to BEH-UI-11, the first id free in kit.beh, kit-ui.beh and kit-hosted.beh.
+- A "stage" on the timeline is a ticket state (`TICKET_STATES` in `ui/src/tickets.ts`), built with `stageColumns` from the board's own `ticketColumns`, so the dot counts cannot drift from the board.
+- The bundle cites kit.notes.md#2026-11-24 23:20Z and #2026-12-01 23:06Z, but neither heading exists in `behaviours/kit.notes.md`; the card's contract lines carry the substance.
+- Backend `ClaimerSidecarTests` needs `kill` on PATH. Unpack Debian's `procps_4.0.2-3_arm64.deb` into `/tmp/localpkgs/root` (the same place as libicu) and add its `bin` to PATH.
