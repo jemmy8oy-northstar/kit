@@ -59,6 +59,21 @@ public class PromoteTests
         Assert.Equal("self", JsonNode.Parse(new EngineJsonSerialiser().Serialise(viewer.Summary("app")))!["promote"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// BEH-PR-2, checked as the permission gate only: with the switch on, the project may be
+    /// released, and this test performs no release and makes no merge call. It only reads the gate
+    /// and checks that reading it writes nothing.
+    /// </summary>
+    [Fact]
+    public void BEH_PR_2_with_the_switch_on_the_gate_permits_a_release_and_runs_none()
+    {
+        var (dir, _, viewer) = Rig(false, ("app", Granted));
+
+        Assert.True(PromoteDirective.IsGranted(Granted));
+        Assert.Equal("self", PromoteOf(viewer, "app"));
+        Assert.Equal(Granted, File.ReadAllText(Path.Combine(dir, "app.beh")));
+    }
+
     [Fact]
     public void Absent_means_no_key_at_all_never_false_or_null()
     {
