@@ -1553,7 +1553,8 @@ public class RunnerScriptTests
             tweak?.Invoke(env);
             if (impl == "bash") return ("bash", [System.IO.Path.Combine(RepoLayout.Root, "runner", "pool.sh")], env);
             // The C# one is started like the claimer is (ClaimerSidecarTests): dotnet needs its own HOME and DOTNET_ROOT.
-            foreach (var name in new[] { "HOME", "DOTNET_ROOT" })
+            // The invariant flag is passed on when test-suite.sh sets it (no ICU here), or the pool aborts at start.
+            foreach (var name in new[] { "HOME", "DOTNET_ROOT", "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" })
                 if (Environment.GetEnvironmentVariable(name) is { } v) env[name] = v;
             return ("dotnet", [System.IO.Path.Combine(AppContext.BaseDirectory, "Balenthiran.Kit.Pool.dll")], env);
         }
