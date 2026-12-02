@@ -1,6 +1,7 @@
 # The spec is indexed, so a behaviour like a new one is found quickly however large the spec grows
 Work-item: beh-conflict-4
 Flag: BEH-CONFLICT-4 is pending with needs-context saying its design waits for his "go", and the older spec-conflict-handling bundle parked it out of Cards, yet this bundle makes it the next card toward the goal, and its index would store data in the repo, so his intent needs checking before a design is committed (level: high)
+Review: escalated — BEH-CONFLICT-4 is still pending a design he said waits for his "go", yet the bundle commits one anyway (verb/noun matching plus a snapshot-tied index stored in the repo) and lists no Files, so he needs to decide: give "go" for a first cut that is an in-memory verb/noun lookup on the existing parse with nothing written to the repo (no stored index, no vectors), or keep the card parked until he designs it. Silence: keep BEH-CONFLICT-4 parked out of Cards as the spec-conflict-handling bundle left it, build nothing on it, and take the next card toward EPIC-KIT-USERS.
 Cards:
 - BEH-CONFLICT-4
 Notes:
