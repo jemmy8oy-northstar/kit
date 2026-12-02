@@ -1,6 +1,7 @@
 # Kit keeps a rough sense of how technical each user is, and pitches its replies to it
 Work-item: beh-chat-18
 Flag: The card is still marked pending with an open needs-context question (should the user see and correct their profile, or should it stay invisible), and the owner has not answered it; the design covers only the assumption that the profile changes wording alone (level: high)
+Review: escalated — the owner must decide whether a user can see and correct their technical profile or it stays invisible; that choice sets the UI and the test plan, and Files is also empty so the builder has no starting point. Silence: build it invisible and wording-only as the bundle plans, keep the needs-context question open on the card, and revisit the visibility test once he answers.
 Cards:
 - BEH-CHAT-18
 Notes:
