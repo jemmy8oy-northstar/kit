@@ -1,5 +1,6 @@
 # A user sees what their compute and AI tokens cost, and pays for them
 Work-item: beh-users-7
+Flag: only part of BEH-USERS-7 is built: its usage page and the no-charge state are; the user's credit stop, the £15 subscription and its monthly expiry, bought credit and refunds have no code or tests, because no payment provider or credit store exists in this repo and the card leaves both open (level: high)
 Flag: the "my reading" line mixes £ and $ with no exchange rate, and its "3 to 6 PRs" range uses Opus at the low end and Sonnet at the high end, so the Sonnet figure is about 6 to 8 PRs (level: low)
 Review: revised — the reading line now states an assumed $1.30 to the £ and gives Opus (3 to 4 PRs) and Sonnet (6 to 8 PRs) separately instead of one mixed range
 Cards:
@@ -17,6 +18,15 @@ Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-USERS
 - his ask (kit.notes.md#2026-11-04-1058): "we should start recording the cost that Claude code bot incurs from kit sessions… figure out weekly cost historically? And compare to subscription cost?" Done 2026-11-04: tools/session-cost.js in claude-code-bot prices every session at API list prices, per week; the figures are on BEH-USERS-9
 - my reading, unreviewed: at the measured $3 to $4 a merged PR with Opus (about half with Sonnet), and an assumed rate of about $1.30 to the £ (£10 is about $13), £10 of tokens is roughly 3 to 4 PRs a month with Opus or 6 to 8 with Sonnet, so the £15 tier fits a light user; a busy one buys credit, which is where the premium earns
 - my assumption: no volume is priced, because a run needs none (BEH-USERS-9); the £5 pays for compute while a run is live
+
+Built:
+- BEH-USERS-7: a signed-in user's own runs show their tokens and cost, and never another user's (UserUsageTests.BEH_USERS_7_a_signed_in_user_sees_the_tokens_and_cost_of_their_own_runs_only)
+- BEH-USERS-7: with no payment taken, nothing is charged and the cost shows as a bill to come (UserUsageTests.BEH_USERS_7_with_no_payment_taken_nothing_is_charged_and_the_cost_is_shown_as_a_bill_to_come)
+- BEH-USERS-7: a run is costed at its token cost, with no compute share added (UserUsageTests.BEH_USERS_7_a_run_is_costed_at_its_token_cost_and_no_compute_share_is_added)
+- BEH-USERS-7: usage is refused without a session (UserUsageTests.BEH_USERS_7_usage_is_refused_without_a_session)
+- BEH-USERS-7: the usage page shows own runs and what they cost (Usage.test.tsx "shows the signed-in user own runs and what their tokens cost")
+- BEH-USERS-7: the usage page says nothing is charged yet and the cost is a bill to come (Usage.test.tsx "says nothing is charged yet and that the cost is a bill that comes before any payment")
+Whole suite: backend 2491 ran, 42 failed (all in ClaimerSidecarTests and RunnerScriptTests, child processes that cannot load ICU in this sandbox, failing the same on the base commit); UI 724 ran, 723 passed, 1 todo; both Stage-0 gates pass. Not all passed.
 
 Test plan:
 - BEH-USERS-7: a signed-in user's usage page shows the tokens and cost of their own runs, and never another user's

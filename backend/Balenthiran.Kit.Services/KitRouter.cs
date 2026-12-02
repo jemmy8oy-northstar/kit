@@ -219,6 +219,12 @@ public sealed partial class KitRouter(
             return MemoryRead(cookie);
         }
 
+        // BEH-USERS-7: the signed-in user's own runs, with the tokens and cost they used; never another user's.
+        if (pathname == "/api/me/usage")
+        {
+            return UsageRead(cookie);
+        }
+
         // BEH-USERS-9: the operator's runs, with what each has cost.
         if (pathname == "/api/runs")
         {

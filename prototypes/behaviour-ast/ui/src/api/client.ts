@@ -1,6 +1,6 @@
 import type {
   ActivityFeed, AgentRunList, Binding, BindResult, CompletionList, ConflictMode, DepthMode, FeatureSwitches, IdleItem, IdleSetting, NewBehaviour, NoteList, NoteOrigin, NoteResult, NotificationFeed, PipelineItemList, ProjectDetail, ReviewCadence, TicketList, ProjectListBody, WakeSetting,
-  LovableRepoList, PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
+  LovableRepoList, PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, UserUsage, WriteResult,
 } from './types'
 
 // One fetcher, one rule: a failed request must produce a message, never an
@@ -119,6 +119,11 @@ export function fetchProjects(): Promise<ProjectListBody> {
 /** What changed recently across every project, newest first, from git (BEH-ACTIVITY-1). */
 export function fetchActivity(): Promise<ActivityFeed> {
   return get<ActivityFeed>('/api/activity')
+}
+
+/** BEH-USERS-7: the signed-in user's own runs, the tokens they used and what they cost; never another user's. */
+export function fetchUsage(): Promise<UserUsage> {
+  return get<UserUsage>('/api/me/usage')
 }
 
 /** Every agent run newest first, and the cap each is held to; the operator's (BEH-USERS-9). */

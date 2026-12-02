@@ -665,6 +665,22 @@ export interface AgentRun {
   stage?: string | null
 }
 
+/**
+ * `GET /api/me/usage` (BEH-USERS-7): the signed-in user's own runs and what they cost. Only runs that user owns are
+ * here. Nothing is charged until a payment is taken: `billing` is "none" and `chargedUsd` is 0, so the cost is a bill to come.
+ */
+export interface UserUsage {
+  runs: AgentRun[]
+  inputTokens: number
+  outputTokens: number
+  cacheWriteTokens: number
+  cacheReadTokens: number
+  /** What the runs cost at list price, USD: their token cost only. */
+  costUsd: number
+  chargedUsd: number
+  billing: string
+}
+
 /** A run a runner has taken and not yet reported (BEH-ORCH-17). */
 export interface RunClaim {
   runId: string

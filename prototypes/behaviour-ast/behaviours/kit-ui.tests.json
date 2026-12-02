@@ -442,6 +442,14 @@
     { "file": "backend/Balenthiran.Kit.Tests/UserMemoryTests.cs", "title": "An_oversized_or_malformed_body_is_refused_and_stores_nothing" },
     { "file": "backend/Balenthiran.Kit.Tests/UserMemoryTests.cs", "title": "The_postgres_store_keeps_one_body_per_user" }
   ],
+  "BEH-USERS-7": [
+    { "file": "backend/Balenthiran.Kit.Tests/UserUsageTests.cs", "title": "BEH_USERS_7_a_signed_in_user_sees_the_tokens_and_cost_of_their_own_runs_only" },
+    { "file": "backend/Balenthiran.Kit.Tests/UserUsageTests.cs", "title": "BEH_USERS_7_with_no_payment_taken_nothing_is_charged_and_the_cost_is_shown_as_a_bill_to_come" },
+    { "file": "backend/Balenthiran.Kit.Tests/UserUsageTests.cs", "title": "BEH_USERS_7_a_run_is_costed_at_its_token_cost_and_no_compute_share_is_added" },
+    { "file": "backend/Balenthiran.Kit.Tests/UserUsageTests.cs", "title": "BEH_USERS_7_usage_is_refused_without_a_session" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Usage.test.tsx", "title": "shows the signed-in user own runs and what their tokens cost" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Usage.test.tsx", "title": "says nothing is charged yet and that the cost is a bill that comes before any payment" }
+  ],
   "BEH-USERS-8": [
     { "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs", "title": "A_user_cannot_write_to_the_operators_projects" },
     { "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs", "title": "A_users_project_list_and_activity_hold_nothing_of_his" },

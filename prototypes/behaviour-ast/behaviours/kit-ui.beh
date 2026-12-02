@@ -2118,7 +2118,8 @@ behaviour BEH-USERS-7 "A user sees what their compute and AI tokens cost, and pa
   source inferred kit.notes.md#2026-10-19-1721
   priority 4
   review approved
-  pending
+  contract built: GET /api/me/usage and its page at /usage show the signed-in user's own runs, with the tokens and cost each used, and never another user's; nothing is charged while no payment has been taken, and the page shows the cost as a bill to come. The cost is each run's token cost only, with no compute share (UserUsageTests.cs, pages/Usage.test.tsx)
+  contract not built: the user's credit and the stop of a run that would pass it, the £15 base subscription and its monthly expiry, bought credit, and refunds. No payment provider or credit store exists in this repo and this card leaves both open, so no code or test is written for them; the existing per-run cap (KIT_AGENT_RUN_CAP_USD) is the operator's, not the user's credit
   contract his answer (kit.notes.md#2026-10-31-0058): AI support comes first, so this card waits for BEH-USERS-9, which now asks for the provider and cap
   needs-context "This waits for BEH-USERS-9, as nothing spends tokens for a user until that agent runs. If you're silent, I build it straight after USERS-9, starting with a usage page that shows cost and charges nothing."
   actor engineer
