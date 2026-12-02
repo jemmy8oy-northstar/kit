@@ -36,7 +36,8 @@ clean() {
 
 while [ "$runs_left" -gt 0 ]; do
   # The sidecar holds the pool token; asking it needs none. It answers 409 while the last claim is unreported.
-  code="$(curl --silent --show-error --max-time 70 --request POST \
+  # --data '' sends "Content-Length: 0": the C# claimer's HttpListener answers 411 to a POST without one (BEH-ORCH-7).
+  code="$(curl --silent --show-error --max-time 70 --request POST --data '' \
         --output "$tmp/claim.json" --write-out '%{http_code}' "$claimer/next" 2>/dev/null)" || code=000
 
   if [ "$code" = 204 ]; then

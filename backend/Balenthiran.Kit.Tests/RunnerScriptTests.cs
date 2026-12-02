@@ -341,6 +341,24 @@ public class RunnerScriptTests
         Assert.Equal(["POST /next", "POST /next", "POST /next", "POST /finished"], rig.Claimer!.Requests());
     }
 
+    /// <summary>
+    /// The C# claimer listens with HttpListener, which answers 411 to a POST with no Content-Length, and curl sends none
+    /// for a bare --request POST. Each pool must send a length on every request, so either claimer serves either pool
+    /// (claude-code-bot#151, found porting the pool: the slice-1 claimer would have refused pool.sh outright).
+    /// </summary>
+    [Theory, MemberData(nameof(Impls))]
+    public void Every_request_to_the_claimer_carries_a_length_so_the_csharp_claimer_accepts_it(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, nextFirst: [204]);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Equal(["POST /next", "POST /next", "POST /finished"], rig.Claimer!.Requests());
+        Assert.Equal(0, rig.Claimer.Unlengthed);
+    }
+
     [Theory, MemberData(nameof(Impls))]
     public void An_unreachable_claimer_is_the_same_as_any_other_refusal(string impl)
     {
@@ -1576,6 +1594,9 @@ public class RunnerScriptTests
 
         public string Url { get; }
 
+        /// <summary>POSTs that came with no Content-Length: the C# claimer's HttpListener refuses those with 411.</summary>
+        public int Unlengthed { get; private set; }
+
         public FakeClaimer(int[] nextFirst, string claim, int[] finishedAnswers)
         {
             _next = new Queue<int>(nextFirst);
@@ -1612,8 +1633,10 @@ public class RunnerScriptTests
             }
             var lines = System.Text.Encoding.ASCII.GetString([.. head]).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
             var request = lines[0].Split(' ');
-            var length = lines.Skip(1).Select(l => l.Split(':', 2)).Where(p => p[0].Equals("content-length", StringComparison.OrdinalIgnoreCase))
-                .Select(p => int.Parse(p[1].Trim())).FirstOrDefault();
+            var lengths = lines.Skip(1).Select(l => l.Split(':', 2)).Where(p => p[0].Equals("content-length", StringComparison.OrdinalIgnoreCase))
+                .Select(p => int.Parse(p[1].Trim())).ToList();
+            var length = lengths.FirstOrDefault();
+            if (request[0] == "POST" && lengths.Count == 0) lock (_gate) Unlengthed++;
             var buf = new byte[length];
             for (var got = 0; got < length;)
             {
