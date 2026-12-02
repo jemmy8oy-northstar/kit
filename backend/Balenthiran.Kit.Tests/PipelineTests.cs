@@ -76,6 +76,8 @@ public class PipelineTests
 
         public RunnerPoolRoutes Routes { get; }
 
+        public string NotesFile => Path.Combine(root, "demo.notes.md");
+
         public void Note(string text, string kind = "note", string? behaviour = null)
         {
             var r = Router.Route("POST", "/api/projects/demo/notes", body: behaviour is null ? Json(new { text, kind }) : Json(new { text, kind, behaviour }));
@@ -1175,6 +1177,25 @@ public class PipelineTests
         Assert.Contains("You are the review stage", review.Task);
         Assert.DoesNotContain("Review: revised — build the first card", review.Task);
         Assert.Contains("A Review line already in the file answered an earlier flag: replace it", review.Task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_2_A_build_that_adds_a_second_flag_line_under_the_reviewed_one_is_reviewed()
+    {
+        // claude-code-bot#151, beh-users-7: implement added its own Flag line beside design's reviewed one. Read as one flag,
+        // its text changed, so the doubt it adds is reviewed rather than carried past the old Review line.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+        var text = Built("list-sorting", flag: "two cards may conflict")
+            .Replace("Flag: two cards may conflict\n", "Flag: only part is built (level: high)\nFlag: two cards may conflict\n")
+            .Replace("Cards:", "Review: revised — build the first card\nCards:");
+        Assert.Contains("Flag: only part is built (level: high)\nFlag: two cards may conflict\n", text);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text });
+
+        Assert.Empty(rig.Pulls.Asked);
+        var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Review, PipelineStage.Implement), (item.Stage, item.ReviewedStage));
     }
 
     [Fact]
@@ -3875,13 +3896,52 @@ public class PipelineTests
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
         EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
 
-        // Still at HeadA, the commit that already failed: no test is paid for again, and no second fix.
+        // Still at HeadA: the fix run found the suite passing (claude-code-bot#151), so HeadA is tested once more, not fixed again.
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        var retest = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("test", retest.Stage);
+        Assert.Contains(HeadA, retest.Task);
+
+        // Red again at the same head: no third run of either kind, and the ticket stops saying both were tried.
+        EndRunFailed(rig, retest, Red);
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
 
         var item = ItemOf(rig, "a");
-        Assert.Equal((WorkItemStatus.Stopped, "its tests still fail at abc1234 after a fix run changed nothing"), (item.Status, item.StoppedBecause));
+        Assert.Equal((WorkItemStatus.Stopped, "its tests still fail at abc1234 after a fix run changed nothing and a retest"), (item.Status, item.StoppedBecause));
         Assert.Null(rig.Claim());
         Assert.True(Pipeline.Retryable(item.StoppedBecause));
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_12_a_red_that_a_retest_does_not_repeat_was_load_and_the_ticket_goes_on_to_merge()
+    {
+        // claude-code-bot#151, 2026-12-02: four kit tickets were red on the runner, their fix runs changed nothing, and the
+        // same commits passed the same command elsewhere. A green retest is the head's verdict.
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        rig.Merges.Answer = NeedsTest(HeadA);
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRunFailed(rig, Assert.IsType<PoolClaim>(rig.Claim()), Red);
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true); // the retest passes
+
+        var item = ItemOf(rig, "a");
+        Assert.NotEqual(WorkItemStatus.Stopped, item.Status);
+        Assert.Null(item.StoppedBecause);
+    }
+
+    [Fact]
+    public void BEH_ORCH_12_a_fix_task_names_the_exact_test_command_that_judged_it_red()
+    {
+        var bundle = ContextBundle.Parse(Specced("a")).Bundle!;
+        var task = FixStage.BuildTask("demo", bundle, "dev", HeadA, "bash scripts/test-suite.sh");
+
+        Assert.Contains("run exactly `bash scripts/test-suite.sh`", task);
+        Assert.Contains("If it passes, run it twice more", task);
+        Assert.Contains("Kit then tests the commit once more", task);
+        Assert.DoesNotContain(TestStage.WholeSuite, task);
+        Assert.Contains("Do not delete or weaken a test", task);
     }
 
     [Fact]
@@ -3960,6 +4020,15 @@ public class PipelineTests
         Assert.Contains(ImplementStage.Reachable, task);
         Assert.Contains("A function that only its test calls is not built", task);
         Assert.Contains("add a Flag saying so and write no code for it", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_to_write_the_built_line_even_when_nothing_was_built()
+    {
+        // claude-code-bot#151: beh-users-13's run built nothing, flagged why, wrote no Built line, and was stopped for it.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.BuiltNothing, task);
+        Assert.Contains("\"- nothing: <one-line reason>\"", task);
     }
 
     [Fact]
@@ -4468,6 +4537,23 @@ public class PipelineTests
     }
 
     [Fact]
+    public async Task BEH_ORCH_12_a_fix_run_of_a_project_with_a_test_line_is_told_that_command_and_is_still_an_agent()
+    {
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        NameSuite(rig, "# kit:test bash scripts/test-suite.sh");
+        rig.Merges.Answer = NeedsTest(HeadA);
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRunFailed(rig, Assert.IsType<PoolClaim>(rig.Claim()), Red);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        var fix = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("fix", fix.Stage);
+        Assert.Contains("run exactly `bash scripts/test-suite.sh`", fix.Task);
+        Assert.Null(fix.TestCommand); // a fix run is the model's: only a test run is the command alone
+    }
+
+    [Fact]
     public async Task BEH_ORCH_18_a_test_run_of_a_project_with_no_test_line_carries_no_command()
     {
         using var rig = ResolveRig(null, BuiltSeed("a", 1));
@@ -4849,6 +4935,89 @@ public class PipelineTests
         Assert.Equal(["list-export", "list-sorting"], tickets.Select(t => t.Slug).OrderBy(s => s, StringComparer.Ordinal));
         Assert.Equal(2, tickets.Select(t => TriageStage.Branch(t.Slug)).Distinct().Count());
         Assert.Equal(["kit/work/list-export", "kit/work/list-sorting"], tickets.Select(t => TriageStage.Branch(t.Slug)).OrderBy(s => s, StringComparer.Ordinal));
+    }
+
+    // ---- a note triage has taken shows a triage tag (BEH-TICKET-12) ---------------------------------
+
+    // The Notes page's read of the project's notes, as the route serves it.
+    private static List<JsonElement> NotesOf(Rig rig) =>
+        JsonSerializer.SerializeToElement(rig.Router.Route("GET", "/api/projects/demo/notes").Body, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            .GetProperty("notes").EnumerateArray().ToList();
+
+    private static bool TriagedTag(JsonElement note) => note.TryGetProperty("triaged", out var t) && t.GetBoolean();
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_has_not_reached_shows_no_triage_tag_and_keeps_its_source_tag()
+    {
+        using var rig = new Rig();
+        rig.Router.Route("POST", "/api/projects/demo/notes", body: Json(new { text = "the list should sort by date", from = "chat" }));
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.False(TriagedTag(note));
+        Assert.Equal("chat", note.GetProperty("from").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_turned_into_a_bundle_shows_the_triage_tag_beside_its_source_tag()
+    {
+        using var rig = new Rig();
+        rig.Router.Route("POST", "/api/projects/demo/notes", body: Json(new { text = "the list should sort by date", from = "chat" }));
+
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.True(TriagedTag(note));
+        Assert.Equal("chat", note.GetProperty("from").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_set_aside_shows_the_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("test");
+
+        Assert.Null(rig.Claim());
+        Assert.True(TriagedTag(Assert.Single(NotesOf(rig))));
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_put_in_the_backlog_shows_the_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("it would be nice to export the list as csv someday");
+
+        rig.FinishWith(Assert.IsType<PoolClaim>(rig.Claim()), new { slug = TriageStage.Backlog, text = BundleText(TriageStage.Backlog, "an idea for later") });
+
+        Assert.True(TriagedTag(Assert.Single(NotesOf(rig))));
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_the_triage_mark_is_stored_beside_the_note_and_the_note_text_is_byte_identical()
+    {
+        using var rig = new Rig();
+        rig.Note("the list should sort by date");
+        var bytesBefore = File.ReadAllBytes(rig.NotesFile);
+        var textBefore = NotesOf(rig)[0].GetProperty("text").GetString();
+
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
+
+        // The mark lives in the triaged-notes store, keyed by the note; the notes file is not edited.
+        Assert.Equal(bytesBefore, File.ReadAllBytes(rig.NotesFile));
+        Assert.Single(rig.Sorted.Read("demo"));
+        var note = Assert.Single(NotesOf(rig));
+        Assert.True(TriagedTag(note));
+        Assert.Equal(textBefore, note.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_the_user_writes_with_the_word_Triaged_in_its_text_shows_no_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("Triaged: the list should sort by date");
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.False(TriagedTag(note));
+        Assert.Equal("Triaged: the list should sort by date", note.GetProperty("text").GetString());
     }
 
     [Fact]

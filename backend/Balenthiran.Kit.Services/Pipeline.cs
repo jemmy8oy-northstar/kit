@@ -80,6 +80,10 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     // again at that head means the fix run changed nothing, so the ticket stops. In memory only, like resolved.
     private readonly Dictionary<(string App, string Slug), (string Head, int Runs)> fixes = [];
 
+    // claude-code-bot#151: the heads a ticket was tested at again because a fix run there changed nothing. One retest per
+    // head: a red that does not come back was load, not code. In memory only, like fixes.
+    private readonly HashSet<(string App, string Slug, string Head)> retested = [];
+
     // The tickets whose merge-stage run in flight is a fix run rather than a conflict resolution.
     private readonly HashSet<(string App, string Slug)> fixing = [];
 
@@ -1570,12 +1574,23 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 // claude-code-bot#151: its last test run failed at this very head, so testing it again would fail again: a fix
                 // run goes first, once per head and at most MaxFixRuns, and a fix that left the head as it was stops the ticket.
                 var key = (item.Project, item.Slug);
+
+                // A fix run that ran the suite, saw it pass and pushed nothing is evidence the red was load, not code
+                // (claude-code-bot#151: four tickets stopped so on 2026-12-02). So that head is tested once more before the
+                // ticket stops; a second red at the same head stops it below.
+                if (failedAt.TryGetValue(key, out var lastRed) && lastRed == sha
+                    && fixes.TryGetValue(key, out var fixedAt) && fixedAt.Runs > 0 && fixedAt.Head == sha
+                    && retested.Add((item.Project, item.Slug, sha)))
+                {
+                    failedAt.Remove(key);
+                }
+
                 if (failedAt.TryGetValue(key, out var red) && red == sha)
                 {
                     var had = fixes.TryGetValue(key, out var lastFix) ? lastFix.Runs : 0;
                     if (had > 0 && lastFix.Head == sha)
                     {
-                        Set(index, Stop(item, $"its tests still fail at {(sha.Length > 7 ? sha[..7] : sha)} after a fix run changed nothing"));
+                        Set(index, Stop(item, $"its tests still fail at {(sha.Length > 7 ? sha[..7] : sha)} after a fix run changed nothing and a retest"));
                         return;
                     }
 
@@ -2400,7 +2415,8 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     PipelineStage.Design => DesignStage.BuildTask(item.Project, corpora.RelativePath(item.Project), bundle, scheduledSlugs.Contains((item.Project, item.Slug))),
                     PipelineStage.Implement => ImplementStage.BuildTask(item.Project, bundle),
                     PipelineStage.Merge when fixing.Contains((item.Project, item.Slug)) && failedAt.TryGetValue((item.Project, item.Slug), out var red)
-                        => FixStage.BuildTask(item.Project, bundle, repoAt[(repoAt.LastIndexOf('@') + 1)..], red),
+                        => FixStage.BuildTask(item.Project, bundle, repoAt[(repoAt.LastIndexOf('@') + 1)..], red,
+                            TestCommandFor(item.Project, TriageStage.Branch(bundle.Slug), red)?.Command),
                     PipelineStage.Merge => ResolveStage.BuildTask(item.Project, bundle, repoAt[(repoAt.LastIndexOf('@') + 1)..]),
                     PipelineStage.Test => TestStage.BuildTask(item.Project, bundle, repoAt[(repoAt.LastIndexOf('@') + 1)..], testing[(item.Project, item.Slug)], TrainLedBy((item.Project, item.Slug), repoAt)),
                     _ => ReviewStage.BuildTask(item.Project, bundle),
@@ -2705,6 +2721,24 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         }
 
         return keys;
+    }
+
+    /// <summary>
+    /// BEH-TICKET-12: whether a finished triage has taken <paramref name="note"/> on <paramref name="app"/>: it is in a bundle,
+    /// set aside or on the backlog. The mark is the sorted-notes record (BEH-ORCH-8), keyed by the note's date and text, so
+    /// the note's own text is never edited and only a triage writes the mark. A bell or a resolution is never triaged.
+    /// </summary>
+    public bool IsTriaged(string app, INote note)
+    {
+        if (note.Kind is not (Notes.NoteKind or Notes.RequestKind))
+        {
+            return false;
+        }
+
+        lock (gate)
+        {
+            return Sorted(app).Contains(KeyOf(note.At, note.Text));
+        }
     }
 
     /// <summary>Marks <paramref name="keys"/> sorted on <paramref name="app"/>, here and in the store; a store that cannot be written costs a later triage, not this one's report.</summary>
