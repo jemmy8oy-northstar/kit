@@ -2723,6 +2723,24 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         return keys;
     }
 
+    /// <summary>
+    /// BEH-TICKET-12: whether a finished triage has taken <paramref name="note"/> on <paramref name="app"/>: it is in a bundle,
+    /// set aside or on the backlog. The mark is the sorted-notes record (BEH-ORCH-8), keyed by the note's date and text, so
+    /// the note's own text is never edited and only a triage writes the mark. A bell or a resolution is never triaged.
+    /// </summary>
+    public bool IsTriaged(string app, INote note)
+    {
+        if (note.Kind is not (Notes.NoteKind or Notes.RequestKind))
+        {
+            return false;
+        }
+
+        lock (gate)
+        {
+            return Sorted(app).Contains(KeyOf(note.At, note.Text));
+        }
+    }
+
     /// <summary>Marks <paramref name="keys"/> sorted on <paramref name="app"/>, here and in the store; a store that cannot be written costs a later triage, not this one's report.</summary>
     private void MarkSorted(string app, IReadOnlyList<string> keys)
     {

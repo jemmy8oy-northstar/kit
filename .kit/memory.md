@@ -63,6 +63,9 @@
 - Per-project promotion, conflict and depth moved off the global Settings page; their rows are filtered by `ofProject` in `Settings.tsx`.
 - The bundle called the Inbox assertion "in Project.test.tsx"; the main-navigation Inbox assertions were in `FeatureGate.test.tsx`.
 
+## Note triage tag (BEH-TICKET-12, bundle notes-show-triage-tag)
+- "Triaged" on a note is the BEH-ORCH-8 sorted-notes store, keyed by `Pipeline.KeyOf(at, text)`. `Pipeline.IsTriaged(app, note)` reads it and the notes GET route sets `Note.Triaged` (omitted from JSON when false). Nothing is written to `<app>.notes.md` for it, and a user cannot set it by typing the word.
+- Only `note` and `request` kinds can carry it; bells and resolutions are never triaged.
 ## Feature folders under .kit/features (BEH-PARSE-5/6, bundle kit-feature-folder-layout)
 - Superseded by claude-code-bot#151 slice 2 (docs/design/feature-tree.md). The one reader is `backend/Balenthiran.Kit.Database/FeatureTree.cs`: it composes `.kit/project.kit` and `.kit/features/**` into ONE corpus text (each file after a `# kit:file <path>` line, which the parser reads so every location names the real file and line), and `Changes` splits an edited text back into the files it changed. `CorpusDirectory`, `GitHubCorpusDirectory` and `kit check --dir <repo>/.kit` all use it; with no `.kit` file under `features/`, everything reads the flat `<app>.beh` exactly as before.
 - A folder's feature id is `FEAT-` plus its name upper-cased (`features/notes/` is `FEAT-NOTES`). A card's own `in FEAT-X` lines are its tags. Every card must be `in` its folder's feature; a nested folder's README must carry `in FEAT-<PARENT>` (`MissingParentTag`). A README's first `#` heading is the feature's title; its `in FEAT-X` / `stage x` lines are the feature's fields.
