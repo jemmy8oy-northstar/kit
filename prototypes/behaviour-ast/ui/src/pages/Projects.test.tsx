@@ -1,12 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Projects from './Projects'
 import { SessionContext } from '../components/session'
-import type { SessionState } from '../api/types'
+import WorkingTowards from '../components/WorkingTowards'
+import { noNotes } from '../test/noNotes'
+import type { ProjectDetail, SessionState } from '../api/types'
 import projectsFixture from '../test/fixtures/projects.json'
+import snipIt from '../test/fixtures/project-snip-it.json'
 
 function mockFetch(body: unknown, init: { ok?: boolean; status?: number } = {}) {
   const ok = init.ok ?? true
@@ -363,5 +366,95 @@ describe('BEH-FEAT-4: the three files of kit are one project', () => {
     expect(screen.queryByRole('link', { name: 'kit-hosted' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'snip-it' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2)
+  })
+})
+
+describe('BEH-NARR-1: the projects page leads each project with what it is working towards', () => {
+  // Answer each read by its path, so the list and each project's own detail can differ.
+  function routeFetch(routes: Record<string, unknown>) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const notes = noNotes(url, init)
+        if (notes) return notes
+        const hit = Object.keys(routes).find((path) => url.endsWith(path))
+        return hit
+          ? { ok: true, status: 200, statusText: 'OK', json: async () => routes[hit] }
+          : { ok: false, status: 404, statusText: 'Not Found', json: async () => ({ error: 'no-such-route' }) }
+      }),
+    )
+  }
+
+  const row = projectsFixture.projects.find((p) => p.app === 'snip-it')!
+  const ids = snipIt.behaviours.map((b) => b.id)
+  // Two behaviours pending under one open epic: the goal, 6 of 8 built.
+  const goalBody = {
+    ...snipIt,
+    epics: [{ id: 'EPIC-GO', title: 'Ship the editor', at: 'x:1' }],
+    features: [{ id: 'FEAT-GO', title: 'Editor', in: [], at: 'x:1', epics: ['EPIC-GO'] }],
+    behaviours: snipIt.behaviours.map((b, i) => ({ ...b, in: ['FEAT-GO'], pending: i < 2 })),
+  }
+
+  it('BEH-NARR-1: each project row names its goal epic as a link, after its name and before its corpus and counts', async () => {
+    routeFetch({ '/api/projects': { projects: [row] }, '/api/projects/snip-it': goalBody })
+    renderProjects()
+
+    const link = await screen.findByRole('link', { name: 'Ship the editor' })
+    expect(link).toHaveAttribute('href', '/projects/snip-it/epics/EPIC-GO')
+    const lead = link.closest('p')!
+    expect(lead).toHaveTextContent(`Working towards: Ship the editor ${ids.length - 2} of ${ids.length} behaviours built`)
+
+    const name = screen.getByRole('heading', { name: 'snip-it', level: 2 })
+    const corpus = screen.getByText(row.corpus!)
+    const counts = screen.getByText(`${ids.length} behaviours`)
+    expect(name.compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lead.compareDocumentPosition(corpus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lead.compareDocumentPosition(counts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('BEH-NARR-1: the goal on the projects page is the one the project page shows, text and link alike', async () => {
+    routeFetch({ '/api/projects': { projects: [row] }, '/api/projects/snip-it': goalBody })
+    renderProjects()
+
+    const shown = (await screen.findByRole('link', { name: 'Ship the editor' })).closest('p')!
+    const projectPage = render(
+      <MemoryRouter>
+        <WorkingTowards files={[goalBody as unknown as ProjectDetail]} />
+      </MemoryRouter>,
+    )
+    expect(projectPage.container.textContent).toBe(shown.textContent)
+    expect(within(projectPage.container).getByRole('link', { name: 'Ship the editor' })).toHaveAttribute(
+      'href',
+      shown.querySelector('a')!.getAttribute('href'),
+    )
+  })
+
+  it('BEH-NARR-1: the projects page skips an epic its title parks out of scope, as the project page does', async () => {
+    const body = {
+      ...snipIt,
+      epics: [
+        { id: 'EPIC-OUT', title: 'Later, out of scope', at: 'x:1' },
+        { id: 'EPIC-GO', title: 'Ship the editor', at: 'x:2' },
+      ],
+      features: [
+        { id: 'FEAT-OUT', title: 'Later', in: [], at: 'x:1', epics: ['EPIC-OUT'] },
+        { id: 'FEAT-GO', title: 'Editor', in: [], at: 'x:2', epics: ['EPIC-GO'] },
+      ],
+      behaviours: snipIt.behaviours.map((b, i) => ({ ...b, in: [i < 4 ? 'FEAT-OUT' : 'FEAT-GO'], pending: true })),
+    }
+    routeFetch({ '/api/projects': { projects: [row] }, '/api/projects/snip-it': body })
+    renderProjects()
+
+    expect(await screen.findByRole('link', { name: 'Ship the editor' })).toHaveAttribute('href', '/projects/snip-it/epics/EPIC-GO')
+    expect(screen.queryByRole('link', { name: 'Later, out of scope' })).not.toBeInTheDocument()
+  })
+
+  it('BEH-NARR-1: a project with no epic shows no working-towards line on the projects page', async () => {
+    routeFetch({ '/api/projects': { projects: [row] }, '/api/projects/snip-it': snipIt })
+    renderProjects()
+
+    await screen.findByRole('heading', { name: 'snip-it', level: 2 })
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/projects/snip-it')))
+    expect(screen.queryByText(/Working towards/)).not.toBeInTheDocument()
   })
 })

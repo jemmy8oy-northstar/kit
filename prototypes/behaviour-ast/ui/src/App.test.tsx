@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { noNotes } from './test/noNotes'
 import projectsFixture from './test/fixtures/projects.json'
@@ -177,5 +177,51 @@ describe('BEH-SPACE-5: the main navigation keeps only the global places above pr
     render(<App />)
 
     expect(await screen.findByRole('link', { name: 'Inbox across every project' })).toHaveAttribute('href', '/inbox')
+  })
+})
+
+describe('BEH-NAV-1: Kit opens on the projects page', () => {
+  // The project list, the session and the flags answer; every other read is a 404, so the page under test is the only one filled.
+  function stubSite() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const notes = noNotes(url, init)
+        if (notes) return notes
+        const body = url.endsWith('/api/session')
+          ? { required: false, signedIn: true }
+          : url.endsWith('/api/projects')
+            ? projectsFixture
+            : url.endsWith('/api/projects/snip-it')
+              ? snipIt
+              : null
+        return body
+          ? { ok: true, status: 200, statusText: 'OK', json: async () => body }
+          : { ok: false, status: 404, statusText: 'Not Found', json: async () => ({ error: 'no-such-route' }) }
+      }),
+    )
+  }
+
+  it('BEH-NAV-1: at / shows the projects page with the navbar, and marks Projects as the view you are on', async () => {
+    window.history.pushState({}, '', '/')
+    stubSite()
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Projects', level: 1 })).toBeInTheDocument()
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Board' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('BEH-NAV-1: the navbar board link opens the board from the projects page', async () => {
+    window.history.pushState({}, '', '/')
+    stubSite()
+    render(<App />)
+
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    await screen.findByRole('heading', { name: 'Projects', level: 1 })
+    fireEvent.click(within(nav).getByRole('link', { name: 'Board' }))
+    expect(await screen.findByRole('heading', { name: /^Board/, level: 1 })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/board')
   })
 })

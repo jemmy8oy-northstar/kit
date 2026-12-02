@@ -16,6 +16,15 @@ Context:
 - BEH-NAV-1 (kit-ui.beh) has the navbar and the projects link. The new contract makes the projects page the opening page once the UI is split by project.
 - The cards live in kit-ui.beh, not kit.beh, so the spec edit went there.
 - No open ticket covers this, so it is a new slug.
+Built:
+- BEH-NARR-1: each project row names its goal epic as a link, after its name and before its corpus and counts
+- BEH-NARR-1: the goal on the projects page is the one the project page shows, text and link alike
+- BEH-NARR-1: the projects page skips an epic its title parks out of scope, as the project page does
+- BEH-NARR-1: a project with no epic shows no working-towards line on the projects page
+- BEH-NAV-1: at / shows the projects page with the navbar, and marks Projects as the view you are on
+- BEH-NAV-1: the navbar board link opens the board from the projects page
+- BEH-NARR-1: the project page still leads with Working towards, after its name and before its counts
+- The whole suite ran 2182 backend tests (2181 passed, 1 failed: ClaimerSidecarTests.A_claim_never_reported_is_reported_failed_when_the_pod_is_stopped, which fails the same way every run here and is not in this change) and 655 UI tests (5 todo) passed; the two stage-0 check gates, UI lint and UI build pass.
 Test plan:
 - BEH-NAV-1: opening the app at / shows the projects page (KitProjects) with the navbar (KitNav) on it, and the navbar marks the projects link as the view you are on.
 - BEH-NAV-1: the navbar's board link (KitNavBoard) still opens the board (KitBoardTitle) from the projects page.

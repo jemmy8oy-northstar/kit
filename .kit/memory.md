@@ -57,3 +57,11 @@
 - The project's Inbox, Runs and Settings are the global pages given a project: `<Inbox only>`, `<Runs only>`, `<ProjectSettings>` at `/projects/:app/{inbox,runs,settings}`. The Inbox filter comes from the `only` prop, not the `?project=` url, so a project's page cannot inherit another project's filter. `Queue` is keyed on the project so switching project remounts it.
 - Per-project promotion, conflict and depth moved off the global Settings page; their rows are filtered by `ofProject` in `Settings.tsx`.
 - The bundle called the Inbox assertion "in Project.test.tsx"; the main-navigation Inbox assertions were in `FeatureGate.test.tsx`.
+
+## Sandbox: `kill` and the claimer test (2026-12-02)
+- procps unpacks `kill` to `/tmp/localpkgs/root/usr/bin`, not `.../bin`. Put that dir on PATH, or `ClaimerSidecarTests` fails with "No such file 'kill'".
+- `ClaimerSidecarTests.A_claim_never_reported_is_reported_failed_when_the_pod_is_stopped` fails every run on this branch: "the sidecar must exit on SIGTERM" after 10 s. Standalone, `runner/claimer.js` exits about 2 s after SIGTERM when Kit is unreachable, so the hang is on the live-server path. Not investigated further; the UI-only change does not touch it.
+
+## Projects page goal line (BEH-NARR-1, bundle opening-page-working-towards)
+- Each projects-page row reads its own detail with `fetchProject` (`RowGoal` in `Projects.tsx`) and renders `WorkingTowards`, so it names the same goal as the project page. A row whose read fails shows no goal line and keeps its counts.
+- `goalOf` defaults a missing `behaviours` list to `[]`: the existing Projects tests stub every URL with the list body.

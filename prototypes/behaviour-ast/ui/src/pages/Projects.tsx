@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Card } from '@jemmy8oy-northstar/design-system'
-import { fetchGitHubHealth, fetchProjects } from '../api/client'
+import { fetchGitHubHealth, fetchProject, fetchProjects } from '../api/client'
 import { useResource } from '../hooks/useResource'
 import type { GitHubProject, ProjectSummary, SessionState } from '../api/types'
 import CoverageBadge from '../components/CoverageBadge'
@@ -10,6 +10,7 @@ import ResourceView from '../components/Resource'
 import { useSession } from '../components/session'
 import { useFlags } from '../components/flags'
 import Tour from '../components/Tour'
+import WorkingTowards from '../components/WorkingTowards'
 import { tourSeen } from '../components/tourStore'
 import { byProject } from '../features'
 import { isIdea } from '../board'
@@ -228,6 +229,7 @@ function ProjectGroup({ project, files }: { project: string; files: ProjectSumma
       <h2>
         <Link to={`/projects/${encodeURIComponent(project)}`}>{project}</Link>
       </h2>
+      <RowGoal apps={files.filter((f) => !f.error).map((f) => f.app)} />
       <div className="badges">
         <Count n={sum((f) => f.behaviours)} one="behaviour" tone="primary" />
         {conflicts ? <Count n={conflicts} one="conflict" tone="warning" /> : null}
@@ -241,6 +243,18 @@ function ProjectGroup({ project, files }: { project: string; files: ProjectSumma
       ))}
     </Card>
   )
+}
+
+/**
+ * BEH-NARR-1 (kit.notes.md#2026-11-24-2246Z): on the projects page each project leads with what it is
+ * working towards, the same line its project page shows (WorkingTowards, from the same goalOf). Read per
+ * row, as GitHubHealth is, so one slow project never holds the list. A read that fails shows nothing
+ * here; the row keeps its counts.
+ */
+function RowGoal({ apps }: { apps: string[] }) {
+  const key = apps.join('\n')
+  const files = useResource(() => Promise.all(apps.map((app) => fetchProject(app))), [key])
+  return files.state === 'ready' ? <WorkingTowards files={files.value} /> : null
 }
 
 function ProjectRow({ project }: { project: ProjectSummary }) {
@@ -262,6 +276,7 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
       <h2>
         <Link to={`/projects/${encodeURIComponent(project.app)}`}>{project.app}</Link>
       </h2>
+      <RowGoal apps={[project.app]} />
       <p className="muted">{project.corpus}</p>
       <div className="badges">
         {/* A trial corpus describes an app that does not exist. It belongs in
