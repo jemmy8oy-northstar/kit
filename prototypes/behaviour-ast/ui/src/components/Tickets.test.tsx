@@ -63,6 +63,18 @@ function renderTickets(tickets: Ticket[], detail: { features: Feature[]; behavio
 }
 
 describe('the ticket board (BEH-TICKET-1)', () => {
+  it('shows a dependent ticket as waiting, with the ids it waits on beside it, and not as blocked (BEH-TICKET-14, BEH-TICKET-13)', async () => {
+    renderTickets(
+      [ticket({ slug: 'after', title: 'After the import', state: 'ready', dependsOn: ['import', 'export'], waitingOn: ['import'] })],
+      { features: [], behaviours: [] },
+    )
+    const after = within((await screen.findByText('After the import')).closest('.board-card') as HTMLElement)
+    expect(after.getByTestId('waiting-on')).toHaveTextContent('Waits on import')
+    expect(after.getByText('⏳ waiting')).toBeInTheDocument()
+    expect(after.queryByTestId('blocked-because')).not.toBeInTheDocument()
+    expect(after.queryByText('🚧 blocked')).not.toBeInTheDocument()
+  })
+
   it('shows each ticket with its status and its open question (BEH-TICKET-1)', async () => {
     renderTickets(
       [

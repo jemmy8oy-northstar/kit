@@ -193,8 +193,12 @@ internal sealed class Claimer(string baseUrl, string poolToken, double maxAgeMs)
                     if (free) _claiming = true;
                 }
                 if (!free) { await Send(res, 409, "{\"error\":\"a claim is outstanding\"}"); return; }
-                try { await Next(res); }
+                // Free again BEFORE the answer is sent: a runner that asks again the moment it reads a 204 must not find
+                // this request still "claiming" and be told 409 (claude-code-bot#151: the ClaimerSidecarTests flake under load).
+                (int Status, string Body) answer;
+                try { answer = await Next(); }
                 finally { lock (_gate) _claiming = false; }
+                await Send(res, answer.Status, answer.Body);
                 return;
             }
 
@@ -218,7 +222,7 @@ internal sealed class Claimer(string baseUrl, string poolToken, double maxAgeMs)
         }
     }
 
-    private async Task Next(HttpListenerResponse res)
+    private async Task<(int Status, string Body)> Next()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/api/runs/claim");
@@ -226,21 +230,20 @@ internal sealed class Claimer(string baseUrl, string poolToken, double maxAgeMs)
         using var r = await _http.SendAsync(req, cts.Token);
         var text = await r.Content.ReadAsStringAsync(cts.Token);
         var code = (int)r.StatusCode;
-        if (code == 204) { await Send(res, 204, ""); return; }
-        if (code != 200) { await Send(res, 502, JsonSerializer.Serialize(new { error = "kit answered " + code })); return; }
+        if (code == 204) return (204, "");
+        if (code != 200) return (502, JsonSerializer.Serialize(new { error = "kit answered " + code }));
 
         const string unreadable = "{\"error\":\"unreadable claim\"}";
         JsonElement claim;
         try { claim = JsonDocument.Parse(text).RootElement.Clone(); }
-        catch (JsonException) { await Send(res, 502, unreadable); return; }
+        catch (JsonException) { return (502, unreadable); }
         // A JSON null is read as a claim in claimer.js and throws there, so it ends as "claimer failed".
         if (claim.ValueKind == JsonValueKind.Null) throw new InvalidOperationException("claim is null");
         if (claim.ValueKind != JsonValueKind.Object
             || !claim.TryGetProperty("token", out var token) || token.ValueKind != JsonValueKind.String
             || !claim.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String)
         {
-            await Send(res, 502, unreadable);
-            return;
+            return (502, unreadable);
         }
 
         // A stage with its own time limit (BEH-ORCH-17) has a lease of that limit plus ten minutes, so it is given
@@ -251,6 +254,6 @@ internal sealed class Claimer(string baseUrl, string poolToken, double maxAgeMs)
             limitMs = (secs + 300) * 1000;
         var held = new Claim(id.GetString()!, token.GetString()!, Now(), Math.Min(limitMs, maxAgeMs));
         lock (_gate) _outstanding = held;
-        await Send(res, 200, text);
+        return (200, text);
     }
 }
