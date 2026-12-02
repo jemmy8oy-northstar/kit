@@ -224,6 +224,90 @@ public class EngineBehaviourTests
         Assert.Equal("approved", defined.Review.State);
     }
 
+    // ── assumptions (BEH-ADJ-2) ───────────────────────────────────────────────
+
+    private const string AssumedCorpus =
+        "behaviour A \"a\"\n"
+        + "  review unreviewed\n"
+        + "  contract my assumption: the upload form asks for an email\n"
+        + "  provides form:Upload.fields = Email\n";
+
+    private const string OwnerCorpus =
+        "behaviour B \"b\"\n"
+        + "  provides form:Upload.fields = Phone\n";
+
+    [Fact]
+    public void BEH_ADJ_2_an_assumed_behaviour_with_no_owner_approval_merges_and_reports_assumed()
+    {
+        var resolution = _resolver.Resolve(_parser.Parse(AssumedCorpus, "test.beh"));
+
+        var a = Assert.Single(resolution.Behaviours);
+        Assert.True(a.Assumed);
+        Assert.Equal(["Email"], SymbolAt(resolution, "form:Upload.fields").Value);
+        Assert.Equal(["A"], SymbolAt(resolution, "form:Upload.fields").Contributors);
+    }
+
+    [Fact]
+    public void BEH_ADJ_2_the_merged_assumed_line_keeps_the_contract_my_assumption_prefix()
+    {
+        var resolution = _resolver.Resolve(_parser.Parse(AssumedCorpus, "test.beh"));
+
+        var contract = Assert.Single(resolution.Behaviours[0].Steps, s => s.Kind == "contract");
+        Assert.StartsWith("my assumption:", contract.Text, StringComparison.Ordinal);
+
+        // The control: a contract written in the owner's own words is not marked as a guess.
+        var owned = _resolver.Resolve(_parser.Parse("behaviour B \"b\"\n  review unreviewed\n  contract the form asks for an email\n", "test.beh"));
+        Assert.False(owned.Behaviours[0].Assumed);
+    }
+
+    [Fact]
+    public void BEH_ADJ_2_an_owner_behaviour_on_the_same_thing_replaces_the_assumed_line_quietly()
+    {
+        var resolution = _resolver.Resolve(_parser.Parse(AssumedCorpus + OwnerCorpus, "test.beh"));
+
+        var symbol = SymbolAt(resolution, "form:Upload.fields");
+        Assert.Equal(["Phone"], symbol.Value);
+        Assert.Equal(["B"], symbol.Contributors);
+        Assert.Null(symbol.Conflict);
+    }
+
+    [Fact]
+    public void BEH_ADJ_2_a_supersession_is_not_reported_as_a_conflict_but_the_same_disagreement_between_owners_still_is()
+    {
+        var superseded = _resolver.Resolve(_parser.Parse(AssumedCorpus + OwnerCorpus, "test.beh"));
+        Assert.Empty(superseded.Conflicts);
+
+        // The control: two OWNER-defined behaviours that disagree are still a conflict, with both sides named.
+        var disagreeing = _resolver.Resolve(_parser.Parse(OwnerCorpus + "behaviour C \"c\"\n  provides form:Upload.fields = Email\n", "test.beh"));
+        var conflict = Assert.Single(disagreeing.Conflicts);
+        Assert.Equal(["B"], conflict.Holders);
+        Assert.Equal("C", Assert.Single(conflict.Challengers).From);
+    }
+
+    [Fact]
+    public void BEH_ADJ_2_an_assumed_behaviour_with_no_owner_behaviour_on_it_is_still_reported_and_not_dropped()
+    {
+        var resolution = _resolver.Resolve(_parser.Parse(AssumedCorpus, "test.beh"));
+
+        Assert.Contains(resolution.Behaviours, b => b.Id == "A" && b.Assumed);
+        Assert.Equal(["Email"], SymbolAt(resolution, "form:Upload.fields").Value);
+        Assert.Empty(resolution.Conflicts);
+    }
+
+    [Fact]
+    public void BEH_ADJ_2_a_merged_assumed_behaviour_stays_unreviewed_so_it_stays_in_the_queue()
+    {
+        var a = Assert.Single(_resolver.Resolve(_parser.Parse(AssumedCorpus, "test.beh")).Behaviours);
+        Assert.Equal("unreviewed", a.Review.State);
+        Assert.True(a.Assumed);
+
+        // The control: the owner's approval is what ends the assumption, so an approved one is not assumed.
+        var approved = Assert.Single(_resolver.Resolve(_parser.Parse(
+            "behaviour A \"a\"\n  review approved\n  contract my assumption: the upload form asks for an email\n", "test.beh")).Behaviours);
+        Assert.Equal("approved", approved.Review.State);
+        Assert.False(approved.Assumed);
+    }
+
     // ── the writer (BEH-WRITE-*) ──────────────────────────────────────────────
 
     [Fact]
@@ -289,6 +373,9 @@ public class EngineBehaviourTests
             [typeof(Balenthiran.Kit.Abstractions.Services.ICorpusParser)],
             typeof(CorpusWriter).GetConstructors().Single().GetParameters().Select(p => p.ParameterType));
     }
+
+    private static Balenthiran.Kit.Abstractions.DataModels.ISymbol SymbolAt(Balenthiran.Kit.Abstractions.DataModels.IResolution resolution, string key) =>
+        resolution.Symbols.Single(kv => kv.Key == key).Value;
 
     private static Balenthiran.Kit.Abstractions.DataModels.ICommandRun Gate(Dictionary<string, string> files)
     {

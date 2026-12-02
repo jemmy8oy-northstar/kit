@@ -15,36 +15,33 @@ namespace Balenthiran.Kit.Services;
 /// notes a triage has sorted is kept in the store (BEH-ORCH-8), so that triage reads only the notes still unsorted.
 /// </summary>
 /// <param name="owner">Whose runs these are: the operator's, as only he leaves notes.</param>
-/// <param name="projects">The only projects whose notes are triaged (<c>KIT_PIPELINE_PROJECTS</c>); null is every project.</param>
+/// <param name="projects">The starting values of the per-project switch (<c>KIT_PIPELINE_PROJECTS</c>, BEH-ORCH-15): a project with no <c># kit:pipeline</c> line is on when named here; null is every project.</param>
 /// <param name="pulls">Opens a built item's pull request; null stops a built item, saying Kit cannot open one.</param>
 /// <param name="scheduled"><c>KIT_PIPELINE_SCHEDULED</c> (BEH-ORCH-4): also start the agent's scheduled cards at spec, one per project at a time. Off by default: each starts runs on the owner's subscription.</param>
 /// <param name="merger">Merges a built item's pull request once its checks pass (BEH-ORCH-10); null stops such an item, saying Kit cannot merge.</param>
 /// <param name="merge"><c>KIT_PIPELINE_MERGE</c> (BEH-ORCH-10): <see cref="MergeReadyAsync"/> merges built items' pull requests. Off by default: a merge puts code no person has read into the base branch.</param>
 /// <param name="sorted">Where the notes a triage sorted are kept (BEH-ORCH-8), so a restart does not triage them again; null keeps them in memory.</param>
 /// <param name="tickets">Where the tickets are kept (BEH-ORCH-11), so a restart does not lose them; null keeps them in memory.</param>
-/// <param name="jobs">The stages a job owns (BEH-ORCH-11, slices 3 to 5: <see cref="PipelineStage.Context"/> with <c>KIT_PIPELINE_JOB_CONTEXT=on</c>, <see cref="PipelineStage.Spec"/> with <c>KIT_PIPELINE_JOB_PLAN=on</c>, <see cref="PipelineStage.Build"/> with <c>KIT_PIPELINE_JOB_BUILD=on</c>). An item queued at one of them waits for <see cref="JobTick"/> instead of <see cref="StartReady"/> starting it. Null or empty is none: each job's run spends the owner's subscription, so each is off by default.</param>
-/// <param name="runRetries">BEH-ORCH-19: how many more times a context, spec, build or review run that failed, was lost or changed nothing is tried at the same stage before its ticket is blocked. 0 blocks at once.</param>
+/// <param name="jobs">The stages a job owns (BEH-ORCH-11, slices 4 and 5: <see cref="PipelineStage.Design"/> with <c>KIT_PIPELINE_JOB_DESIGN=on</c>, <see cref="PipelineStage.Implement"/> with <c>KIT_PIPELINE_JOB_IMPLEMENT=on</c>). An item queued at one of them waits for <see cref="JobTick"/> instead of <see cref="StartReady"/> starting it. Null or empty is none: each job's run spends the owner's subscription, so each is off by default.</param>
+/// <param name="runRetries">BEH-ORCH-19: how many more times a context, design, implement or review run that failed, was lost or changed nothing is tried at the same stage before its ticket is blocked. 0 blocks at once.</param>
 public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRunStore runs, StageModelSettings models, string owner = ISessionStore.Operator, TimeProvider? clock = null, IReadOnlySet<string>? projects = null, IPullRequestOpener? pulls = null, StageTurnSettings? turns = null, bool scheduled = false, ITriagedNoteStore? sorted = null, IPullRequestMerger? merger = null, bool merge = false, ITicketStore? tickets = null, IReadOnlySet<PipelineStage>? jobs = null, int runRetries = 0)
 {
     private readonly object gate = new();
 
     // BEH-ORCH-11, slice 1: every work item that has a bundle is also a ticket row, written whenever the item changes
     // and reloaded by Resume. A work item's stage and status map onto a ticket's state like this. Each job's switch takes
-    // over exactly one hop of the chain: with KIT_PIPELINE_JOB_CONTEXT off a triaged item goes straight to the spec stage
-    // (today's "plan"), as before; with it on, it waits at Context, which the context job takes, and the chain resumes at
-    // spec when the context run has ended. With KIT_PIPELINE_JOB_PLAN on, a queued Spec item waits too, however it got
-    // there, for the plan job to start its spec run; with it off StartReady starts it as before. The same holds for a
-    // queued Build item (a planned ticket) and KIT_PIPELINE_JOB_BUILD, the build job.
-    //   Context (waiting, running, or under review) -> new
-    //   Spec  (queued, running, or under review) -> ready
-    //   Build (queued, running, or under review) -> planned
-    //   Build, Done, no pull request merged      -> built      (its pull request, once opened, is on the ticket)
-    //   Build, Done, Merged                      -> merged
+    // over exactly one hop of the chain: a triaged item goes straight to the design stage. With
+    // KIT_PIPELINE_JOB_DESIGN on, a queued Design item waits, however it got
+    // there, for the design job to start its design run; with it off StartReady starts it as before. The same holds for a
+    // queued Implement item (a planned ticket) and KIT_PIPELINE_JOB_IMPLEMENT, the implement job.
+    //   Design (queued, running, or under review) -> ready
+    //   Implement (queued, running, or under review) -> planned
+    //   Implement, Done, no pull request merged      -> built      (its pull request, once opened, is on the ticket)
+    //   Implement, Done, Merged                      -> merged
     //   any stage, Stopped                       -> stopped    (with why)
     // A triage item is not a ticket: it has no bundle. Neither is the set-aside or backlog pseudo-item.
-    // Resume reverses it: ready becomes a queued Spec item (which waits when the plan job is on), and so does new unless the
-    // context job is on, when it is a waiting Context item; planned becomes a queued Build item (which waits when the build
-    // job is on), built a Done Build item, which is not queued and so is never taken by a job.
+    // Resume reverses it: ready becomes a queued Design item (which waits when the design job is on), and so does new; planned becomes a queued Implement item (which waits when the implement
+    // job is on), built a Done Implement item, which is not queued and so is never taken by a job.
     // A run in flight, or a review under way, is not kept: a resumed item starts its stage again.
     private readonly ITicketStore ticketStore = tickets ?? new MemoryTicketStore();
 
@@ -54,6 +51,17 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
     // Work items Kit made itself from a scheduled card (BEH-ORCH-4): their bundle is not on a branch yet.
     private readonly HashSet<(string App, string Slug)> scheduledSlugs = [];
+
+    // BEH-TICKET-10: per ticket, the block reason the silence look last acted on, so one unanswered question starts one
+    // triage and never a loop of them; a new block (a new question) is a new silence. Kept in memory: a restart may act
+    // once more on a block it already acted on, which costs one triage.
+    private readonly Dictionary<(string App, string Slug), string> silenceActed = [];
+
+    // BEH-TICKET-10: when the silence look first saw a ticket blocked on a reason, for a ticket with no "Blocked:" comment.
+    private readonly Dictionary<(string App, string Slug, string Reason), DateTimeOffset> silenceSeen = [];
+
+    // BEH-TICKET-10: the projects whose next triage the silence look queued, so it runs even with no notes to read.
+    private readonly HashSet<string> silenceDue = new(StringComparer.Ordinal);
 
     // BEH-ORCH-11, slice 7b: per ticket, the head commit its last conflict-resolution run was started for and how many it has
     // had. A conflict at that same head means the run changed nothing, so the ticket stops; a conflict at a new head means the
@@ -144,18 +152,86 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     private readonly Dictionary<(string App, string Slug), int> tries = [];
 
     // BEH-ORCH-19: a block a run made, not a decision: the run failed or was lost, changed nothing, or reported no bundle; or
-    // a test run failed or was lost. Resume tries such a ticket again rather than waiting for a reply. Not a review run's: a
-    // ticket comes back at the state it reached, so its review would not be what ran again. A genuinely red pull request is
-    // tested once more per restart; a built ticket has no other way out of a block (a reply wakes only new, ready, planned).
+    // a test run failed or was lost. Resume tries such a ticket again rather than waiting for a reply. A genuinely red pull
+    // request is tested once more per restart; a built ticket has no other way out of a block (a reply wakes only new, ready,
+    // planned). claude-code-bot#151: a review RUN that failed is retried too (its verdict is never "the review run failed").
+    // The ticket comes back at the state it reached, so its stage runs again and is reviewed again: one more run, where
+    // before it stayed blocked for good. Measured 2026-12-01: four tickets were blocked on 2026-11-25 13:31Z when every run
+    // failed within seconds (an outage before usage limits were told apart), and had stayed blocked since.
     private static readonly System.Text.RegularExpressions.Regex RetryableBlock =
-        new(@"^(the (context|spec|build) run (failed|left the bundle unchanged|reported no bundle for its work item)|the project's tests failed at |the test run was lost"
+        new(@"^(the (context|spec|build|design|implement|review) run (failed|left the bundle unchanged|reported no bundle for its work item)|the project's tests failed at |the test run was lost"
             // claude-code-bot#151: a conflict is dev moving under the branch, not a decision; its resolve run may now succeed.
             + @"|the conflict-resolution run failed|its pull request was not merged: (it has a conflict with its base branch|it still conflicts with its base|its base kept moving)"
             // claude-code-bot#151: a red head is a run's to fix, like a conflict.
             + @"|the fix run failed|its tests still fail )");
 
+    // claude-code-bot#151: a context, design or implement run lost every time it ran. Its runner died each time, so the ticket's
+    // own work is what kills it, and each try held the pool for a whole lease (150 minutes) with nothing to show. Measured
+    // 2026-12-01: tab-row-scroll-lock was lost 10 times from 11-28 to 11-30, re-armed by every restart and every usage-limit
+    // reset. Such a ticket is still planned, so a reply wakes its triage; it waits for that instead. A lost TEST run is
+    // still retried: it is capped at 30 minutes, and a built ticket has no reply path out of a block.
+    private static readonly System.Text.RegularExpressions.Regex LostEveryTime =
+        new(@"^the (context|spec|build|design|implement|review) run failed \(lost\), \d+ runs in a row$");
+
     /// <summary>BEH-ORCH-19: whether <paramref name="because"/> is a block a run made rather than one that needs a person.</summary>
-    public static bool Retryable(string? because) => because is not null && RetryableBlock.IsMatch(because);
+    public static bool Retryable(string? because) =>
+        because is not null && RetryableBlock.IsMatch(because) && !LostEveryTime.IsMatch(because) && ConflictTries(because) < MaxResolveRuns;
+
+    /// <summary>The stop of a ticket whose resolve run left its branch as it was.</summary>
+    public const string StillConflicts = "its pull request was not merged: it still conflicts with its base after an agent tried to resolve it";
+
+    // claude-code-bot#151: that stop was retried at every restart and every usage-limit reset, one resolve run each time. Measured
+    // 2026-12-02: kit#889 had 23 resolve runs from 11-26 to 12-02 (about $1 each), and its head never moved, because the branch
+    // was 366 commits behind dev and rewrote the same code. Now each re-armed try is counted in the stop text, and after
+    // MaxResolveRuns of them the ticket waits for him like any other decision.
+    private static readonly System.Text.RegularExpressions.Regex StillConflictsTimes =
+        new("^" + System.Text.RegularExpressions.Regex.Escape(StillConflicts) + @"(, (\d+) times)?$");
+
+    /// <summary>How many resolve runs in a row, across restarts, left the branch as it was: 0 for any other block.</summary>
+    public static int ConflictTries(string? because)
+    {
+        var m = because is null ? null : StillConflictsTimes.Match(because);
+        return m is not { Success: true } ? 0 : m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 1;
+    }
+
+    // Per ticket, ConflictTries of the block it was re-armed from, so the next "still conflicts" stop counts on from it.
+    private readonly Dictionary<(string App, string Slug), int> conflictTries = [];
+
+    // BEH-ORCH-21: until when no run is handed to the pool, because a run ended on the subscription's usage limit, which is
+    // the whole account's. Null when not paused. Not a column of its own: the failed run's record carries the reset time,
+    // and Resume reads it back from there (RestorePause), so a restart during the pause keeps it.
+    private DateTimeOffset? pausedUntil;
+
+    // The one timer that ends the pause, with its generation, so a timer that fires after it was replaced does nothing.
+    private ITimer? pauseTimer;
+
+    private int pauseGeneration;
+
+    /// <summary>BEH-ORCH-21: the shortest pause, so a reset time already past cannot start a run that meets the limit at once.</summary>
+    public static readonly TimeSpan MinPause = TimeSpan.FromMinutes(1);
+
+    /// <summary>BEH-ORCH-21: the longest pause, past a weekly limit's window, so a misread date cannot stop the pipeline for good.</summary>
+    public static readonly TimeSpan MaxPause = TimeSpan.FromDays(8);
+
+    // BEH-ORCH-21: per ticket, how to take back what starting its resolve or fix run counted (resolved, fixes), should the
+    // run end on the usage limit: it did no work, so it must not use up the ticket's runs.
+    private readonly Dictionary<(string App, string Slug), Action> uncount = [];
+
+    // BEH-ORCH-21: per ticket (a project's triage counts as one), its usage-limit endings in a row. In memory only, like tries.
+    private readonly Dictionary<(string App, string Slug), int> limitEnds = [];
+
+    /// <summary>BEH-ORCH-21: the usage-limit endings in a row a ticket may have for free; the next is an ordinary failure, so one whose own work only looks like the limit cannot run for ever.</summary>
+    public const int MaxLimitEnds = 3;
+
+    // Counts a resolve or fix run of <paramref name="key"/> in <paramref name="counts"/>, keeping how to take it back (uncount). Called with the gate held.
+    private void Count<T>(Dictionary<(string App, string Slug), T> counts, (string App, string Slug) key, T value)
+    {
+        var had = counts.TryGetValue(key, out var before);
+        counts[key] = value;
+        uncount[key] = had ? () => counts[key] = before! : () => counts.Remove(key);
+    }
+
+    private DateTimeOffset Now => (clock ?? TimeProvider.System).GetUtcNow();
 
     private int count;
 
@@ -172,13 +248,75 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         }
     }
 
+    private static readonly System.Text.RegularExpressions.Regex ProjectLine = new(
+        $@"^#[{CorpusParser.Ws}]*kit:project[{CorpusParser.Ws}]+([a-z0-9-]+)[{CorpusParser.Ws}]*\z", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// BEH-ORCH-15: whether the pipeline is on for <paramref name="app"/>. The switch is the <c># kit:pipeline on|off</c>
+    /// line in the app's PROJECT's primary file (a secondary file carries <c># kit:project &lt;name&gt;</c>; an app with none is
+    /// its own project). With no line, the starting value: on when <c>projects</c> names the app or is unset. A corpus that
+    /// cannot be read leaves the starting value too, and says so.
+    /// </summary>
+    private bool On(string app)
+    {
+        try
+        {
+            if (PipelineDirective.Read(PrimaryText(app)) is { } on)
+            {
+                return on;
+            }
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: reading {app}'s pipeline switch threw {e.GetType().Name}; using the starting value");
+        }
+
+        return PipelineDirective.StartsOn(projects, app);
+    }
+
+    /// <summary>
+    /// The text of <paramref name="app"/>'s PROJECT's primary file, where a project-wide directive lives: the file named by the app's
+    /// <c># kit:project &lt;name&gt;</c> line, or the app's own file with none. Throws when a file cannot be read.
+    /// </summary>
+    private string PrimaryText(string app)
+    {
+        var own = corpora.ReadText(app);
+        foreach (var line in own.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
+        {
+            if (ProjectLine.Match(line) is { Success: true } m)
+            {
+                return m.Groups[1].Value == app ? own : corpora.ReadText(m.Groups[1].Value);
+            }
+        }
+
+        return own;
+    }
+
+    /// <summary>
+    /// BEH-ORCH-18 slice 2: the suite a test run of <paramref name="app"/> runs as a command at <paramref name="sha"/> on
+    /// <paramref name="branch"/>, from the <c># kit:test</c> line in its project's primary file; null with no line, and null when the
+    /// file cannot be read, so the run falls back to the agent's test run, which the task already describes.
+    /// </summary>
+    private TestCommand? TestCommandFor(string app, string branch, string sha)
+    {
+        try
+        {
+            return TestDirective.Read(PrimaryText(app)) is { } command ? new TestCommand(command, branch, sha) : null;
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: reading {app}'s test command threw {e.GetType().Name}; its test run is the agent's");
+            return null;
+        }
+    }
+
     /// <summary>
     /// A note was left on <paramref name="app"/>: queue a triage of its notes, unless one is already queued (that
-    /// one will read this note too), then start whatever may start. A project not in <c>projects</c> queues nothing.
+    /// one will read this note too), then start whatever may start. A project whose pipeline is off queues nothing.
     /// </summary>
     public void NoteLeft(string app)
     {
-        if (projects is not null && !projects.Contains(app))
+        if (!On(app))
         {
             return;
         }
@@ -204,6 +342,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     /// </summary>
     public void Resume()
     {
+        RestorePause();
         ResumeTickets();
 
         IReadOnlyList<string> recorded;
@@ -219,7 +358,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
         lock (gate)
         {
-            foreach (var app in recorded.Where(a => projects is null || projects.Contains(a)))
+            foreach (var app in recorded.Where(On))
             {
                 bool waiting;
                 try
@@ -244,7 +383,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
     /// <summary>
     /// BEH-ORCH-11: reloads the open tickets as work items, so a restart does not lose them. A ticket whose project is
-    /// not in <c>projects</c>, whose bundle cannot be read, or which the pipeline already holds is left out. A store that
+    /// whose pipeline is off, whose bundle cannot be read, or which the pipeline already holds is left out. A store that
     /// cannot be read resumes none. Starts nothing itself: <see cref="Resume"/> does that once everything is loaded.
     /// </summary>
     private void ResumeTickets()
@@ -264,7 +403,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         {
             foreach (var ticket in open)
             {
-                if ((projects is not null && !projects.Contains(ticket.Project)) || items.Any(i => i.Project == ticket.Project && i.Slug == ticket.Slug))
+                if (!On(ticket.Project) || items.Any(i => i.Project == ticket.Project && i.Slug == ticket.Slug))
                 {
                     continue;
                 }
@@ -276,14 +415,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     continue;
                 }
 
-                var item = ticket.State switch
-                {
-                    TicketState.New when jobs?.Contains(PipelineStage.Context) == true => new WorkItem(ticket.Project, ticket.Slug, PipelineStage.Context, WorkItemStatus.Queued),
-                    TicketState.New or TicketState.Ready => new WorkItem(ticket.Project, ticket.Slug, PipelineStage.Spec, WorkItemStatus.Queued),
-                    TicketState.Planned => new WorkItem(ticket.Project, ticket.Slug, PipelineStage.Build, WorkItemStatus.Queued),
-                    TicketState.Built => new WorkItem(ticket.Project, ticket.Slug, PipelineStage.Build, WorkItemStatus.Done, PullRequest: ticket.PullRequest),
-                    _ => null,
-                };
+                var item = Unblocked(ticket);
                 if (item is null)
                 {
                     continue;
@@ -295,6 +427,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 if (again)
                 {
                     item = item with { PullRequest = ticket.PullRequest };
+                    conflictTries[(ticket.Project, ticket.Slug)] = ConflictTries(ticket.BlockedBecause);
                 }
                 // BEH-ORCH-16: a blocked ticket comes back still stopped, so no job takes it and he still sees why.
                 else if (ticket.BlockedBecause is not null)
@@ -312,20 +445,248 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 if (!again)
                 {
                     items.Add(item);
+                    Adopt(items.Count - 1, bundle);
                     continue;
                 }
 
                 // Written at once, so the board shows the ticket unblocked, with a comment saying why.
                 Add(item);
-                try
-                {
-                    ticketStore.Comment(new TicketComment(ticket.Project, ticket.Slug, KitAuthor, $"Trying again after a restart: the block was a run's, not a decision ({ticket.BlockedBecause})", (clock ?? TimeProvider.System).GetUtcNow()));
-                }
-                catch (Exception e)
-                {
-                    Console.Error.WriteLine($"kit: commenting on the ticket {ticket.Project} {ticket.Slug} threw {e.GetType().Name}");
-                }
+                SayTryingAgain(ticket, "after a restart");
             }
+        }
+    }
+
+    /// <summary>
+    /// claude-code-bot#151: a design or build run still going when Kit restarted (each release is one) is the item's run
+    /// again, so its report moves the item on. Before this the item was queued afresh, and the same stage ran twice: the
+    /// pool held the second run until the first ended, the first one's report was then dropped (no run of that id was
+    /// started), and the second built over a branch the first had already pushed. A run that never reports is lost at its
+    /// lease (RunnerPool.Forgotten), and that ends the item as any lost run does. Other stages hold state a restart
+    /// forgets (a test's commit, a review's stage), so they are queued again as before. Called with the gate held.
+    /// </summary>
+    private void Adopt(int index, ContextBundle bundle)
+    {
+        var item = items[index];
+        if (item is not { Status: WorkItemStatus.Queued, Stage: PipelineStage.Design or PipelineStage.Implement })
+        {
+            return;
+        }
+
+        try
+        {
+            var stage = item.Stage.ToString().ToLowerInvariant();
+            var live = runs.List()
+                .Where(r => r.Status == AgentRunStatus.Running && r.Project == item.Project && r.WorkItem == item.Slug && r.Stage == stage)
+                .OrderByDescending(r => r.Started)
+                .FirstOrDefault();
+            if (live is null || RepoDirective.Read(corpora.ReadText(item.Project)).Repo is not { } repoAt)
+            {
+                return;
+            }
+
+            started[live.Id] = (index, [], bundle, repoAt);
+            items[index] = Orchestrator.Start(item);
+        }
+        catch (Exception e)
+        {
+            // Nothing adopted: the item stays queued and its stage runs again, as before.
+            Console.Error.WriteLine($"kit: looking for {item.Project} {item.Slug}'s run from before the restart threw {e.GetType().Name}");
+        }
+    }
+
+    /// <summary>
+    /// The work item an open <paramref name="ticket"/> comes back as, unblocked: queued at the stage its state waits for, or
+    /// built. Null for a state no work item stands for. Called with the gate held.
+    /// </summary>
+    private WorkItem? Unblocked(PipelineTicket ticket) => ticket.State switch
+    {
+        TicketState.New or TicketState.Ready => new WorkItem(ticket.Project, ticket.Slug, PipelineStage.Design, WorkItemStatus.Queued),
+        TicketState.Planned => new WorkItem(ticket.Project, ticket.Slug, PipelineStage.Implement, WorkItemStatus.Queued),
+        TicketState.Built => new WorkItem(ticket.Project, ticket.Slug, PipelineStage.Implement, WorkItemStatus.Done, PullRequest: ticket.PullRequest),
+        _ => null,
+    };
+
+    /// <summary>BEH-ORCH-19: says on <paramref name="ticket"/>'s thread that its run-made block is being tried again, and <paramref name="when"/>.</summary>
+    private void SayTryingAgain(PipelineTicket ticket, string when)
+    {
+        try
+        {
+            ticketStore.Comment(new TicketComment(ticket.Project, ticket.Slug, KitAuthor, $"Trying again {when}: the block was a run's, not a decision ({ticket.BlockedBecause})", Now));
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: commenting on the ticket {ticket.Project} {ticket.Slug} threw {e.GetType().Name}");
+        }
+    }
+
+    /// <summary>
+    /// BEH-ORCH-21: a run ended on the usage limit, which resets at <paramref name="reset"/>: no run is handed to the pool
+    /// until then (at least <see cref="MinPause"/>, at most <see cref="MaxPause"/> from now). A later reset extends the
+    /// pause; an earlier one leaves it as it is. Called with the gate held.
+    /// </summary>
+    private void Pause(DateTimeOffset reset)
+    {
+        var now = Now;
+        var until = reset < now + MinPause ? now + MinPause : reset > now + MaxPause ? now + MaxPause : reset;
+        if (pausedUntil is { } had && had >= until)
+        {
+            return;
+        }
+
+        pausedUntil = until;
+        Arm(until - now);
+        Console.Error.WriteLine($"kit: pipeline paused until {until.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss'Z'}: the subscription's usage limit");
+    }
+
+    // (Re)sets the one timer that ends the pause after <paramref name="due"/>. Called with the gate held.
+    private void Arm(TimeSpan due)
+    {
+        pauseTimer?.Dispose();
+        var generation = ++pauseGeneration;
+        pauseTimer = (clock ?? TimeProvider.System).CreateTimer(_ => PauseDue(generation), null, due, Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>
+    /// BEH-ORCH-21: whether runs are held back now. A pause whose time has come ends here, whichever caller sees it first
+    /// (the timer, a job's tick, a run's end), so a lost timer costs at most a tick. Called with the gate held.
+    /// </summary>
+    private bool Holding()
+    {
+        if (pausedUntil is not { } until)
+        {
+            return false;
+        }
+
+        if (Now < until)
+        {
+            return true;
+        }
+
+        pausedUntil = null;
+        pauseTimer?.Dispose();
+        pauseTimer = null;
+        Console.Error.WriteLine("kit: pipeline resumes: the usage limit has reset");
+        RearmRunBlocks();
+        return false;
+    }
+
+    /// <summary>The pause's timer: ends it and starts what waited. A timer that fired early is set again for the rest.</summary>
+    private void PauseDue(int generation)
+    {
+        try
+        {
+            lock (gate)
+            {
+                if (generation != pauseGeneration)
+                {
+                    return;
+                }
+
+                if (Holding())
+                {
+                    Arm(pausedUntil!.Value - Now);
+                    return;
+                }
+
+                StartReady();
+            }
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: ending the pipeline's pause threw {e.GetType().Name}");
+        }
+    }
+
+    /// <summary>
+    /// BEH-ORCH-21: the pause has ended, so each held ticket a run blocked (<see cref="Retryable"/>) gets one more go, as at a
+    /// restart (<see cref="ResumeTickets"/>), with what this process counted for it forgotten as a restart forgets it. This
+    /// catches a ticket the limit blocked before its run could say so: one that ran out of retries on it, or was stopped
+    /// by a runner older than this card. Called with the gate held.
+    /// </summary>
+    private void RearmRunBlocks()
+    {
+        IReadOnlyList<PipelineTicket> open;
+        try
+        {
+            open = ticketStore.Open();
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: reading the open tickets threw {e.GetType().Name}");
+            return;
+        }
+
+        foreach (var ticket in open.Where(t => Retryable(t.BlockedBecause)))
+        {
+            var index = items.FindIndex(i => i.Project == ticket.Project && i.Slug == ticket.Slug);
+            if (index < 0 || items[index] is not { Status: WorkItemStatus.Stopped, Merged: false } || Unblocked(ticket) is not { } item)
+            {
+                continue;
+            }
+
+            var key = (ticket.Project, ticket.Slug);
+            tries.Remove(key);
+            limitEnds.Remove(key);
+            resolved.Remove(key);
+            failedAt.Remove(key);
+            fixes.Remove(key);
+            offTrain.Remove(key);
+            conflictTries[key] = ConflictTries(ticket.BlockedBecause);
+            Set(index, item with { PullRequest = ticket.PullRequest });
+            SayTryingAgain(ticket, "now the usage limit has reset");
+        }
+    }
+
+    /// <summary>
+    /// BEH-ORCH-21: Kit has started. A run on record that ended on the usage limit and whose reset is still to come pauses
+    /// the pipeline again until then, so a restart during the pause does not spend a run on the limit to learn of it.
+    /// </summary>
+    private void RestorePause()
+    {
+        IReadOnlyList<IAgentRun> all;
+        try
+        {
+            all = runs.List();
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: listing the runs to restore a pause threw {e.GetType().Name}");
+            return;
+        }
+
+        var now = Now;
+        var latest = all.Where(r => r.Status == AgentRunStatus.Failed)
+            .Select(r => UsageLimit.ResetOf(r.Failure))
+            .Where(at => at > now)
+            .Max();
+        if (latest is { } reset)
+        {
+            lock (gate)
+            {
+                Pause(reset);
+            }
+        }
+    }
+
+    /// <summary>
+    /// BEH-ORCH-21: what the pipeline's page says while runs are held back for the usage limit, as
+    /// "Paused: usage limit, resumes 13:00Z" (with the date when it is not today); null when they are not.
+    /// </summary>
+    public string? PausedNote()
+    {
+        lock (gate)
+        {
+            var now = Now;
+            if (pausedUntil is not { } until || until <= now)
+            {
+                return null;
+            }
+
+            var at = until.UtcDateTime;
+            var when = at.Date == now.UtcDateTime.Date
+                ? at.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                : at.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            return $"Paused: usage limit, resumes {when}Z";
         }
     }
 
@@ -369,18 +730,18 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
         // BEH-ORCH-16: a stopped item keeps the state it reached and is tagged blocked with its reason, so the ticket is
         // "ready but blocked" rather than a state of its own.
-        var stage = item.Stage == PipelineStage.Review ? item.ReviewedStage ?? PipelineStage.Spec : item.Stage;
+        var stage = item.Stage == PipelineStage.Review ? item.ReviewedStage ?? PipelineStage.Design : item.Stage;
         var state = item switch
         {
             { Merged: true } => TicketState.Merged,
             _ => stage switch
             {
-                PipelineStage.Spec => TicketState.Ready,
+                PipelineStage.Design => TicketState.Ready,
                 // A stopped item is no longer Done, so its pull request is what says it was built (a refused merge).
-                PipelineStage.Build => item.Status == WorkItemStatus.Done || item.PullRequest is not null ? TicketState.Built : TicketState.Planned,
+                PipelineStage.Implement => item.Status == WorkItemStatus.Done || item.PullRequest is not null ? TicketState.Built : TicketState.Planned,
                 PipelineStage.Merge => TicketState.Built, // its conflict-resolution run is in flight (slice 7b)
                 PipelineStage.Test => TicketState.Built, // its test run is in flight (BEH-ORCH-12)
-                _ => TicketState.New, // Context, or a triage under review
+                _ => TicketState.New, // a triage under review
             },
         };
         var blocked = item.Status == WorkItemStatus.Stopped && !item.Merged ? item.StoppedBecause ?? "stopped" : null;
@@ -558,8 +919,40 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     public void RunEnded(string runId, bool succeeded, IReadOnlyList<ReportedBundle>? reported = null, string? failure = null)
     {
         (int Index, WorkItem Item, ContextBundle Bundle, string RepoAt)? built = null;
+
+        // BEH-ORCH-21: a run that ended on the usage limit did no work and says nothing about it. Runs wait for the reset,
+        // whoever started this one (the limit is the account's), and its work item waits to run the same step again.
+        var limited = succeeded ? null : UsageLimit.ResetOf(failure);
         lock (gate)
         {
+            if (started.TryGetValue(runId, out var whose))
+            {
+                var of = items[whose.Index];
+                var key = (of.Project, of.Stage == PipelineStage.Triage ? "triage" : of.Slug);
+                var ends = limited is null ? 0 : limitEnds.GetValueOrDefault(key) + 1;
+                if (ends > MaxLimitEnds)
+                {
+                    // Neither a pause nor a free run: it spends a try through the ordinary path, and the count starts again.
+                    Console.Error.WriteLine($"kit: {of.Project} {of.Slug} met the usage limit {ends} runs in a row; counted as a failure");
+                    limited = null;
+                    ends = 0;
+                }
+
+                if (ends == 0)
+                {
+                    limitEnds.Remove(key);
+                }
+                else
+                {
+                    limitEnds[key] = ends;
+                }
+            }
+
+            if (limited is { } reset)
+            {
+                Pause(reset);
+            }
+
             if (!started.Remove(runId, out var run))
             {
                 return;
@@ -572,10 +965,21 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 // built item again, so the next merge look reads its pull request, waits for the checks on the new head
                 // and merges. The pull request is already open, so none is opened here.
                 // claude-code-bot#151: or a fix run of a red head, which ends the same way: built again, tested at its new head.
-                var wasFix = fixing.Remove((item.Project, item.Slug));
-                Set(run.Index, succeeded
-                    ? item with { Stage = PipelineStage.Build, Status = WorkItemStatus.Done }
-                    : Stop(item, wasFix ? "the fix run failed" : "the conflict-resolution run failed"));
+                var key = (item.Project, item.Slug);
+                var wasFix = fixing.Remove(key);
+                uncount.Remove(key, out var undo);
+                if (limited is not null)
+                {
+                    // BEH-ORCH-21: built again, with the run it was counted given back, so the look after the reset starts it again.
+                    undo?.Invoke();
+                    Set(run.Index, item with { Stage = PipelineStage.Implement, Status = WorkItemStatus.Done });
+                }
+                else
+                {
+                    Set(run.Index, succeeded
+                        ? item with { Stage = PipelineStage.Implement, Status = WorkItemStatus.Done }
+                        : Stop(item, wasFix ? "the fix run failed" : "the conflict-resolution run failed"));
+                }
             }
             else if (item.Stage == PipelineStage.Test)
             {
@@ -595,21 +999,27 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     else
                     {
                         trains.Remove(entry.Key);
-                        // BEH-ORCH-19: a lost run said nothing about the riders, so they may ride the next train.
-                        if (failure != RunnerPool.LostFailure)
+                        // BEH-ORCH-19: a lost run said nothing about the riders, so they may ride the next train. Nor did
+                        // one that ended on the usage limit (BEH-ORCH-21).
+                        if (failure != RunnerPool.LostFailure && limited is null)
                         {
                             offTrain.UnionWith(ridden.Riders.Select(r => r.Key));
                         }
                     }
 
-                    Set(run.Index, item with { Stage = PipelineStage.Build, Status = WorkItemStatus.Done });
+                    Set(run.Index, item with { Stage = PipelineStage.Implement, Status = WorkItemStatus.Done });
                 }
                 else if (succeeded && sha is not null)
                 {
                     tested[key] = sha;
                     tries.Remove(key);
                     failedAt.Remove(key);
-                    Set(run.Index, item with { Stage = PipelineStage.Build, Status = WorkItemStatus.Done });
+                    Set(run.Index, item with { Stage = PipelineStage.Implement, Status = WorkItemStatus.Done });
+                }
+                else if (limited is not null)
+                {
+                    // BEH-ORCH-21: no verdict, and no lost run counted: built again, and the merge look after the reset tests it.
+                    Set(run.Index, item with { Stage = PipelineStage.Implement, Status = WorkItemStatus.Done });
                 }
                 else if (failure == RunnerPool.LostFailure)
                 {
@@ -618,8 +1028,8 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     var lost = tries.GetValueOrDefault(key) + 1;
                     tries[key] = lost;
                     Set(run.Index, lost <= RunRetries
-                        ? item with { Stage = PipelineStage.Build, Status = WorkItemStatus.Done }
-                        : Stop(item with { Stage = PipelineStage.Build }, $"the test run was lost, {lost} runs in a row"));
+                        ? item with { Stage = PipelineStage.Implement, Status = WorkItemStatus.Done }
+                        : Stop(item with { Stage = PipelineStage.Implement }, $"the test run was lost, {lost} runs in a row"));
                     if (lost > RunRetries)
                     {
                         tries.Remove(key);
@@ -632,11 +1042,25 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     // run that reached its verdict and did not pass says the tests are red: one that ran out of time or crashed
                     // says nothing about the code, and still stops as before.
                     failedAt[key] = sha;
-                    Set(run.Index, item with { Stage = PipelineStage.Build, Status = WorkItemStatus.Done });
+                    Set(run.Index, item with { Stage = PipelineStage.Implement, Status = WorkItemStatus.Done });
                 }
                 else
                 {
                     Set(run.Index, Stop(item, $"the project's tests failed at {(sha is null ? "its head commit" : sha.Length > 7 ? sha[..7] : sha)}"));
+                }
+            }
+            else if (limited is not null)
+            {
+                // BEH-ORCH-21: no try is spent. A ticket waits to run the same stage again; a triage stops, and another is
+                // queued that reads the same notes, which this one never marked sorted.
+                if (item.Stage == PipelineStage.Triage)
+                {
+                    Set(run.Index, Stop(item, "the triage run met the usage limit"));
+                    QueueTriage(item.Project);
+                }
+                else
+                {
+                    Set(run.Index, item with { Status = WorkItemStatus.Queued });
                 }
             }
             else if (item.Stage != PipelineStage.Triage)
@@ -644,7 +1068,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 Set(run.Index, Ended(item, run.Given!, succeeded, reported, failure));
 
                 // Built, whether straight from its build run or after a review of it: its branch becomes a pull request.
-                if (items[run.Index] is { Stage: PipelineStage.Build, Status: WorkItemStatus.Done } done)
+                if (items[run.Index] is { Stage: PipelineStage.Implement, Status: WorkItemStatus.Done } done)
                 {
                     built = (run.Index, done, bundles[(done.Project, done.Slug)], run.RepoAt);
                 }
@@ -717,7 +1141,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         {
             try
             {
-                var result = await pulls.OpenAsync(TriageStage.Branch(item.Slug), repoAt[(at + 1)..], bundle.Title, BuildStage.PullRequestBody(item.Project, bundle), repoAt[..at]);
+                var result = await pulls.OpenAsync(TriageStage.Branch(item.Slug), repoAt[(at + 1)..], bundle.Title, ImplementStage.PullRequestBody(item.Project, bundle), repoAt[..at]);
                 url = result.Url;
                 reason = result.Reason ?? "GitHub returned no pull request";
             }
@@ -764,7 +1188,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         }
     }
 
-    private static bool IsBuilt(WorkItem i) => i is { Stage: PipelineStage.Build, Status: WorkItemStatus.Done, PullRequest: not null, Merged: false };
+    private static bool IsBuilt(WorkItem i) => i is { Stage: PipelineStage.Implement, Status: WorkItemStatus.Done, PullRequest: not null, Merged: false };
 
     /// <summary>
     /// BEH-ORCH-11, slice 7: one look of the merge job (<c>KIT_PIPELINE_JOB_MERGE=on</c>; nothing happens with it off). Per
@@ -775,9 +1199,20 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     /// </summary>
     public async Task MergeTickAsync(CancellationToken cancellationToken)
     {
+        // BEH-ORCH-14: with its runner dead nothing claims, so this look frees a lost run's project before it waits on it.
+        pool.FailLost(this);
         if (jobs?.Contains(PipelineStage.Merge) != true)
         {
             return;
+        }
+
+        // BEH-ORCH-21: a look may start a test, resolve or fix run, so none is taken while the usage limit holds.
+        lock (gate)
+        {
+            if (Holding())
+            {
+                return;
+            }
         }
 
         var wants = new HashSet<string>(StringComparer.Ordinal);
@@ -1013,6 +1448,13 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             ? (TrainPrefix + SplitRepoAt(repoAt).Base, t.Riders.Select(r => r.Url).ToList())
             : null;
 
+    // BEH-ORCH-18: the work item a train's test run is shown under in Runs, "train: <slug>, <slug>, …" for the tickets riding it,
+    // lead first; null when the ticket leads no train that is out for testing. Called with the gate held.
+    private string? TrainWorkItem((string App, string Slug) lead, string repoAt) =>
+        trains.TryGetValue(repoAt, out var t) && t.Lead == lead && !t.Passed
+            ? "train: " + string.Join(", ", t.Riders.Select(r => r.Key.Slug))
+            : null;
+
     private static (string Repo, string Base) SplitRepoAt(string repoAt) =>
         (repoAt[..repoAt.LastIndexOf('@')], repoAt[(repoAt.LastIndexOf('@') + 1)..]);
 
@@ -1081,7 +1523,9 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     // No head to compare (or the same one) means the last run left the branch as it was.
                     if (result.HeadSha is null || result.HeadSha == last.Head)
                     {
-                        Set(index, Stop(item, "its pull request was not merged: it still conflicts with its base after an agent tried to resolve it"));
+                        // Counted across restarts through the stop text itself, the one thing a restart keeps (claude-code-bot#151).
+                        var tried = conflictTries.GetValueOrDefault(key) + 1;
+                        Set(index, Stop(item, tried > 1 ? $"{StillConflicts}, {tried} times" : StillConflicts));
                         return;
                     }
 
@@ -1099,7 +1543,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     return;
                 }
 
-                resolved[key] = (result.HeadSha, (resolved.TryGetValue(key, out var had) ? had.Runs : 0) + 1);
+                Count(resolved, key, (result.HeadSha, (resolved.TryGetValue(key, out var had) ? had.Runs : 0) + 1));
                 try
                 {
                     Set(index, Begin(index, item with { Stage = PipelineStage.Merge, Status = WorkItemStatus.Queued, MergeNote = null }));
@@ -1141,7 +1585,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                         return;
                     }
 
-                    fixes[key] = (sha, had + 1);
+                    Count(fixes, key, (sha, had + 1));
                     fixing.Add(key);
                     try
                     {
@@ -1201,7 +1645,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     }
 
     /// <summary>
-    /// A spec or review run of <paramref name="item"/> ended: it must report its own bundle back, changed, and that
+    /// A design or review run of <paramref name="item"/> ended: it must report its own bundle back, changed, and that
     /// bundle moves the item on. Bundles it reports for other work items are not its business.
     /// </summary>
     private WorkItem Ended(WorkItem item, ContextBundle given, bool succeeded, IReadOnlyList<ReportedBundle>? reported, string? failure = null)
@@ -1241,22 +1685,31 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         }
 
         // A spec that only flagged itself would reach build after its review with nothing planned.
-        if (item.Stage == PipelineStage.Spec && !bundle.Context.Contains(SpecStage.TestPlanHeading, StringComparison.Ordinal))
+        if (item.Stage == PipelineStage.Design && !bundle.Context.Contains(DesignStage.TestPlanHeading, StringComparison.Ordinal))
         {
-            return Stop(item, "the spec run wrote no test plan");
+            return Stop(item, "the design run wrote no test plan");
         }
 
         // A build that does not say what it built cannot be told from one that only flagged itself. A review of a build
         // is held to it too, or a revision that dropped the list would still open a pull request.
-        if ((item.Stage == PipelineStage.Build || item.ReviewedStage == PipelineStage.Build)
-            && !bundle.Context.Contains(BuildStage.BuiltHeading, StringComparison.Ordinal))
+        if ((item.Stage == PipelineStage.Implement || item.ReviewedStage == PipelineStage.Implement)
+            && !bundle.Context.Contains(ImplementStage.BuiltHeading, StringComparison.Ordinal))
         {
             return Stop(item, $"the {stage} run left no list of what was built");
         }
 
+        // claude-code-bot#151: a flag this run raised or rewrote has not been reviewed, whatever Review line an earlier
+        // stage's review left in the bundle. kit#964's implement stopped before any code with a high flag, kept the design
+        // review's "Review: revised" line, and so went straight to a pull request holding only its bundle.
+        if (item.Stage != PipelineStage.Review && bundle.Flag is { } raised && bundle.Review is not null
+            && !string.Equals(raised.Trim(), given.Flag?.Trim(), StringComparison.Ordinal))
+        {
+            bundle = bundle with { Review = null };
+        }
+
         bundles[(item.Project, item.Slug)] = bundle;
         tries.Remove((item.Project, item.Slug));
-        return AfterTriage(item, Orchestrator.Advance(item, new StageResult(item.Stage, true, bundle, null)));
+        return Orchestrator.Advance(item, new StageResult(item.Stage, true, bundle, null));
     }
 
     /// <summary>
@@ -1280,24 +1733,12 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         return Stop(item, tried > 1 ? $"{why}, {tried} runs in a row" : why);
     }
 
-    /// <summary>
-    /// BEH-ORCH-11, slice 3: the one hop the context job's switch takes over. With <c>KIT_PIPELINE_JOB_CONTEXT=on</c> an
-    /// item that has finished triage (or the review of it) and would be queued for spec waits at Context instead, for
-    /// <see cref="JobTick"/>. With it off, or for any other stage's result, <paramref name="after"/> is returned as it is.
-    /// </summary>
-    private WorkItem AfterTriage(WorkItem before, WorkItem after) =>
-        jobs?.Contains(PipelineStage.Context) == true
-        && (before.Stage == PipelineStage.Triage || before is { Stage: PipelineStage.Review, ReviewedStage: PipelineStage.Triage })
-        && after is { Stage: PipelineStage.Spec, Status: WorkItemStatus.Queued }
-            ? after with { Stage = PipelineStage.Context }
-            : after;
-
     /// <summary>An item a job owns the stage of and has not taken yet: queued, but not for <see cref="StartReady"/> to start.</summary>
     private bool IsWaiting(WorkItem item) => item.Status == WorkItemStatus.Queued && jobs?.Contains(item.Stage) == true;
 
     /// <summary>
-    /// BEH-ORCH-11, slices 3 to 5: one look of the job for <paramref name="stage"/> (Context: <c>new</c> tickets; Spec: <c>ready</c>
-    /// tickets, the plan job; Build: <c>planned</c> tickets, the build job). With that stage's switch off, nothing happens. Per project with a ticket waiting at that
+    /// BEH-ORCH-11, slices 4 and 5: one look of the job for <paramref name="stage"/> (Design: <c>ready</c>
+    /// tickets, the design job; Implement: <c>planned</c> tickets, the implement job). With that stage's switch off, nothing happens. Per project with a ticket waiting at that
     /// stage, and no run in flight, takes the one with the lowest priority number (oldest first among equals) and starts
     /// its run. One ticket at a time per project, and a project with nothing waiting makes no model call. A ticket that
     /// cannot start (no repo, no bundle) is stopped with why, and the next one is taken.
@@ -1311,6 +1752,12 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
         lock (gate)
         {
+            // BEH-ORCH-21: nothing starts while the usage limit holds.
+            if (Holding())
+            {
+                return;
+            }
+
             // A project the merge job is waiting on for a test or resolve run starts nothing new (mergeWants).
             foreach (var app in items.Where(i => i.Stage == stage && IsWaiting(i)).Select(i => i.Project).Distinct(StringComparer.Ordinal).Where(app => !mergeWants.Contains(app)).ToList())
             {
@@ -1351,7 +1798,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     /// </summary>
     public void ScheduleChanged(string app)
     {
-        if (!scheduled || (projects is not null && !projects.Contains(app)))
+        if (!scheduled || !On(app))
         {
             return;
         }
@@ -1366,6 +1813,114 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     }
 
     /// <summary>
+    /// BEH-TICKET-10 (kit#932): for each project whose spec has a <c># kit:silence &lt;hours&gt;</c> line, a blocked ticket
+    /// whose question carries a default and that has had no reply from him for that long gets a triage of its own, which
+    /// acts on the default (BEH-TICKET-3), instead of waiting for his next note. Kit says so on the ticket. Each block is
+    /// acted on once: a triage that leaves it blocked does not start another, so silence never loops. A project with no
+    /// line, or whose spec cannot be read, is left as it is. Returns the tickets acted on, as (project, slug).
+    /// </summary>
+    public IReadOnlyList<(string App, string Slug)> SilenceTick()
+    {
+        var acted = new List<(string App, string Slug)>();
+        lock (gate)
+        {
+            IEnumerable<string> apps;
+            try
+            {
+                apps = ticketStore.Open().Select(t => t.Project).Distinct(StringComparer.Ordinal).Where(On).ToList();
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"kit: reading the open tickets for the silence look threw {e.GetType().Name}");
+                return acted;
+            }
+
+            var now = Now;
+            foreach (var app in apps)
+            {
+                TimeSpan wait;
+                try
+                {
+                    if (SilenceDirective.Read(corpora.ReadText(app)) is not { } hours)
+                    {
+                        continue;
+                    }
+
+                    wait = hours;
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine($"kit: reading {app}'s spec for the silence look threw {e.GetType().Name}");
+                    continue;
+                }
+
+                var due = Silent(app)
+                    .Where(t => silenceActed.GetValueOrDefault((app, t.Slug)) != t.BlockedBecause)
+                    .Where(t => now - BlockedSince(app, t, now) >= wait)
+                    .ToList();
+                if (due.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (var t in due)
+                {
+                    silenceActed[(app, t.Slug)] = t.BlockedBecause!;
+                    acted.Add((app, t.Slug));
+                    try
+                    {
+                        ticketStore.Comment(new TicketComment(app, t.Slug, KitAuthor, $"No reply for {(int)wait.TotalHours}h, so Kit is acting on the default: {TriageStage.DefaultOf(t.BlockedBecause)}. Reply to change it.", now));
+                    }
+                    catch (Exception e)
+                    {
+                        Console.Error.WriteLine($"kit: commenting on the ticket {app} {t.Slug} threw {e.GetType().Name}");
+                    }
+                }
+
+                silenceDue.Add(app);
+                QueueTriage(app);
+            }
+
+            if (acted.Count > 0)
+            {
+                StartReady();
+            }
+        }
+
+        return acted;
+    }
+
+    // BEH-TICKET-10: when a ticket's silence began: Kit's latest "Blocked:" comment on it (another Kit comment, such as
+    // "Fixed:", does not restart it). A ticket with none (one migrated already blocked, BEH-TICKET-9) counts from the first
+    // look that saw it blocked on this reason, so a ticket of unknown age waits one full silence, and then is acted on.
+    private DateTimeOffset BlockedSince(string app, PipelineTicket ticket, DateTimeOffset now)
+    {
+        try
+        {
+            var blocked = ticketStore.Comments(app, ticket.Slug)
+                .Where(c => c.Author == KitAuthor && c.Body.StartsWith("Blocked:", StringComparison.Ordinal))
+                .ToList();
+            if (blocked.Count > 0)
+            {
+                return blocked.Max(c => c.At);
+            }
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"kit: reading the comments of {app} {ticket.Slug} threw {e.GetType().Name}");
+            return now;
+        }
+
+        var key = (app, ticket.Slug, ticket.BlockedBecause ?? "");
+        if (!silenceSeen.TryGetValue(key, out var seen))
+        {
+            silenceSeen[key] = seen = now;
+        }
+
+        return seen;
+    }
+
+    /// <summary>
     /// <c>BEH-ORCH-4</c>: with the switch on, no triage queued for <paramref name="app"/> and no scheduled card of it
     /// unfinished, queue the first scheduled pending card that has no work item yet straight at spec, with a bundle
     /// written from the card itself. A card whose bundle cannot be made is queued stopped, saying why, so it is not
@@ -1374,7 +1929,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     private bool QueueScheduled(string app)
     {
         if (!scheduled
-            || (projects is not null && !projects.Contains(app))
+            || !On(app)
             || items.Any(i => i.Project == app && i.Stage == PipelineStage.Triage && i.Status == WorkItemStatus.Queued)
             || items.Any(i => i.Project == app && scheduledSlugs.Contains((app, i.Slug)) && i.Status is WorkItemStatus.Queued or WorkItemStatus.Running))
         {
@@ -1399,24 +1954,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     continue;
                 }
 
-                var contracts = card.Steps.Where(s => s.Kind == "contract").Select(s => s.Text.Trim()).Where(t => t.Length > 0).ToList();
-                var context = contracts.Count == 0
-                    ? $"Kit made this bundle from the scheduled card {id}, which has no contract lines yet."
-                    : $"Kit made this bundle from the scheduled card {id}. Its contracts:\n" + string.Join('\n', contracts.Select(c => "- " + c));
-                var notes = card.Source.Ref is { Length: > 0 } r && r == r.Trim() && !r.Contains('\n') ? [r] : new List<string>();
-                var bundle = new ContextBundle(card.Title, slug, [id], notes, [], context);
-                scheduledSlugs.Add((app, slug));
-                if (bundle.Check() is { } why)
-                {
-                    Add(Stop(new WorkItem(app, slug, PipelineStage.Spec, WorkItemStatus.Queued), $"the scheduled card's bundle is not valid: {why}"));
-                }
-                else
-                {
-                    bundles[(app, slug)] = bundle;
-                    SetPriority(app, slug, bundle, behaviours);
-                    Add(new WorkItem(app, slug, PipelineStage.Spec, WorkItemStatus.Queued));
-                }
-
+                QueueCard(app, card, behaviours, "the scheduled card");
                 return true;
             }
         }
@@ -1428,6 +1966,262 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
         return false;
     }
+
+    /// <summary>
+    /// Queues <paramref name="card"/> straight at spec with a bundle written from the card itself, as a ticket Kit made
+    /// (BEH-ORCH-4, BEH-TICKET-11): <paramref name="what"/> names where it came from, in the bundle and in a stop. A card whose
+    /// bundle cannot be made is queued stopped, saying why, so it is not tried again. Returns the slug. Called with the gate held.
+    /// </summary>
+    private string QueueCard(string app, IBehaviour card, IReadOnlyList<IBehaviour> behaviours, string what)
+    {
+        var slug = SlugOf(card.Id);
+        var contracts = card.Steps.Where(s => s.Kind == "contract").Select(s => s.Text.Trim()).Where(t => t.Length > 0).ToList();
+        var context = contracts.Count == 0
+            ? $"Kit made this bundle from {what} {card.Id}, which has no contract lines yet."
+            : $"Kit made this bundle from {what} {card.Id}. Its contracts:\n" + string.Join('\n', contracts.Select(c => "- " + c));
+        var notes = card.Source.Ref is { Length: > 0 } r && r == r.Trim() && !r.Contains('\n') ? [r] : new List<string>();
+        var bundle = new ContextBundle(card.Title, slug, [card.Id], notes, [], context);
+
+        // Marked as a card Kit made itself, so the design stage creates the branch no triage made (DesignStage.BuildTask).
+        scheduledSlugs.Add((app, slug));
+        if (bundle.Check() is { } why)
+        {
+            Add(Stop(new WorkItem(app, slug, PipelineStage.Design, WorkItemStatus.Queued), $"{what}'s bundle is not valid: {why}"));
+        }
+        else
+        {
+            bundles[(app, slug)] = bundle;
+            SetPriority(app, slug, bundle, behaviours);
+            Add(new WorkItem(app, slug, PipelineStage.Design, WorkItemStatus.Queued));
+        }
+
+        return slug;
+    }
+
+    /// <summary>
+    /// BEH-ORCH-13: the one exception to the no-timer rule (BEH-ORCH-3). For each project whose pipeline is on and whose
+    /// primary file has a <c># kit:review daily|every-two-days|weekly</c> line, queues one review run on the stronger model
+    /// (<see cref="StageModelSettings.Review"/>) when none has started within that period. No line is off, the default, and
+    /// starts nothing. The last review is read from the run store (a run of stage review named
+    /// <see cref="ScheduledReviewStage.WorkItem"/>), so a restart does not start another early. The run writes notes on the
+    /// project and changes no code; nothing waits on its end. Returns the projects a run was queued for.
+    /// </summary>
+    public IReadOnlyList<string> ReviewTick()
+    {
+        var queued = new List<string>();
+        lock (gate)
+        {
+            if (Holding())
+            {
+                return queued;
+            }
+
+            IReadOnlyList<string> apps;
+            IReadOnlyList<IAgentRun> before;
+            try
+            {
+                apps = corpora.Corpora().Where(On).ToList();
+                before = runs.List();
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"kit: listing the projects for the scheduled review threw {e.GetType().Name}");
+                return queued;
+            }
+
+            var now = Now;
+            foreach (var app in apps)
+            {
+                try
+                {
+                    if (ReviewDirective.Period(ReviewDirective.Read(corpora.ReadText(app))) is not { } period
+                        || before.Any(r => r.Project == app && r.Stage == "review" && r.WorkItem == ScheduledReviewStage.WorkItem && now - r.Started < period)
+                        || RepoAtOf(app) is not { } repoAt)
+                    {
+                        continue;
+                    }
+
+                    var (repo, branch) = SplitRepoAt(repoAt);
+                    var open = OpenTickets(app).Where(t => t.State != TicketState.Merged).ToList();
+                    var task = ScheduledReviewStage.BuildTask(app, corpora.RelativeNotesPath(app), branch, now, open);
+                    var token = AgentTokens.Mint();
+                    var run = runs.Create(owner, app, models.Review, AgentTokens.Hash(token), now, ScheduledReviewStage.WorkItem, "review");
+                    try
+                    {
+                        pool.Enqueue(run, token, repo, task, branch, Orchestrator.TurnsFor(PipelineStage.Review, turns ?? StageTurnSettings.Defaults), null, null);
+                    }
+                    catch (Exception e)
+                    {
+                        Console.Error.WriteLine($"kit: queuing {app}'s scheduled review threw {e.GetType().Name}");
+                        runs.SetStatus(run.Id, AgentRunStatus.Failed, now);
+                        continue;
+                    }
+
+                    queued.Add(app);
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine($"kit: the scheduled review could not read {app} ({e.GetType().Name})");
+                }
+            }
+        }
+
+        return queued;
+    }
+
+    /// <summary>
+    /// BEH-TICKET-11 (kit#932): for each project whose spec has a <c># kit:drive on</c> line and that has nothing in flight
+    /// (no item queued or running, and no built pull request still waiting to merge), queues the next card toward its goal
+    /// and says so on the ticket. The goal is the first open epic, as BEH-NARR-1 reads it: in file order, the first whose
+    /// title does not park it "out of scope" with a pending card beneath its features, at any depth. The next card is that
+    /// epic's pending, unpaused card that is his to build (not denied, in review or a proposal: <see cref="Drivable"/>) with the best priority (1 first, none counting as 3), then file order, that the
+    /// pipeline holds no item for and whose ticket, if it has one, is not blocked, built, merged or stopped and has no bundle
+    /// (a ticket with a bundle is already the pipeline's). That covers the tickets BEH-TICKET-9 migrated, which have none.
+    /// One card per project per call, so a project moves one ticket at a time. A project with no line, or whose spec or
+    /// tickets cannot be read, is left as it is. Returns the cards queued, as (project, card id).
+    /// </summary>
+    public IReadOnlyList<(string App, string Card)> DriveTick()
+    {
+        var queued = new List<(string App, string Card)>();
+        lock (gate)
+        {
+            IEnumerable<string> apps;
+            try
+            {
+                apps = corpora.Corpora().Where(On).ToList();
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"kit: listing the projects for the goal driver threw {e.GetType().Name}");
+                return queued;
+            }
+
+            foreach (var app in apps)
+            {
+                try
+                {
+                    if (!DriveDirective.Read(corpora.ReadText(app)) || Busy(app))
+                    {
+                        continue;
+                    }
+
+                    var corpus = new CorpusParser().ParseCorpus(corpora.Read(app), corpora.RelativePath(app));
+                    if (Goal(corpus) is not { } goal)
+                    {
+                        continue;
+                    }
+
+                    // A card is taken when any ticket or item of the app lists it, whatever its slug (triage names tickets
+                    // freely), merged ones included, so a card whose pending line outlived its merge is not built twice. The
+                    // one exception is the bundle-less, unblocked ticket BEH-TICKET-9 migrated under the card's own slug.
+                    var tickets = ticketStore.Read(app);
+                    var held = tickets
+                        .Where(t => !(t.Slug == SlugOf(t.Cards.FirstOrDefault() ?? "") && t.Cards.Count == 1 && t.BlockedBecause is null && t.Bundle is null
+                            && t.State is TicketState.New or TicketState.Ready or TicketState.Planned
+                            && !items.Any(i => i.Project == app && i.Slug == t.Slug)))
+                        .SelectMany(t => t.Cards)
+                        .Concat(items.Where(i => i.Project == app).SelectMany(i => bundles.GetValueOrDefault((app, i.Slug))?.Cards ?? []))
+                        .ToHashSet(StringComparer.Ordinal);
+                    var next = goal.Cards
+                        .Select((card, order) => (card, order))
+                        .Where(c => !held.Contains(c.card.Id) && !items.Any(i => i.Project == app && i.Slug == SlugOf(c.card.Id)))
+                        .OrderBy(c => Math.Min(c.card.Priority ?? DefaultPriority, 4))
+                        .ThenBy(c => c.order)
+                        .Select(c => c.card)
+                        .FirstOrDefault();
+                    if (next is null)
+                    {
+                        continue;
+                    }
+
+                    var slug = QueueCard(app, next, corpus.Behaviours, $"the next card toward the goal {goal.Epic.Id}");
+                    if (items.LastOrDefault(i => i.Project == app && i.Slug == slug) is not { Status: WorkItemStatus.Queued })
+                    {
+                        continue; // queued stopped (its bundle was not valid): the stop's own comment says why
+                    }
+
+                    queued.Add((app, next.Id));
+                    try
+                    {
+                        ticketStore.Comment(new TicketComment(app, slug, KitAuthor, $"Kit picked this up as the next card toward the goal {goal.Epic.Id} \"{goal.Epic.Title}\", with nothing else in flight. Reply to stop or redirect it.", Now));
+                    }
+                    catch (Exception e)
+                    {
+                        Console.Error.WriteLine($"kit: commenting on the ticket {app} {slug} threw {e.GetType().Name}");
+                    }
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine($"kit: the goal driver could not read {app} ({e.GetType().Name})");
+                }
+            }
+
+            if (queued.Count > 0)
+            {
+                StartReady();
+            }
+        }
+
+        return queued;
+    }
+
+    // BEH-TICKET-11: busy is counted across every app whose spec names the same repo (kit and kit-ui share kit@dev), since
+    // their pull requests land on one branch. In flight is an item queued or running at any stage, or a built pull request not
+    // yet merged (its test or merge is still to come), so the driver never stacks a second pull request on one not landed.
+    // A ticket Kit made itself that a RUN blocked (Retryable: a failed or lost run, a conflict) also holds the driver, so a
+    // broken runner or environment stops at one blocked card instead of draining the epic one card per tick; a block that
+    // is a decision for him does not. Reads the specs: called inside DriveTick's try.
+    private bool Busy(string app)
+    {
+        var repo = RepoDirective.Read(corpora.ReadText(app)).Repo;
+        var siblings = items.Select(i => i.Project).Distinct(StringComparer.Ordinal)
+            .Where(p => p == app || (repo is not null && RepoDirective.Read(corpora.ReadText(p)).Repo == repo))
+            .ToHashSet(StringComparer.Ordinal);
+        return items.Any(i => siblings.Contains(i.Project) && !i.Merged
+            && (i.Status is WorkItemStatus.Queued or WorkItemStatus.Running
+                || (i.Status == WorkItemStatus.Done && i.Stage is PipelineStage.Implement or PipelineStage.Test or PipelineStage.Merge)
+                || (i.Status == WorkItemStatus.Stopped && scheduledSlugs.Contains((i.Project, i.Slug)) && Retryable(i.StoppedBecause))));
+    }
+
+    /// <summary>BEH-NARR-1: the first open epic of <paramref name="corpus"/> and its pending, unpaused cards in file order; null when none is open.</summary>
+    public static (IEpic Epic, IReadOnlyList<IBehaviour> Cards)? Goal(IParsedCorpus corpus)
+    {
+        foreach (var epic in corpus.Epics)
+        {
+            if (epic.Title.Contains("out of scope", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            // The features in the epic and every feature beneath them; the parser refuses loops, `seen` keeps a diamond to one visit.
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var walk = new Queue<string>(corpus.Features.Where(f => f.Epics.Any(e => e.Id == epic.Id)).Select(f => f.Id));
+            while (walk.TryDequeue(out var id))
+            {
+                if (seen.Add(id))
+                {
+                    foreach (var child in corpus.Features.Where(f => f.In.Any(p => p.Id == id)))
+                    {
+                        walk.Enqueue(child.Id);
+                    }
+                }
+            }
+
+            var under = corpus.Behaviours.Where(b => b.In.Any(p => seen.Contains(p.Id))).ToList();
+            if (under.Any(b => b.Pending))
+            {
+                return (epic, under.Where(b => b is { Pending: true, Paused: false } && Drivable(b)).ToList());
+            }
+        }
+
+        return null;
+    }
+
+    // BEH-TICKET-11: a card the driver may start is one he has not turned away or been asked about: not denied, not waiting
+    // in review, and not a proposal (inferred and unreviewed, the Proposed column), which is his to approve before it is built.
+    private static bool Drivable(IBehaviour card) =>
+        card.Review.State is not ("denied" or "requested")
+        && !(card.Source.Origin == "inferred" && card.Review.State == "unreviewed");
 
     /// <summary>The work-item slug of card <paramref name="id"/>: lower-case words joined by hyphens (<c>BEH-ORCH-4</c> is <c>beh-orch-4</c>).</summary>
     private static string SlugOf(string id) =>
@@ -1486,7 +2280,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         }
         else
         {
-            item = AfterTriage(triage, Orchestrator.Advance(triage, new StageResult(PipelineStage.Triage, true, bundle, null)));
+            item = Orchestrator.Advance(triage, new StageResult(PipelineStage.Triage, true, bundle, null));
             usable = bundle;
         }
 
@@ -1544,6 +2338,12 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
     private void StartReady()
     {
+        // BEH-ORCH-21: nothing starts while the usage limit holds; the pause's end calls this again.
+        if (Holding())
+        {
+            return;
+        }
+
         // An item that ends at once (a triage with nothing to read, or one that cannot start) frees its project, so
         // look again. A queued triage goes first: its new notes may update a bundle that would otherwise be specced
         // or built twice. Then a build, so an item is finished before another is specced, even when a later triage
@@ -1555,7 +2355,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             // A project the merge job is waiting on starts nothing here either (mergeWants): with no job owning a stage, this
             // is where its next run starts, the moment the one before it ends, so the merge job would never find it free.
             // Triage is not held back, as in JobTick's case: his notes can change a bundle.
-            var ready = items.Where(i => !IsWaiting(i) && (i.Stage == PipelineStage.Triage || !mergeWants.Contains(i.Project))).OrderBy(i => i.Stage switch { PipelineStage.Triage => 0, PipelineStage.Build => 1, _ => 2 });
+            var ready = items.Where(i => !IsWaiting(i) && (i.Stage == PipelineStage.Triage || !mergeWants.Contains(i.Project))).OrderBy(i => i.Stage switch { PipelineStage.Triage => 0, PipelineStage.Implement => 1, _ => 2 });
             foreach (var next in Orchestrator.Startable(ready))
             {
                 var index = items.IndexOf(next);
@@ -1597,9 +2397,8 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             {
                 text = item.Stage switch
                 {
-                    PipelineStage.Context => ContextStage.BuildTask(item.Project, corpora.RelativePath(item.Project), bundle),
-                    PipelineStage.Spec => SpecStage.BuildTask(item.Project, corpora.RelativePath(item.Project), bundle, scheduledSlugs.Contains((item.Project, item.Slug))),
-                    PipelineStage.Build => BuildStage.BuildTask(item.Project, bundle),
+                    PipelineStage.Design => DesignStage.BuildTask(item.Project, corpora.RelativePath(item.Project), bundle, scheduledSlugs.Contains((item.Project, item.Slug))),
+                    PipelineStage.Implement => ImplementStage.BuildTask(item.Project, bundle),
                     PipelineStage.Merge when fixing.Contains((item.Project, item.Slug)) && failedAt.TryGetValue((item.Project, item.Slug), out var red)
                         => FixStage.BuildTask(item.Project, bundle, repoAt[(repoAt.LastIndexOf('@') + 1)..], red),
                     PipelineStage.Merge => ResolveStage.BuildTask(item.Project, bundle, repoAt[(repoAt.LastIndexOf('@') + 1)..]),
@@ -1612,12 +2411,17 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 return Stop(item, e.Message);
             }
 
-            return Enqueue(index, item, repoAt, text, [], bundle);
+            // BEH-ORCH-18 slice 2: a project that names its suite runs it with no model call, at the same branch and commit the task names.
+            var test = item.Stage == PipelineStage.Test
+                ? TestCommandFor(item.Project, TrainLedBy((item.Project, item.Slug), repoAt)?.Branch ?? TriageStage.Branch(bundle.Slug), testing[(item.Project, item.Slug)])
+                : null;
+            var shownAs = item.Stage == PipelineStage.Test ? TrainWorkItem((item.Project, item.Slug), repoAt) : null;
+            return Enqueue(index, item, repoAt, text, [], bundle, test, shownAs);
         }
 
         // BEH-ORCH-16 slice 3: his replies on blocked tickets first, so a long run of notes cannot crowd them out.
         var replies = Replies(item.Project);
-        var notes = replies.Select(r => (r.Ref, r.Text, r.Key, Card: (string?)null)).Concat(Untriaged(item.Project)).ToList();
+        var notes = replies.Select(r => (r.Ref, r.Text, r.Key, Card: (string?)null, By: (string?)null)).Concat(Untriaged(item.Project)).ToList();
 
         // The plain rule first (BEH-ORCH-1): a note that asks for nothing is set aside here, with no run, and counts as sorted.
         var noise = notes.Where(n => NoteNoise.IsNoise(n.Text)).ToList();
@@ -1629,7 +2433,9 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             notes = notes.Where(n => !NoteNoise.IsNoise(n.Text)).ToList();
         }
 
-        if (notes.Count == 0)
+        // BEH-TICKET-10: a triage the silence look queued runs with no notes, to act on the defaults he left unanswered.
+        var forSilence = silenceDue.Remove(item.Project);
+        if (notes.Count == 0 && !forSilence)
         {
             return item with { Status = WorkItemStatus.Done };
         }
@@ -1641,7 +2447,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             // update. Listed first (priority 0), so the list's cap can never drop the ticket the reply names.
             var replied = replies.Select(r => r.Slug).ToHashSet(StringComparer.Ordinal);
             var tickets = OpenTickets(item.Project).Select(t => replied.Contains(t.Slug) ? t with { BlockedBecause = null, Priority = 0 } : t).ToList();
-            task = TriageStage.BuildTask(item.Project, notes.Select(n => (n.Ref, TriageStage.OnCard(n.Card, n.Text))).ToList(), Cards(corpus), tickets, corpora.RelativePath(item.Project), Silent(item.Project), Malformed(item.Project));
+            task = TriageStage.BuildTask(item.Project, notes.Select(n => (n.Ref, TriageStage.OnCard(n.Card, n.Text, n.By))).ToList(), Cards(corpus), tickets, corpora.RelativePath(item.Project), Silent(item.Project), Malformed(item.Project));
         }
         catch (InvalidOperationException e)
         {
@@ -1672,7 +2478,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     }
 
     /// <summary>Hands a run of <paramref name="item"/>'s stage to the pool and records it; Stopped when the pool will not take it.</summary>
-    private WorkItem Enqueue(int index, WorkItem item, string repoAt, string task, IReadOnlyList<string> notes, ContextBundle? given)
+    private WorkItem Enqueue(int index, WorkItem item, string repoAt, string task, IReadOnlyList<string> notes, ContextBundle? given, TestCommand? test = null, string? shownAs = null)
     {
         // The merge job's run is the one that resolves a conflict, and Runs shows it so.
         // A fix run of a red head (claude-code-bot#151) is the merge job's too, and is shown as what it is.
@@ -1683,10 +2489,10 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         var now = (clock ?? TimeProvider.System).GetUtcNow();
         var token = AgentTokens.Mint();
         var run = runs.Create(owner, item.Project, Orchestrator.ModelFor(item.Stage, models, given?.Flag), AgentTokens.Hash(token), now,
-            item.Stage == PipelineStage.Triage ? null : item.Slug, stage);
+            item.Stage == PipelineStage.Triage ? null : shownAs ?? item.Slug, stage);
         try
         {
-            pool.Enqueue(run, token, repoAt[..at], task, repoAt[(at + 1)..], Orchestrator.TurnsFor(item.Stage, turns ?? StageTurnSettings.Defaults), Orchestrator.SecondsFor(item.Stage));
+            pool.Enqueue(run, token, repoAt[..at], task, repoAt[(at + 1)..], Orchestrator.TurnsFor(item.Stage, turns ?? StageTurnSettings.Defaults), Orchestrator.SecondsFor(item.Stage), test);
         }
         catch (Exception e)
         {
@@ -1707,12 +2513,12 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     /// behaviour a note was left on, null for a note on the project: its text alone may not name it ("I think this is
     /// ready now", 2026-11-16 22:56Z on BEH-USERS-12, was set aside as naming no card).
     /// </summary>
-    private List<(string Ref, string Text, string Key, string? Card)> Untriaged(string app)
+    private List<(string Ref, string Text, string Key, string? Card, string? By)> Untriaged(string app)
     {
         var file = corpora.RelativeNotesPath(app);
         return Notes.Parse(corpora.ReadNotesText(app))
             .Where(n => n.Kind is Notes.NoteKind or Notes.RequestKind)
-            .Select(n => (Ref: $"{file}#{n.At}", n.Text, Key: KeyOf(n.At, n.Text), Card: n.Behaviour))
+            .Select(n => (Ref: $"{file}#{n.At}", n.Text, Key: KeyOf(n.At, n.Text), Card: n.Behaviour, n.By))
             .Where(n => !Sorted(app).Contains(n.Key))
             .ToList();
     }
@@ -1838,7 +2644,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     /// <summary>
     /// BEH-ORCH-16 slice 3: <paramref name="author"/> replied <paramref name="body"/> on <paramref name="app"/>'s ticket
     /// <paramref name="slug"/>. The reply goes on its thread; on a blocked ticket the first agent can still change, it
-    /// wakes a triage, as a note does, which reads it and updates the ticket. A project not in <c>projects</c> wakes nothing.
+    /// wakes a triage, as a note does, which reads it and updates the ticket. A project whose pipeline is off wakes nothing.
     /// </summary>
     public Reply Replied(string app, string slug, string author, string body)
     {
@@ -1862,7 +2668,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             }
             if (ticket.BlockedBecause is null
                 || ticket.State is not (TicketState.New or TicketState.Ready or TicketState.Planned)
-                || (projects is not null && !projects.Contains(app)))
+                || !On(app))
             {
                 return Reply.Commented;
             }

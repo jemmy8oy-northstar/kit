@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
 using Balenthiran.Kit.Database;
 using Balenthiran.Kit.Services;
@@ -35,6 +36,24 @@ public class RunnerScriptTests
         Assert.Equal("run-secret", seen["ANTHROPIC_API_KEY"]);
         Assert.False(seen.ContainsKey("CLAUDE_CODE_OAUTH_TOKEN"), "the subscription token must not exist on the Kit path");
         Assert.False(File.Exists(usage), "Kit's proxy counts this run; nothing is reported from the run");
+    }
+
+    [Fact]
+    public void The_agents_home_and_temp_are_on_the_runs_scratch_disk_not_the_small_home_volume()
+    {
+        // claude-code-bot#151: an SDK or browser installed under a 512Mi home evicted the pod, and the run was lost.
+        using var rig = new Rig();
+        rig.EntrypointStubs(Plain, claudeExit: 0);
+
+        var r = rig.Entrypoint(new());
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var seen = rig.ClaudeEnv();
+        var work = Path.GetFullPath(rig.Work) + Path.DirectorySeparatorChar;
+        Assert.StartsWith(work, seen["HOME"]);
+        Assert.StartsWith(work, seen["TMPDIR"]);
+        Assert.NotEqual(seen["HOME"], seen["TMPDIR"]);
+        Assert.Empty(Directory.GetFileSystemEntries(rig.Work).Where(p => Path.GetFileName(p).StartsWith("run.", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -131,18 +150,28 @@ public class RunnerScriptTests
 
     // ── pool.sh ──────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// The pool runs as either program (BEH-ORCH-7, slice 2): pool.sh under bash, or the C# one, which is a reference
+    /// of this project and so sits beside the test assembly. Both face every pool case below, against the same fake
+    /// claimer over HTTP, so what is compared is what each does, not how it is written.
+    /// </summary>
+    public static TheoryData<string> Impls => ["bash", "csharp"];
+
     [Theory]
-    [InlineData(15)]
-    [InlineData(100)]
-    [InlineData(null)]
-    public void BEH_ORCH_5_The_pool_gives_a_run_the_claims_turn_limit_and_none_when_the_claim_has_none(int? maxTurns)
+    [InlineData("bash", 15)]
+    [InlineData("bash", 100)]
+    [InlineData("bash", null)]
+    [InlineData("csharp", 15)]
+    [InlineData("csharp", 100)]
+    [InlineData("csharp", null)]
+    public void BEH_ORCH_5_The_pool_gives_a_run_the_claims_turn_limit_and_none_when_the_claim_has_none(string impl, int? maxTurns)
     {
         using var rig = new Rig();
         // The claim body is what the server itself writes for this PoolClaim, not typed by hand.
         var claim = new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", maxTurns);
         rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var seen = rig.KitRunEnv();
@@ -157,16 +186,18 @@ public class RunnerScriptTests
     }
 
     [Theory]
-    [InlineData(1800)]
-    [InlineData(null)]
-    public void BEH_ORCH_17_The_pool_gives_a_run_the_claims_time_limit_and_none_when_the_claim_has_none(int? maxSeconds)
+    [InlineData("bash", 1800)]
+    [InlineData("bash", null)]
+    [InlineData("csharp", 1800)]
+    [InlineData("csharp", null)]
+    public void BEH_ORCH_17_The_pool_gives_a_run_the_claims_time_limit_and_none_when_the_claim_has_none(string impl, int? maxSeconds)
     {
         using var rig = new Rig();
         // The claim body is what the server itself writes for this PoolClaim, not typed by hand.
         var claim = new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", 15, "test", maxSeconds);
         rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var seen = rig.KitRunEnv();
@@ -181,13 +212,13 @@ public class RunnerScriptTests
         }
     }
 
-    [Fact]
-    public void A_subscription_run_is_reported_finished_with_its_usage_and_never_sees_the_pool_token()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_subscription_run_is_reported_finished_with_its_usage_and_never_sees_the_pool_token(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: true);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var reports = rig.Finished();
@@ -203,13 +234,13 @@ public class RunnerScriptTests
         Assert.True(seen.ContainsKey("KIT_USAGE_FILE"));
     }
 
-    [Fact]
-    public void When_Kit_refuses_a_report_that_carries_usage_it_is_sent_again_without_it()
+    [Theory, MemberData(nameof(Impls))]
+    public void When_Kit_refuses_a_report_that_carries_usage_it_is_sent_again_without_it(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([400, 200], writesUsage: true);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var reports = rig.Finished();
@@ -219,52 +250,216 @@ public class RunnerScriptTests
         Assert.Contains("Kit answered 400 to r1's report, sending less", r.Stderr);
     }
 
-    [Fact]
-    public void A_run_that_wrote_no_usage_is_reported_finished_exactly_once_and_plain()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_run_that_wrote_no_usage_is_reported_finished_exactly_once_and_plain(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: false);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"finished\"}"], rig.Finished());
     }
 
-    [Fact]
-    public void A_failed_run_reports_the_step_and_exit_code_its_runner_wrote()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_failed_run_reports_the_step_and_exit_code_its_runner_wrote(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: false, runExit: 128, writesFailure: "clone exit 128");
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"failed\",\"failure\":\"clone exit 128\"}"], rig.Finished());
     }
 
-    [Fact]
-    public void A_failed_run_that_wrote_no_failure_is_reported_as_the_run_failing_with_its_status()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_failed_run_that_wrote_no_failure_is_reported_as_the_run_failing_with_its_status(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: false, runExit: 3);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"failed\",\"failure\":\"run exit 3\"}"], rig.Finished());
     }
 
-    [Fact]
-    public void A_refused_failed_report_is_sent_again_as_the_status_alone()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_refused_failed_report_is_sent_again_as_the_status_alone(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([400, 200], writesUsage: false, runExit: 3);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"failed\",\"failure\":\"run exit 3\"}", "{\"status\":\"failed\"}"], rig.Finished());
+    }
+
+    // Behaviours pool.sh has always had and no test held, added with the C# port so both programs answer to them.
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_report_Kit_never_accepts_is_tried_three_ways_and_then_named_as_not_reported(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([500, 500, 500], writesUsage: true, BundlesJson);
+
+        var r = rig.Pool(impl);
+
+        // Ending the run matters more than counting it, so a lost report is not a failure of the pool itself.
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Equal(3, rig.Finished().Length);
+        Assert.Contains("could not report r1 to Kit (500)", r.Stderr);
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_claim_that_is_not_a_200_or_a_204_is_asked_for_again_after_a_pause(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, nextFirst: [409, 502]);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Contains("claim answered 409, retrying in 10s", r.Stderr);
+        Assert.Contains("claim answered 502, retrying in 10s", r.Stderr);
+        Assert.Equal(["POST /next", "POST /next", "POST /next", "POST /finished"], rig.Claimer!.Requests());
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void Nothing_queued_is_asked_again_at_once_and_does_not_use_up_a_run(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, nextFirst: [204, 204]);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.DoesNotContain("retrying", r.Stderr);
+        Assert.Equal(["POST /next", "POST /next", "POST /next", "POST /finished"], rig.Claimer!.Requests());
+    }
+
+    /// <summary>
+    /// The C# claimer listens with HttpListener, which answers 411 to a POST with no Content-Length, and curl sends none
+    /// for a bare --request POST. Each pool must send a length on every request, so either claimer serves either pool
+    /// (claude-code-bot#151, found porting the pool: the slice-1 claimer would have refused pool.sh outright).
+    /// </summary>
+    [Theory, MemberData(nameof(Impls))]
+    public void Every_request_to_the_claimer_carries_a_length_so_the_csharp_claimer_accepts_it(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, nextFirst: [204]);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Equal(["POST /next", "POST /next", "POST /finished"], rig.Claimer!.Requests());
+        Assert.Equal(0, rig.Claimer.Unlengthed);
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void An_unreachable_claimer_is_the_same_as_any_other_refusal(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false);
+        // A port nothing listens on: the connection is refused, which curl reports as 000.
+        var refused = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        refused.Start();
+        var port = ((IPEndPoint)refused.LocalEndpoint).Port;
+        refused.Stop();
+
+        var r = rig.PoolFor(impl, TimeSpan.FromSeconds(1.5), env => env["KIT_CLAIMER_URL"] = $"http://127.0.0.1:{port}");
+
+        Assert.Contains("claim answered 000, retrying in 10s", r.Stderr);
+        Assert.False(File.Exists(Path.Combine(rig.Rec, "kit-run.env")), "a pool that cannot reach its claimer has nothing to run");
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_pool_told_to_do_no_runs_exits_at_once_without_asking_for_one(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false);
+
+        var r = rig.Pool(impl, env => env["KIT_RUNS_PER_CONTAINER"] = "0");
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Empty(rig.Claimer!.Requests());
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_claim_that_cannot_be_read_is_retried_and_does_not_use_up_a_run(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, claimJson: "this is not json");
+
+        // The fake answers the unreadable claim for ever, so give the pool one second to ask twice and then end it.
+        var r = rig.PoolFor(impl, TimeSpan.FromSeconds(2));
+
+        Assert.Contains("could not read the claim, retrying in 10s", r.Stderr);
+        Assert.False(File.Exists(Path.Combine(rig.Rec, "kit-run.env")), "no run may start from a claim nobody could read");
+        Assert.Empty(rig.Finished());
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_pool_with_no_Kit_url_or_a_runs_count_that_is_not_a_number_refuses_to_start(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false);
+
+        var noUrl = rig.Pool(impl, env => env.Remove("KIT_URL"));
+        var badCount = rig.Pool(impl, env => env["KIT_RUNS_PER_CONTAINER"] = "twenty");
+
+        Assert.Equal(1, noUrl.Status);
+        Assert.Contains("KIT_URL is required", noUrl.Stderr);
+        Assert.Equal(64, badCount.Status);
+        Assert.Contains("KIT_RUNS_PER_CONTAINER must be a whole number", badCount.Stderr);
+        Assert.Empty(rig.Claimer!.Requests());
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void The_scratch_disks_are_emptied_after_a_run_but_the_disks_themselves_stay(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, leavesFiles: true);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.True(File.Exists(Path.Combine(rig.Rec, "kit-run.env")));
+        Assert.True(Directory.Exists(rig.Work) && Directory.Exists(rig.Home));
+        Assert.Empty(Directory.GetFileSystemEntries(rig.Work));
+        Assert.Empty(Directory.GetFileSystemEntries(rig.Home));
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_run_is_given_its_claim_the_usage_and_failure_files_and_runs_the_one_command(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var seen = rig.KitRunEnv();
+        Assert.Equal("http://kit.test/kit", seen["KIT_URL"]);
+        foreach (var name in new[] { "KIT_USAGE_FILE", "KIT_FAILURE_FILE", "KIT_BUNDLES_FILE", "KIT_COST_FILE" })
+            Assert.True(seen[name].EndsWith(name switch { "KIT_USAGE_FILE" => "usage.json", "KIT_FAILURE_FILE" => "failure.txt", "KIT_BUNDLES_FILE" => "bundles.json", _ => "cost.json" }, StringComparison.Ordinal), name);
+        Assert.Contains("kit-pool: running r1 on o/r", r.Stdout);
+        Assert.Contains("kit-pool: r1 finished (exit 0)", r.Stdout);
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_failure_reason_with_awkward_characters_reaches_Kit_as_the_runner_wrote_it(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, runExit: 2, writesFailure: "café <b> & q exit 2");
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Equal(["{\"status\":\"failed\",\"failure\":\"café <b> & q exit 2\"}"], rig.Finished());
     }
 
     // ── entrypoint.sh: where a failed run stopped ─────────────────────────────────────────────
@@ -390,6 +585,94 @@ public class RunnerScriptTests
         rig.Entrypoint(new() { ["KIT_FAILURE_FILE"] = failure });
 
         Assert.Equal("claude exit 3\n", File.ReadAllText(failure));
+    }
+
+    // BEH-ORCH-21: a run that ended on the subscription's usage limit reports when it resets, and only that, so Kit
+    // waits for it instead of counting the run failed. claude's final message, or its stderr, says so.
+    private static string LimitFailure(string resultText, int claudeExit = 1, string? stderr = null)
+    {
+        using var rig = new Rig();
+        rig.EntrypointStubs(System.Text.Json.JsonSerializer.Serialize(new { type = "result", is_error = true, result = resultText }), claudeExit);
+        if (stderr is not null)
+        {
+            File.WriteAllText(Path.Combine(rig.Rec, "claude.err"), stderr);
+            Executable(Path.Combine(rig.Bin, "claude"),
+                "#!/bin/sh",
+                "cat '" + Path.Combine(rig.Rec, "claude.json") + "'",
+                "cat '" + Path.Combine(rig.Rec, "claude.err") + "' >&2",
+                "exit " + claudeExit);
+        }
+
+        var failure = Path.Combine(rig.Rec, "failure.txt");
+        rig.Entrypoint(new() { ["KIT_FAILURE_FILE"] = failure });
+        return File.ReadAllText(failure);
+    }
+
+    private static DateTimeOffset ResetIn(string failure)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(failure, "^limit exit [0-9]+ resets ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)\n$");
+        Assert.True(m.Success, failure);
+        return UsageLimit.ResetOf(failure.TrimEnd('\n')) ?? throw new Xunit.Sdk.XunitException($"Kit would not read {failure}");
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_The_classic_limit_message_reports_its_epoch_as_the_reset()
+    {
+        Assert.Equal("limit exit 1 resets 2026-11-24T19:46:40Z\n", LimitFailure("Claude AI usage limit reached|1795549600"));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_limit_on_stderr_with_an_ISO_time_is_read_and_given_seconds()
+    {
+        Assert.Equal("limit exit 1 resets 2026-11-25T13:00:00Z\n", LimitFailure("", stderr: "API Error: usage limit; limit will reset at 2026-11-25T13:00Z\n"));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_clock_alone_is_the_next_time_that_clock_comes_round()
+    {
+        var at = ResetIn(LimitFailure("You've hit your session limit · resets 1:50pm (UTC)"));
+        Assert.Equal((13, 50), (at.UtcDateTime.Hour, at.UtcDateTime.Minute));
+        Assert.InRange(at - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(-3), TimeSpan.FromHours(24));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_weekly_limit_with_a_date_resets_on_that_date_not_today()
+    {
+        var at = ResetIn(LimitFailure("You've hit your weekly limit · resets Aug 19, 1pm (UTC)"));
+        Assert.Equal((8, 19, 13, 0), (at.UtcDateTime.Month, at.UtcDateTime.Day, at.UtcDateTime.Hour, at.UtcDateTime.Minute));
+        Assert.True(at > DateTimeOffset.UtcNow.AddDays(-1));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_limit_with_no_time_waits_half_an_hour()
+    {
+        var at = ResetIn(LimitFailure("You've hit your session limit"));
+        Assert.InRange(at - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(25), TimeSpan.FromMinutes(31));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_An_error_result_that_exited_0_on_the_limit_reports_it_at_its_exit_code()
+    {
+        Assert.Equal("limit exit 3 resets 2026-11-24T19:46:40Z\n", LimitFailure("Claude AI usage limit reached|1795549600", claudeExit: 0));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_run_that_worked_while_talking_about_the_usage_limit_writes_no_failure()
+    {
+        using var rig = new Rig();
+        rig.EntrypointStubs("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"Fixed limit_reset: usage limit reached|1795549600\"}", claudeExit: 0);
+        var failure = Path.Combine(rig.Rec, "failure.txt");
+
+        var r = rig.Entrypoint(new() { ["KIT_FAILURE_FILE"] = failure });
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.False(File.Exists(failure));
+    }
+
+    [Fact]
+    public void BEH_ORCH_21_A_failure_that_is_not_the_limit_stays_the_claude_step()
+    {
+        Assert.Equal("claude exit 1\n", LimitFailure("Error: the build broke"));
     }
 
     // BEH-ORCH-1: no triage pushed a bundle after the 15-turn limit went live. Running out of turns can still exit 0.
@@ -571,37 +854,37 @@ public class RunnerScriptTests
         Assert.False(File.Exists(cost));
     }
 
-    [Fact]
-    public void BEH_COST_1_the_pool_reports_the_run_cost_with_its_usage_and_bundles()
+    [Theory, MemberData(nameof(Impls))]
+    public void BEH_COST_1_the_pool_reports_the_run_cost_with_its_usage_and_bundles(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: true, writesCost: "0.42");
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"finished\",\"usage\":" + UsageJson + ",\"costUsd\":0.42}"], rig.Finished());
     }
 
-    [Fact]
-    public void A_run_with_usage_and_bundles_sends_one_report_carrying_both()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_run_with_usage_and_bundles_sends_one_report_carrying_both(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: true, BundlesJson);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"finished\",\"usage\":" + UsageJson + ",\"bundles\":" + BundlesJson + "}"], rig.Finished());
     }
 
-    [Fact]
-    public void A_refused_report_is_sent_again_without_usage_but_with_bundles_and_then_with_the_status_alone()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_refused_report_is_sent_again_without_usage_but_with_bundles_and_then_with_the_status_alone(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([400, 400, 200], writesUsage: true, BundlesJson);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(
@@ -612,14 +895,14 @@ public class RunnerScriptTests
         ], rig.Finished());
     }
 
-    [Fact]
-    public void Bundles_without_usage_refused_once_are_followed_by_the_status_alone_not_by_the_same_body_twice()
+    [Theory, MemberData(nameof(Impls))]
+    public void Bundles_without_usage_refused_once_are_followed_by_the_status_alone_not_by_the_same_body_twice(string impl)
     {
         // body.2 would equal body.1 (there is no usage to drop), so it is skipped.
         using var rig = new Rig();
         rig.PoolStubs([400, 200], writesUsage: false, BundlesJson);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"finished\",\"bundles\":" + BundlesJson + "}", "{\"status\":\"finished\"}"], rig.Finished());
@@ -674,20 +957,32 @@ public class RunnerScriptTests
     }
 
     [Fact]
-    public void A_bundle_over_8000_bytes_is_withheld_as_null()
+    public void A_bundle_over_16000_bytes_is_withheld_as_null()
     {
         using var rig = new Rig();
-        var file = Bundles_(rig, ["mk big \"$(head -c 9000 /dev/zero | tr '\\0' a)\"", "mk small ok"], out var r);
+        var file = Bundles_(rig, ["mk big \"$(head -c 17000 /dev/zero | tr '\\0' a)\"", "mk small ok"], out var r);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal([("big", (string?)null), ("small", "ok")], rig.Bundles(file));
     }
 
     [Fact]
+    public void A_12000_byte_bundle_is_sent_whole()
+    {
+        // claude-code-bot#152: the backlog bundle reached 11.7KB and was withheld under the old 8000 cap.
+        using var rig = new Rig();
+        var file = Bundles_(rig, ["mk backlog \"$(head -c 12000 /dev/zero | tr '\\0' a)\""], out var r);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var got = Assert.Single(rig.Bundles(file));
+        Assert.Equal(12000, got.Text?.Length);
+    }
+
+    [Fact]
     public void Bundles_past_48000_bytes_in_total_have_the_later_ones_withheld()
     {
         using var rig = new Rig();
-        // Each is ~7930 bytes as sent, under the 8000 each-limit; six fit in 48000, the seventh does not.
+        // Each is ~7930 bytes as sent, under the 16000 each-limit; six fit in 48000, the seventh does not.
         var setup = Enumerable.Range(1, 7).Select(i => $"mk b{i} \"$(head -c 7900 /dev/zero | tr '\\0' a)\"").ToArray();
         var file = Bundles_(rig, setup, out var r);
 
@@ -845,15 +1140,17 @@ public class RunnerScriptTests
     }
 
     [Theory]
-    [InlineData("test")]
-    [InlineData(null)]
-    public void BEH_ORCH_12_The_pool_gives_a_run_its_stage_only_when_the_claim_has_one(string? stage)
+    [InlineData("bash", "test")]
+    [InlineData("bash", null)]
+    [InlineData("csharp", "test")]
+    [InlineData("csharp", null)]
+    public void BEH_ORCH_12_The_pool_gives_a_run_its_stage_only_when_the_claim_has_one(string impl, string? stage)
     {
         using var rig = new Rig();
         var claim = new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", null, stage);
         rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var seen = rig.KitRunEnv();
@@ -864,6 +1161,201 @@ public class RunnerScriptTests
         else
         {
             Assert.Equal(stage, seen["KIT_STAGE"]);
+        }
+    }
+
+    // ── entrypoint.sh: a project's own suite, run with no model (BEH-ORCH-18 slice 2) ─────────
+
+    private sealed record Suite(Ran Ran, string Sha, string Failure, string Pushed, bool ClaudeRan, string Env);
+
+    // Real git and a real origin (as BundleStubs). The command runs inside the clone; claude, if it is ever started, leaves a mark.
+    // sha and branch default to origin's main head and "main"; KIT_TEST_COMMAND is the command.
+    private static Suite SuiteRun_(Rig rig, string command, Func<string, string>? sha = null, string branch = "main", string? stage = "test", Dictionary<string, string>? more = null)
+    {
+        rig.BundleStubs();
+        var origin = System.IO.Path.Combine(rig.Root, "origin.git");
+        var env = new Dictionary<string, string> { ["PATH"] = rig.Bin + ":" + Environment.GetEnvironmentVariable("PATH"), ["HOME"] = rig.Home };
+        var head = Run("git", ["--git-dir", origin, "rev-parse", "main"], env).Stdout.Trim();
+        var mark = System.IO.Path.Combine(rig.Rec, "claude.ran");
+        File.WriteAllText(System.IO.Path.Combine(rig.Rec, "claude.json"), JsonSerializer.Serialize(new { result = $"KIT-TEST: PASS {head}" }));
+        Executable(System.IO.Path.Combine(rig.Bin, "claude"), "#!/bin/sh", "touch '" + mark + "'", "cat '" + System.IO.Path.Combine(rig.Rec, "claude.json") + "'");
+        var failure = System.IO.Path.Combine(rig.Rec, "failure.txt");
+        var seen = System.IO.Path.Combine(rig.Rec, "suite.env");
+        var extra = new Dictionary<string, string>
+        {
+            ["KIT_TASK"] = $"run the tests at {head}",
+            ["KIT_FAILURE_FILE"] = failure,
+            ["KIT_TEST_COMMAND"] = command.Replace("$SEEN", "'" + seen + "'"),
+            ["KIT_TEST_BRANCH"] = branch,
+            ["KIT_TEST_SHA"] = sha?.Invoke(head) ?? head,
+            ["GITHUB_TOKEN"] = "gh-secret",
+            ["CLAUDE_CODE_OAUTH_TOKEN"] = "oauth-secret",
+        };
+        if (stage is not null) extra["KIT_STAGE"] = stage;
+        foreach (var (k, v) in more ?? []) extra[k] = v;
+        var ran = rig.Entrypoint(extra);
+        var pushed = Run("git", ["--git-dir", origin, "for-each-ref", "refs/heads/kit/run-r1"], env).Stdout.Trim();
+        return new Suite(ran, head, File.Exists(failure) ? File.ReadAllText(failure) : "", pushed, File.Exists(mark), File.Exists(seen) ? File.ReadAllText(seen) : "");
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_test_run_with_a_command_runs_it_at_the_commit_with_no_model_and_passes_on_exit_0_pushing_nothing()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "git rev-parse HEAD > $SEEN && test -f README && echo left > dirty.txt");
+
+        Assert.True(s.Ran.Status == 0, s.Ran.Stderr);
+        Assert.False(s.ClaudeRan, "a run with the project's own command must not start the model");
+        Assert.Equal(s.Sha, s.Env.Trim());
+        Assert.Equal("", s.Failure);
+        Assert.Equal("", s.Pushed);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_that_fails_fails_the_run_at_the_verdict_step_like_a_red_agent_verdict()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "exit 3");
+
+        Assert.Equal(1, s.Ran.Status);
+        Assert.Equal("verdict exit 1\n", s.Failure);
+        Assert.False(s.ClaudeRan);
+        Assert.Equal("", s.Pushed);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_killed_by_a_signal_is_not_a_red_verdict()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "kill -9 $$");
+
+        Assert.Equal(137, s.Ran.Status);
+        Assert.Equal("suite exit 137\n", s.Failure);
+    }
+
+    [Theory]
+    [InlineData(255)]
+    [InlineData(130)]
+    public void BEH_ORCH_18_a_suite_that_exits_high_on_its_own_is_a_red_verdict_not_a_kill(int code)
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "exit " + code);
+
+        Assert.Equal(1, s.Ran.Status);
+        Assert.Equal("verdict exit 1\n", s.Failure);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_that_outlives_the_limit_fails_at_the_time_step()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "sleep 30", more: new() { ["KIT_RUN_MAX_SECONDS"] = "1", ["KIT_RUN_KILL_AFTER"] = "1" });
+
+        Assert.Equal(124, s.Ran.Status);
+        Assert.Equal("time exit 124\n", s.Failure);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_the_command_is_given_no_token_and_no_git_credential_helper()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "env > $SEEN");
+
+        Assert.True(s.Ran.Status == 0, s.Ran.Stderr);
+        foreach (var name in new[] { "KIT_RUN_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "GIT_CONFIG_COUNT", "GIT_CONFIG_VALUE_0" })
+        {
+            Assert.DoesNotContain("\n" + name + "=", "\n" + s.Env);
+        }
+
+        foreach (var secret in new[] { "run-secret", "gh-secret", "oauth-secret" })
+        {
+            Assert.DoesNotContain(secret, s.Env);
+        }
+
+        Assert.Contains("\nKIT_RUN_ID=r1", "\n" + s.Env);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_commit_that_is_not_a_full_lowercase_hash_or_a_bad_branch_refuses_the_run_before_the_command()
+    {
+        foreach (var (sha, branch) in new (Func<string, string>, string)[]
+        {
+            (h => h[..39], "main"),
+            (h => h.ToUpperInvariant(), "main"),
+            (h => h[..39] + "g", "main"),
+            (_ => "", "main"),
+            (h => h, "bad..branch"),
+            (h => h, "-x"),
+        })
+        {
+            using var rig = new Rig();
+
+            var s = SuiteRun_(rig, "touch $SEEN", sha, branch);
+
+            Assert.Equal(64, s.Ran.Status);
+            Assert.Equal("fetch exit 64\n", s.Failure);
+            Assert.Equal("", s.Env);
+            Assert.False(s.ClaudeRan);
+        }
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_commit_the_branch_does_not_have_fails_the_run_at_the_fetch_step_not_as_a_red_verdict()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "touch $SEEN", _ => new string('a', 40));
+
+        Assert.NotEqual(0, s.Ran.Status);
+        Assert.StartsWith("fetch exit ", s.Failure);
+        Assert.Equal("", s.Env);
+    }
+
+    [Fact]
+    public void BEH_ORCH_18_a_command_on_a_run_of_another_stage_is_ignored_and_the_agent_works_as_before()
+    {
+        using var rig = new Rig();
+
+        var s = SuiteRun_(rig, "touch $SEEN", stage: "build");
+
+        Assert.True(s.Ran.Status == 0, s.Ran.Stderr);
+        Assert.True(s.ClaudeRan);
+        Assert.Equal("", s.Env);
+    }
+
+    [Theory]
+    [InlineData("bash", true)]
+    [InlineData("bash", false)]
+    [InlineData("csharp", true)]
+    [InlineData("csharp", false)]
+    public void BEH_ORCH_18_The_pool_gives_a_run_the_claims_test_command_branch_and_commit_only_when_it_has_them(string impl, bool has)
+    {
+        using var rig = new Rig();
+        var sha = new string('c', 40);
+        var claim = has
+            ? new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", null, "test", null, "./ci.sh \"a b\" && echo $X", "kit/train/dev", sha)
+            : new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", null, "test");
+        rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var seen = rig.KitRunEnv();
+        if (has)
+        {
+            // The stub claimer hands the JSON over inside single quotes, so the command here has none; quoting and $ still survive.
+            Assert.Equal(("./ci.sh \"a b\" && echo $X", "kit/train/dev", sha), (seen["KIT_TEST_COMMAND"], seen["KIT_TEST_BRANCH"], seen["KIT_TEST_SHA"]));
+        }
+        else
+        {
+            Assert.False(seen.ContainsKey("KIT_TEST_COMMAND"), "a run with no command must not be given an empty one");
+            Assert.False(seen.ContainsKey("KIT_TEST_SHA"));
         }
     }
 
@@ -885,7 +1377,11 @@ public class RunnerScriptTests
             foreach (var d in new[] { Bin, Work, Home, Rec }) Directory.CreateDirectory(d);
         }
 
-        public void Dispose() => Directory.Delete(Root, recursive: true);
+        public void Dispose()
+        {
+            Claimer?.Dispose();
+            Directory.Delete(Root, recursive: true);
+        }
 
         private string Path_ => Bin + ":" + Environment.GetEnvironmentVariable("PATH");
 
@@ -920,6 +1416,9 @@ public class RunnerScriptTests
             {
                 ["PATH"] = Path_,
                 ["HOME"] = Home,
+                // The run moves HOME onto its scratch disk, so the fixture's stand-in for GitHub (a url.insteadOf in
+                // the rig's .gitconfig, see BundleStubs) is named directly: production's home holds no git config.
+                ["GIT_CONFIG_GLOBAL"] = System.IO.Path.Combine(Home, ".gitconfig"),
                 ["KIT_WORK_DIR"] = Work,
                 ["KIT_RUN_ID"] = "r1",
                 ["KIT_URL"] = "http://kit.test/kit",
@@ -935,11 +1434,14 @@ public class RunnerScriptTests
         /// <paramref name="answers"/> is what Kit says to the 1st, 2nd, ... finished report (the last repeats).
         /// The body is read from the <c>@file</c> given to <c>--data-binary</c>, as curl would send it.
         /// </summary>
-        public void PoolStubs(int[] answers, bool writesUsage, string? bundlesJson = null, int runExit = 0, string? writesFailure = null, string? claimJson = null, string? writesCost = null)
+        public void PoolStubs(int[] answers, bool writesUsage, string? bundlesJson = null, int runExit = 0, string? writesFailure = null, string? claimJson = null, string? writesCost = null, int[]? nextFirst = null, bool leavesFiles = false)
         {
             Executable(System.IO.Path.Combine(Bin, "kit-run"),
                 "#!/bin/sh",
                 "env > '" + System.IO.Path.Combine(Rec, "kit-run.env") + "'",
+                leavesFiles
+                    ? "mkdir -p \"$KIT_WORK_DIR/deep/er\" \"$KIT_HOME_DIR/.cache\"; echo x > \"$KIT_WORK_DIR/a.txt\"; echo x > \"$KIT_WORK_DIR/deep/er/b.txt\"; echo x > \"$KIT_HOME_DIR/.cache/c\"; echo x > \"$KIT_HOME_DIR/.hidden\""
+                    : "true",
                 writesUsage
                     ? "printf '%s' '{\"input_tokens\":1,\"output_tokens\":2,\"cache_creation_input_tokens\":3,\"cache_read_input_tokens\":4}' > \"$KIT_USAGE_FILE\""
                     : "true",
@@ -947,36 +1449,13 @@ public class RunnerScriptTests
                 bundlesJson is null ? "true" : "printf '%s' '" + bundlesJson + "' > \"$KIT_BUNDLES_FILE\"",
                 writesFailure is null ? "true" : "printf '%s\\n' '" + writesFailure + "' > \"$KIT_FAILURE_FILE\"",
                 "exit " + runExit);
-            var counter = System.IO.Path.Combine(Rec, "finished.count");
-            var cases = answers.Select((a, i) => "      " + (i + 1) + ") printf " + a + ";;").ToList();
-            cases.Add("      *) printf " + answers[^1] + ";;");
-            // Args: the URL is the last one; --output and --data-binary take a value; --config reads stdin.
-            Executable(System.IO.Path.Combine(Bin, "curl"),
-                ["#!/bin/sh",
-                "out=; data=; url=",
-                "while [ $# -gt 0 ]; do",
-                "  case \"$1\" in",
-                "    --config) cat > /dev/null; shift;;",
-                "    --output) out=\"$2\"; shift;;",
-                "    --data-binary) data=\"$(cat \"${2#@}\")\"; shift;;",
-                "    *) url=\"$1\";;",
-                "  esac",
-                "  shift",
-                "done",
-                "case \"$url\" in",
-                "  */next)",
-                "    printf '%s' '" + (claimJson ?? "{\"id\":\"r1\",\"token\":\"tok\",\"repo\":\"o/r\",\"task\":\"t\",\"baseBranch\":\"\",\"model\":\"sonnet\"}") + "' > \"$out\"",
-                "    printf 200;;",
-                "  */finished)",
-                "    printf '%s\\n' \"$data\" >> '" + System.IO.Path.Combine(Rec, "finished.log") + "'",
-                "    n=$(cat '" + counter + "' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '" + counter + "'",
-                "    case $n in",
-                .. cases,
-                "    esac;;",
-                "  *) printf 404;;",
-                "esac",
-                "exit 0"]);
+            // The claimer sidecar is a real HTTP listener, not a curl stub: the C# pool (BEH-ORCH-7) does not shell out
+            // to curl, so the only thing both programs can be held to is what arrives over the wire.
+            Claimer = new FakeClaimer(nextFirst ?? [], claimJson ?? "{\"id\":\"r1\",\"token\":\"tok\",\"repo\":\"o/r\",\"task\":\"t\",\"baseBranch\":\"\",\"model\":\"sonnet\"}", answers);
         }
+
+        /// <summary>The claimer the pool talks to; made by <see cref="PoolStubs"/>.</summary>
+        public FakeClaimer? Claimer { get; private set; }
 
         /// <summary>
         /// A claude stub that, from inside the clone, runs <paramref name="setup"/> (shell) to leave work branches
@@ -1030,26 +1509,61 @@ public class RunnerScriptTests
                 .Select(e => (e.GetProperty("slug").GetString()!, e.GetProperty("text").GetString())).ToList();
         }
 
-        public Ran Pool() => Run("bash", [System.IO.Path.Combine(RepoLayout.Root, "runner", "pool.sh")], new()
+        /// <summary>Runs the pool to its end, as <paramref name="impl"/> ("bash" is pool.sh, "csharp" the C# program).</summary>
+        public Ran Pool(string impl, Action<Dictionary<string, string>>? tweak = null)
         {
-            ["PATH"] = Path_,
-            ["HOME"] = Home,
-            ["KIT_URL"] = "http://kit.test/kit",
-            // No pool token: the runner container does not have one (kit#701); the sidecar does.
-            ["KIT_CLAIMER_URL"] = "http://claimer.test",
-            ["KIT_RUNS_PER_CONTAINER"] = "1",
-            ["KIT_RUN_BIN"] = System.IO.Path.Combine(Bin, "kit-run"),
-            // The loop deletes the contents of these; they must never default to /work or /home/runner.
-            ["KIT_WORK_DIR"] = Work,
-            ["KIT_HOME_DIR"] = Home,
-        });
+            var (file, args, env) = PoolCommand(impl, tweak);
+            return Run(file, args, env);
+        }
+
+        /// <summary>Runs the pool for a while and stops it, for a loop that has no end of its own (a claim that never comes good).</summary>
+        public Ran PoolFor(string impl, TimeSpan howLong, Action<Dictionary<string, string>>? tweak = null)
+        {
+            var (file, args, env) = PoolCommand(impl, tweak);
+            var psi = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
+            foreach (var a in args) psi.ArgumentList.Add(a);
+            psi.Environment.Clear();
+            foreach (var (k, v) in env) psi.Environment[k] = v;
+            using var p = Process.Start(psi)!;
+            p.StandardInput.Close();
+            var stderr = p.StandardError.ReadToEndAsync();
+            var stdout = p.StandardOutput.ReadToEndAsync();
+            if (!p.WaitForExit(howLong)) p.Kill(entireProcessTree: true);
+            p.WaitForExit();
+            return new Ran(p.ExitCode, stdout.Result, stderr.Result);
+        }
+
+        private (string File, string[] Args, Dictionary<string, string> Env) PoolCommand(string impl, Action<Dictionary<string, string>>? tweak)
+        {
+            var env = new Dictionary<string, string>
+            {
+                ["PATH"] = Path_,
+                ["HOME"] = Home,
+                ["KIT_URL"] = "http://kit.test/kit",
+                // No pool token: the runner container does not have one (kit#701); the sidecar does.
+                ["KIT_CLAIMER_URL"] = Claimer!.Url,
+                ["KIT_RUNS_PER_CONTAINER"] = "1",
+                // pool.sh waits ten seconds after a refusal; a test cannot (the message still says ten).
+                ["KIT_POOL_RETRY_SECONDS"] = "0.05",
+                ["KIT_RUN_BIN"] = System.IO.Path.Combine(Bin, "kit-run"),
+                // The loop deletes the contents of these; they must never default to /work or /home/runner.
+                ["KIT_WORK_DIR"] = Work,
+                ["KIT_HOME_DIR"] = Home,
+            };
+            tweak?.Invoke(env);
+            if (impl == "bash") return ("bash", [System.IO.Path.Combine(RepoLayout.Root, "runner", "pool.sh")], env);
+            // The C# one is started like the claimer is (ClaimerSidecarTests): dotnet needs its own HOME and DOTNET_ROOT.
+            foreach (var name in new[] { "HOME", "DOTNET_ROOT" })
+                if (Environment.GetEnvironmentVariable(name) is { } v) env[name] = v;
+            return ("dotnet", [System.IO.Path.Combine(AppContext.BaseDirectory, "Balenthiran.Kit.Pool.dll")], env);
+        }
 
         public Dictionary<string, string> ClaudeEnv() => ReadEnv("claude.env");
 
         public Dictionary<string, string> KitRunEnv() => ReadEnv("kit-run.env");
 
-        public string[] Finished() =>
-            File.ReadAllLines(System.IO.Path.Combine(Rec, "finished.log"));
+        /// <summary>The bodies the claimer was sent on /finished, in order.</summary>
+        public string[] Finished() => Claimer!.Finished();
 
         private Dictionary<string, string> ReadEnv(string name)
         {
@@ -1058,6 +1572,107 @@ public class RunnerScriptTests
             return File.ReadAllLines(file).Where(l => l.Contains('='))
                 .GroupBy(l => l[..l.IndexOf('=')])
                 .ToDictionary(g => g.Key, g => g.Last()[(g.Last().IndexOf('=') + 1)..]);
+        }
+    }
+
+    /// <summary>
+    /// A stand-in for the claimer sidecar (kit-claimer) on a free local port: answers POST /next from a script (the
+    /// statuses in <c>nextFirst</c>, then the claim for ever) and POST /finished from <c>finishedAnswers</c> (the
+    /// last repeats), and records what it was asked. Requests are handled one at a time, as the pool asks them.
+    /// </summary>
+    private sealed class FakeClaimer : IDisposable
+    {
+        // A raw socket, not HttpListener: HttpListener answers 411 to a POST with no Content-Length, which is exactly
+        // what curl (pool.sh) sends to /next, so it would stand in for a claimer that does not exist.
+        private readonly System.Net.Sockets.TcpListener _listener;
+        private readonly Queue<int> _next;
+        private readonly string _claim;
+        private readonly int[] _finishedAnswers;
+        private readonly List<string> _finished = [];
+        private readonly List<string> _log = [];
+        private readonly object _gate = new();
+
+        public string Url { get; }
+
+        /// <summary>POSTs that came with no Content-Length: the C# claimer's HttpListener refuses those with 411.</summary>
+        public int Unlengthed { get; private set; }
+
+        public FakeClaimer(int[] nextFirst, string claim, int[] finishedAnswers)
+        {
+            _next = new Queue<int>(nextFirst);
+            _claim = claim;
+            _finishedAnswers = finishedAnswers;
+            // Port 0: the kernel hands out a free one and keeps it, so there is no window for another test to take it.
+            _listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            _listener.Start();
+            Url = $"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}";
+            _ = Task.Run(Serve);
+        }
+
+        private async Task Serve()
+        {
+            while (true)
+            {
+                System.Net.Sockets.TcpClient client;
+                try { client = await _listener.AcceptTcpClientAsync(); } catch { return; }
+                try { await Answer(client); } catch { }
+                finally { client.Dispose(); }
+            }
+        }
+
+        private async Task Answer(System.Net.Sockets.TcpClient client)
+        {
+            var stream = client.GetStream();
+            // Headers end at a blank line; whatever follows is the body, Content-Length bytes of it.
+            var head = new List<byte>();
+            var one = new byte[1];
+            while (!(head.Count >= 4 && head[^4] == '\r' && head[^3] == '\n' && head[^2] == '\r' && head[^1] == '\n'))
+            {
+                if (await stream.ReadAsync(one) == 0) return;
+                head.Add(one[0]);
+            }
+            var lines = System.Text.Encoding.ASCII.GetString([.. head]).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+            var request = lines[0].Split(' ');
+            var lengths = lines.Skip(1).Select(l => l.Split(':', 2)).Where(p => p[0].Equals("content-length", StringComparison.OrdinalIgnoreCase))
+                .Select(p => int.Parse(p[1].Trim())).ToList();
+            var length = lengths.FirstOrDefault();
+            if (request[0] == "POST" && lengths.Count == 0) lock (_gate) Unlengthed++;
+            var buf = new byte[length];
+            for (var got = 0; got < length;)
+            {
+                var n = await stream.ReadAsync(buf.AsMemory(got));
+                if (n == 0) return;
+                got += n;
+            }
+            var body = System.Text.Encoding.UTF8.GetString(buf);
+            (int Status, string Body) answer;
+            lock (_gate)
+            {
+                _log.Add(request[0] + " " + request[1]);
+                if (request[0] != "POST") answer = (405, "");
+                else if (request[1] == "/next") answer = _next.Count > 0 ? (_next.Dequeue(), "") : (200, _claim);
+                else if (request[1] == "/finished")
+                {
+                    _finished.Add(body);
+                    answer = (_finishedAnswers[Math.Min(_finished.Count, _finishedAnswers.Length) - 1], "");
+                }
+                else answer = (404, "");
+            }
+            var bytes = System.Text.Encoding.UTF8.GetBytes(answer.Body);
+            var reply = System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 {answer.Status} X\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n");
+            await stream.WriteAsync(reply);
+            await stream.WriteAsync(bytes);
+            await stream.FlushAsync();
+        }
+
+        public string[] Finished() { lock (_gate) return [.. _finished]; }
+
+        /// <summary>Every request, as "METHOD /path", in order.</summary>
+        public string[] Requests() { lock (_gate) return [.. _log]; }
+
+        public void Dispose()
+        {
+            _listener.Stop();
         }
     }
 

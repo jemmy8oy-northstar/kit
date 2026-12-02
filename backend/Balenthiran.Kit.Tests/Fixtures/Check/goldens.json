@@ -378,7 +378,7 @@
         {
           "file": "a.spec.ts",
           "line": 3,
-          "raw": "esc \\' aped",
+          "raw": "esc ' aped",
           "style": "title"
         }
       ],

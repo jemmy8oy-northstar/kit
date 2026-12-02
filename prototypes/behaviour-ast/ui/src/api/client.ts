@@ -1,6 +1,6 @@
 import type {
-  ActivityFeed, AgentRunList, Binding, BindResult, CompletionList, ConflictMode, DepthMode, FeatureSwitches, IdleItem, IdleSetting, NewBehaviour, NoteList, NoteOrigin, NoteResult, NotificationFeed, PipelineItemList, ProjectDetail, TicketList, ProjectListBody, WakeSetting,
-  PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
+  ActivityFeed, AgentRunList, Binding, BindResult, CompletionList, ConflictMode, DepthMode, FeatureSwitches, IdleItem, IdleSetting, NewBehaviour, NoteList, NoteOrigin, NoteResult, NotificationFeed, PipelineItemList, ProjectDetail, ReviewCadence, TicketList, ProjectListBody, WakeSetting,
+  LovableRepoList, PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
 } from './types'
 
 // One fetcher, one rule: a failed request must produce a message, never an
@@ -189,6 +189,11 @@ export function fetchGitHubHealth(fullName: string): Promise<SummaryCoverage> {
   return get<SummaryCoverage>(`/api/github/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/health`)
 }
 
+/** BEH-LOVABLE-1: the signed-in user's own repos that Lovable's GitHub sync has written to and that Kit has no corpus for. */
+export function fetchLovableRepos(): Promise<LovableRepoList> {
+  return get<LovableRepoList>('/api/github/lovable-repos')
+}
+
 /** Ask the server to stop pushing to this device (BEH-NOTIFY-3). A POST: Kit serves GET and POST only. */
 export function unsubscribePush(endpoint: string): Promise<PushStatus> {
   return post<PushStatus>('/api/push/subscriptions/remove', { endpoint })
@@ -327,6 +332,23 @@ export function setPaused(app: string, id: string, paused: boolean): Promise<Wri
  */
 export function setPromote(project: string, promote: boolean): Promise<WriteResult> {
   return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/promote`, { promote })
+}
+
+/**
+ * Switch Kit's pipeline on or off for a project (BEH-ORCH-15): named, not toggled. It writes the
+ * `# kit:pipeline on|off` line in the project's own corpus. Operator only.
+ */
+export function setPipeline(project: string, pipeline: boolean): Promise<WriteResult> {
+  return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/pipeline`, { pipeline })
+}
+
+/**
+ * Choose how often a stronger model reviews this project's pipeline (BEH-ORCH-13): named, not toggled.
+ * Any cadence but `off` writes the `# kit:review` line in the project's own corpus; `off`, the default,
+ * removes it. Operator only.
+ */
+export function setReviewCadence(project: string, cadence: ReviewCadence): Promise<WriteResult> {
+  return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/review`, { cadence })
 }
 
 /**

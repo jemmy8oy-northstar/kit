@@ -16,17 +16,60 @@ public class BotReadKeyTests
     private const string Key = "bot-read-secret";
 
     [Fact]
-    public void The_key_reads_runs_and_a_project_as_the_operator()
+    public void BEH_ORCH_6_The_bot_key_reads_runs_as_the_operator()
     {
         var router = Router(Key);
 
-        Assert.Equal(200, router.Route("GET", "/api/runs", bearer: $"Bearer {Key}").Status);
-        Assert.Equal(200, router.Route("GET", "/api/projects/kit", bearer: $"Bearer {Key}").Status);
-        Assert.Equal(200, router.Route("GET", "/api/projects", bearer: $"Bearer {Key}").Status);
+        var runs = router.Route("GET", "/api/runs", bearer: $"Bearer {Key}");
+        Assert.Equal(200, runs.Status);
+        Assert.IsAssignableFrom<IAgentRunList>(runs.Body);
     }
 
     [Fact]
-    public void A_wrong_or_empty_bearer_is_the_same_401_as_none()
+    public void BEH_ORCH_6_The_bot_key_reads_the_pipeline_and_the_projects_with_no_session()
+    {
+        var router = Router(Key);
+        var bearer = $"Bearer {Key}";
+
+        Assert.Equal(200, router.Route("GET", "/api/pipeline", bearer: bearer).Status);
+        Assert.Equal(200, router.Route("GET", "/api/projects", bearer: bearer).Status);
+        Assert.Equal(200, router.Route("GET", "/api/projects/kit", bearer: bearer).Status);
+
+        // Without the key the same reads are refused, so the bearer is what let them through.
+        Assert.Equal(401, router.Route("GET", "/api/pipeline").Status);
+        Assert.Equal(401, router.Route("GET", "/api/projects").Status);
+    }
+
+    [Fact]
+    public void BEH_ORCH_6_The_bot_key_refuses_a_post_put_or_delete_and_writes_nothing()
+    {
+        var router = Router(Key);
+        var body = JsonSerializer.SerializeToElement(new { });
+
+        // The same answer as with no bearer at all, for each write the lock refuses.
+        var post = router.Route("POST", "/api/commit", body: body);
+        var postWith = router.Route("POST", "/api/commit", body: body, bearer: $"Bearer {Key}");
+        Assert.Equal(401, post.Status);
+        Assert.Equal(post.Status, postWith.Status);
+        Assert.Equal(JsonSerializer.Serialize(post.Body), JsonSerializer.Serialize(postWith.Body));
+
+        // A run start is a write too, and so is a sign-in.
+        Assert.Equal(401, router.Route("POST", "/api/runs", body: body, bearer: $"Bearer {Key}").Status);
+        Assert.Equal(401, router.Route("POST", "/api/session", body: JsonSerializer.SerializeToElement(new { password = Key }), bearer: $"Bearer {Key}").Status);
+
+        // PUT and DELETE are not handled at all: refused the same way with or without the bearer.
+        foreach (var method in new[] { "PUT", "DELETE" })
+        {
+            var without = router.Route(method, "/api/projects/kit", body: body);
+            var with = router.Route(method, "/api/projects/kit", body: body, bearer: $"Bearer {Key}");
+            Assert.NotEqual(200, with.Status);
+            Assert.Equal(without.Status, with.Status);
+            Assert.Equal(JsonSerializer.Serialize(without.Body), JsonSerializer.Serialize(with.Body));
+        }
+    }
+
+    [Fact]
+    public void BEH_ORCH_6_A_wrong_bearer_is_the_same_401_as_none()
     {
         var router = Router(Key);
         var none = router.Route("GET", "/api/runs");
@@ -42,7 +85,7 @@ public class BotReadKeyTests
     }
 
     [Fact]
-    public void With_no_key_set_a_bearer_changes_nothing()
+    public void BEH_ORCH_6_With_no_key_set_a_bearer_changes_nothing()
     {
         foreach (var setting in new string?[] { null, "", "   " })
         {
@@ -53,24 +96,6 @@ public class BotReadKeyTests
     }
 
     [Fact]
-    public void The_key_never_writes()
-    {
-        var router = Router(Key);
-        var body = JsonSerializer.SerializeToElement(new { });
-
-        // The same answer as with no bearer at all, for a write the lock refuses.
-        var without = router.Route("POST", "/api/commit", body: body);
-        var with = router.Route("POST", "/api/commit", body: body, bearer: $"Bearer {Key}");
-        Assert.Equal(401, without.Status);
-        Assert.Equal(without.Status, with.Status);
-        Assert.Equal(JsonSerializer.Serialize(without.Body), JsonSerializer.Serialize(with.Body));
-
-        // A run start is a write too.
-        Assert.Equal(401, router.Route("POST", "/api/runs", body: body, bearer: $"Bearer {Key}").Status);
-        Assert.Equal(401, router.Route("POST", "/api/session", body: JsonSerializer.SerializeToElement(new { password = Key }), bearer: $"Bearer {Key}").Status);
-    }
-
-    [Fact]
     public void The_key_does_not_pass_as_a_cookie()
     {
         var router = Router(Key);
@@ -78,7 +103,7 @@ public class BotReadKeyTests
     }
 
     [Fact]
-    public void A_session_cookie_wins_over_the_bearer()
+    public void BEH_ORCH_6_A_session_cookie_wins_over_the_bearer()
     {
         var router = Router(Key);
         var him = Cookie(router);

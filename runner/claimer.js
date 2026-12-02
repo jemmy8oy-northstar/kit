@@ -11,7 +11,7 @@
 //
 // Anyone in the pod can reach this port, a run included. What a run can get from it is bounded: nothing while its
 // own claim is outstanding, and the pool token never. A claim that is never reported (the runner container died)
-// is reported failed after KIT_CLAIM_MAX_SECONDS, and on SIGTERM, so its project is not held until its token expires.
+// is reported failed after KIT_CLAIM_MAX_SECONDS (checked on a timer, not only when asked), and on SIGTERM, so its project is not held until its token expires.
 //
 // Environment: KIT_URL, KIT_RUNNER_POOL_TOKEN (required); KIT_CLAIMER_PORT (8787), KIT_CLAIMER_HOST (127.0.0.1),
 // KIT_CLAIM_MAX_SECONDS (7200).
@@ -61,17 +61,31 @@ const postFinished = async (token, body) => {
   return r.status;
 };
 
-/** Ends a claim the runner never reported, so Kit releases the project now rather than when the token expires. */
+/**
+ * Ends a claim the runner never reported, so Kit releases the project now rather than when the token expires.
+ * The reason must be one Kit accepts (a step and an exit code, RunnerPoolRoutes.AcceptsFailure): anything else is a
+ * 400, and the run then held Kit's slot for its whole lease. A 409 means Kit already ended the run, so the claim is
+ * over here too: keeping it would refuse every later claim until the pod restarts.
+ */
 const abandon = async reason => {
   const held = outstanding;
   if (!held) return;
   try {
     const status = await postFinished(held.token, JSON.stringify({ status: "failed", failure: reason }));
-    if (status === 200) outstanding = null;
+    if ((status === 200 || status === 409) && outstanding === held) outstanding = null;
     console.error(`kit-claimer: ${held.id} reported failed (${reason}), Kit answered ${status}`);
   } catch (e) {
     console.error(`kit-claimer: could not report ${held.id} (${reason}): ${e.message}`);
   }
+};
+
+/**
+ * Gives up a claim held past its limit. This runs on a timer as well as on /next: /next is only asked once the
+ * runner has finished, so a runner that hangs outside its agent's own timeout never asks, and its run used to sit
+ * until Kit's lease reaped it as a bare "lost" (kit/tab-row-scroll-lock, 2026-12-01, 150 minutes, no reason).
+ */
+const abandonIfOverdue = async () => {
+  if (outstanding && Date.now() - outstanding.at > outstanding.limitMs) await abandon("claim exit 124");
 };
 
 const server = http.createServer(async (req, res) => {
@@ -80,7 +94,7 @@ const server = http.createServer(async (req, res) => {
     const path = (req.url || "").split("?")[0];
 
     if (path === "/next") {
-      if (outstanding && Date.now() - outstanding.at > maxAgeMs) await abandon("pod stopped reporting");
+      await abandonIfOverdue();
       if (outstanding || claiming) return send(res, 409, '{"error":"a claim is outstanding"}');
       claiming = true;
       try {
@@ -95,7 +109,10 @@ const server = http.createServer(async (req, res) => {
         let claim;
         try { claim = JSON.parse(text); } catch { return send(res, 502, '{"error":"unreadable claim"}'); }
         if (typeof claim.token !== "string" || typeof claim.id !== "string") return send(res, 502, '{"error":"unreadable claim"}');
-        outstanding = { id: claim.id, token: claim.token, at: Date.now() };
+        // A stage with its own time limit (BEH-ORCH-17) has a lease of that limit plus ten minutes, so it is given
+        // up five minutes after the limit, still inside its lease; anything else at KIT_CLAIM_MAX_SECONDS.
+        const limitMs = Number.isInteger(claim.maxSeconds) && claim.maxSeconds > 0 ? (claim.maxSeconds + 300) * 1000 : maxAgeMs;
+        outstanding = { id: claim.id, token: claim.token, at: Date.now(), limitMs: Math.min(limitMs, maxAgeMs) };
         return send(res, 200, text);
       } finally {
         claiming = false;
@@ -119,10 +136,12 @@ const server = http.createServer(async (req, res) => {
 });
 
 const stop = async () => {
-  await abandon("pod stopped");
+  await abandon("pod exit 143");
   process.exit(0);
 };
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
+
+setInterval(() => { abandonIfOverdue().catch(() => {}); }, Math.max(1000, Math.min(60000, maxAgeMs / 2)));
 
 server.listen(port, host, () => console.log(`kit-claimer: listening on ${host}:${port}`));
