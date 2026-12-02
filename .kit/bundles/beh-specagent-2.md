@@ -1,10 +1,12 @@
 # When the spec agent marks a feature ready, a coding agent builds it into dev and the user is told
 Work-item: beh-specagent-2
 Flag: Blocked, nothing built: this card waits on BEH-USERS-9, which is still pending (kit-ui.beh, priority 2, first on kit-ui.schedule; CommittedArtefactTests asserts it) and has no test mapped in kit-ui.tests.json, so the coding-agent run this card needs does not exist yet. Built the card on the run seam anyway and it would sit ahead of its own dependency. Default I act on: leave it queued until BEH-USERS-9 is built, then build this card straight after (level: high)
+Review: revised — the hold stands: BEH-USERS-9 (the coding-agent run) is unbuilt, and his note says this card is built straight after it; added that note, kit-ui.notes.md#2026-11-03-2330, to Notes because Context cites it
 Cards:
 - BEH-SPECAGENT-2
 Notes:
 - kit.notes.md#2026-10-31-1643
+- kit-ui.notes.md#2026-11-03-2330
 Files:
 Context:
 Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-SPECAGENT-2. Its contracts:
