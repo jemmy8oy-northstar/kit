@@ -1123,6 +1123,9 @@ public class PipelineTests
     [InlineData("the conflict-resolution run failed", true)]
     [InlineData("its pull request was not merged: it has a conflict with its base branch", true)]
     [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it", true)]
+    [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it, 2 times", true)]
+    // claude-code-bot#151: the third resolve run that changed nothing waits for him.
+    [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it, 3 times", false)]
     [InlineData("its pull request was not merged: its base kept moving and it conflicted again after 3 resolve runs", true)]
     [InlineData("its pull request was not merged: ci did not succeed (failure)", false)]
     [InlineData("Decision for a person: which sort order", false)]
@@ -3666,6 +3669,34 @@ public class PipelineTests
         Assert.Equal((PipelineStage.Merge, WorkItemStatus.Running), (ItemOf(rig, "a").Stage, ItemOf(rig, "a").Status));
         Assert.Contains("You are the conflict-resolution stage", Assert.IsType<PoolClaim>(rig.Claim()).Task);
     }
+
+    [Fact]
+    public async Task BEH_ORCH_19_a_resolve_that_changes_nothing_is_counted_across_restarts_and_the_third_waits_for_him()
+    {
+        // claude-code-bot#151: kit#889 had 23 resolve runs in six days, one per restart or usage-limit reset, and its head never moved.
+        using var rig = ResolveRig(null, BuiltSeed("a", 1) with { BlockedBecause = Pipeline.StillConflicts + ", 2 times" });
+        Assert.Null(rig.Tickets.Read("demo").Single().BlockedBecause);
+        rig.Merges.Answer = ConflictingAt("h0");
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        var item = ItemOf(rig, "a");
+        Assert.Equal((WorkItemStatus.Stopped, Pipeline.StillConflicts + ", 3 times"), (item.Status, item.StoppedBecause));
+        Assert.False(Pipeline.Retryable(item.StoppedBecause));
+        Assert.Null(rig.Claim());
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("its pull request was not merged: it has a conflict with its base branch", 0)]
+    [InlineData(Pipeline.StillConflicts, 1)]
+    [InlineData(Pipeline.StillConflicts + ", 2 times", 2)]
+    [InlineData(Pipeline.StillConflicts + ", 7 times", 7)]
+    [InlineData(Pipeline.StillConflicts + ", twice", 0)]
+    public void BEH_ORCH_19_the_resolve_tries_are_read_back_from_the_stop(string? because, int tries) =>
+        Assert.Equal(tries, Pipeline.ConflictTries(because));
 
     [Fact]
     public void BEH_ORCH_11_the_resolve_task_says_how_to_resolve_each_shared_kind_of_file()
