@@ -383,6 +383,29 @@ public sealed class CorpusWriter(ICorpusParser parser) : ICorpusWriter
     }
 
     /// <summary>
+    /// BEH-ORCH-15: writes the <c># kit:pipeline on|off</c> line after the file's last leading
+    /// <c># kit:</c> directive (else at the very top), removing every existing <c>kit:pipeline</c> line
+    /// first. Unlike promote, off is written too, to override a starting value of on. Asking for what
+    /// the file already says rewrites nothing.
+    /// </summary>
+    public IWriteResult SetPipeline(string text, bool on)
+    {
+        if (PipelineDirective.Read(text) == on && PipelineDirective.Lines(text.Split('\n')).Count() == 1)
+        {
+            return new WriteResult { Ok = true, Text = text };
+        }
+
+        var lines = text.Split('\n').ToList();
+        foreach (var i in PipelineDirective.Lines([.. lines]).Reverse())
+        {
+            lines.RemoveAt(i);
+        }
+
+        lines.Insert(HeaderAnchor(lines) + 1, PipelineDirective.Line(on));
+        return ValidatedEdit(text, string.Join('\n', lines));
+    }
+
+    /// <summary>
     /// BEH-CONFLICT-2: sets the file's <c># kit:conflicts</c> line to <c>ask</c> or <c>wait</c>, replacing the
     /// first and dropping the rest, else adding it after the leading directives. The default, <c>build</c>,
     /// is stored as no line, so it removes every one. Asking for what the file already says rewrites nothing.
@@ -409,6 +432,20 @@ public sealed class CorpusWriter(ICorpusParser parser) : ICorpusWriter
         }
 
         return SetChoiceLine(text, mode == DepthDirective.Behaviours, DepthDirective.Lines, DepthDirective.Line(mode));
+    }
+
+    /// <summary>
+    /// BEH-ORCH-13: sets the file's <c># kit:review</c> line to <c>daily</c>, <c>every-two-days</c> or <c>weekly</c>, as
+    /// <see cref="SetConflictMode"/> does for conflicts; the default, <c>off</c>, is no line.
+    /// </summary>
+    public IWriteResult SetReviewCadence(string text, string mode)
+    {
+        if (!ReviewDirective.Modes.Contains(mode))
+        {
+            return WriteResult.Refuse("bad-mode", $"cadence must be one of {string.Join(", ", ReviewDirective.Modes)}");
+        }
+
+        return SetChoiceLine(text, mode == ReviewDirective.Off, ReviewDirective.Lines, ReviewDirective.Line(mode));
     }
 
     /// <summary>

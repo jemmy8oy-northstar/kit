@@ -42,6 +42,18 @@ public class UserProjectsTests
         Assert.All(gh.Sent, s => Assert.Equal("Bearer ghs_user", s.Authorization));
     }
 
+    /// <summary>BEH-TICKET-9: a project migrated to the ticket boards keeps its .beh files, so its repo is still listed as a project.</summary>
+    [Fact]
+    public async Task BEH_TICKET_9_a_project_whose_repo_still_holds_its_beh_files_stays_listed_after_migration()
+    {
+        var gh = new Repos()
+            .Repo("ann-gh/snip-it", "main", "behaviours/snip-it.beh", "README.md");
+
+        var found = await Reader(gh).ProjectsAsync(42);
+
+        Assert.Equal(["behaviours/snip-it.beh"], Assert.Single(found).Corpus);
+    }
+
     /// <summary>BEH-USERS-2 (spec-moves-to-project-kit-dir): a repo whose default branch has a .kit/ holding a .beh file is a project, and its corpus is that file.</summary>
     [Fact]
     public async Task A_repo_whose_kit_dir_holds_a_beh_file_is_listed_as_a_project()
@@ -524,6 +536,9 @@ public class UserProjectsTests
             Assert.Equal(42, installation);
             return Fails is { } why ? throw new GitHubReadException(why) : Task.FromResult<IReadOnlyList<IUserProject>>([.. projects]);
         }
+
+        public Task<IReadOnlyList<ILovableRepo>> LovableReposAsync(long installation, string account, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ILovableRepo>>([]);
 
         /// <summary>BEH-WELCOME-1: each repo's files, by full name; a repo not here has none.</summary>
         public Dictionary<string, Dictionary<string, string>> Files { get; init; } = [];

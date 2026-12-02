@@ -14,4 +14,7 @@ public sealed class PipelineItemList : IPipelineItemList
 
     [JsonPropertyOrder(3)]
     public string? Paused { get; init; }
+
+    [JsonPropertyOrder(4)]
+    public required IRunnerStatus Runner { get; init; }
 }

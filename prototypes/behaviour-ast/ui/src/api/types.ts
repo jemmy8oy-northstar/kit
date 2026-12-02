@@ -67,6 +67,21 @@ export interface GitHubProject {
   corpus: string[]
 }
 
+/** BEH-LOVABLE-1: a repo in the user's own GitHub that Lovable's sync wrote to and that has no `.beh` file yet. */
+export interface LovableRepo {
+  fullName: string
+  /** The repo's page on GitHub. */
+  htmlUrl: string
+  pushedAt?: string
+}
+
+/** The body of `/api/github/lovable-repos`. */
+export interface LovableRepoList {
+  repos: LovableRepo[]
+  /** Present when GitHub could not be read: an empty list would read as "you have no Lovable app". */
+  gitHubError?: string
+}
+
 /** The body of `/api/projects`. */
 export interface ProjectListBody {
   projects: ProjectSummary[]
@@ -119,6 +134,11 @@ export interface ProjectSummary {
    */
   promote?: 'self'
   /**
+   * Whether Kit's agents work this project (BEH-ORCH-15): its primary file's `# kit:pipeline on|off`,
+   * else the starting value from KIT_PIPELINE_PROJECTS. `true` when on; absent, never false, when off.
+   */
+  pipeline?: boolean
+  /**
    * `"maintained"` when the project is kept going, not worked towards (BEH-NARR-2): its primary
    * file carries `# kit:goal maintained`. Absent, never false or null, otherwise.
    */
@@ -129,6 +149,8 @@ export interface ProjectSummary {
    * for the default, build anyway.
    */
   onConflict?: 'ask' | 'wait'
+  /** BEH-ORCH-13: how often a stronger model reviews this project's pipeline; absent when off. */
+  reviewCadence?: 'daily' | 'every-two-days' | 'weekly'
   /**
    * `"goals"` or `"architecture"` when the project says how involved its user is (BEH-ARCH-3): its
    * primary file carries `# kit:depth goals|architecture`. Absent, never null, for the default, behaviours.
@@ -138,6 +160,9 @@ export interface ProjectSummary {
 
 /** How involved the user chooses to be (BEH-ARCH-3). `behaviours` is the default and is no line. */
 export type DepthMode = 'goals' | 'behaviours' | 'architecture'
+
+/** How often a stronger model reviews a project's pipeline (BEH-ORCH-13); `off` is the default. */
+export type ReviewCadence = 'off' | 'daily' | 'every-two-days' | 'weekly'
 
 /** What the agent does when two specs conflict (BEH-CONFLICT-2). `build` is the default and is no line. */
 export type ConflictMode = 'build' | 'ask' | 'wait'
@@ -748,6 +773,15 @@ export interface PipelineItemList {
   items: PipelineItem[]
   /** BEH-ORCH-21: "Paused: usage limit, resumes 13:00Z" while no run starts for the usage limit. */
   paused?: string | null
+  /** BEH-ORCH-14: when the runner last asked for work, and how many queued runs wait for it. */
+  runner?: RunnerStatus
+}
+
+/** The runner pool's state on `GET /api/pipeline` (BEH-ORCH-14). */
+export interface RunnerStatus {
+  /** ISO 8601 UTC: the last ask for work since Kit started, even one answered with nothing; null before the first. */
+  lastClaim: string | null
+  waiting: number
 }
 
 /** One comment on a ticket (BEH-ORCH-16): a question, a block reason, or a reply. */
