@@ -1178,6 +1178,25 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_2_A_build_that_adds_a_second_flag_line_under_the_reviewed_one_is_reviewed()
+    {
+        // claude-code-bot#151, beh-users-7: implement added its own Flag line beside design's reviewed one. Read as one flag,
+        // its text changed, so the doubt it adds is reviewed rather than carried past the old Review line.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+        var text = Built("list-sorting", flag: "two cards may conflict")
+            .Replace("Flag: two cards may conflict\n", "Flag: only part is built (level: high)\nFlag: two cards may conflict\n")
+            .Replace("Cards:", "Review: revised — build the first card\nCards:");
+        Assert.Contains("Flag: only part is built (level: high)\nFlag: two cards may conflict\n", text);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text });
+
+        Assert.Empty(rig.Pulls.Asked);
+        var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Review, PipelineStage.Implement), (item.Stage, item.ReviewedStage));
+    }
+
+    [Fact]
     public void A_build_that_keeps_the_reviewed_flag_opens_its_pull_request_without_another_review()
     {
         // The other side of the seam: the flag the spec review already answered is not reviewed twice.
