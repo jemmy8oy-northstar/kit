@@ -3932,6 +3932,18 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_2_Design_implement_and_review_are_told_a_cited_note_may_not_be_on_their_branch_yet()
+    {
+        // claude-code-bot#151: his notes live on kit/hosted until he commits them, so a design run that looked for one on
+        // its branch stopped epic-work-left, and another flagged notes-show-triage-tag high, on that alone.
+        var bundle = ContextBundle.Parse(Specced("a", "unsure (level: high)")).Bundle!;
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, DesignStage.BuildTask("demo", "spec.beh", bundle));
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, ImplementStage.BuildTask("demo", bundle));
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, ReviewStage.BuildTask("demo", bundle));
+        Assert.Contains("not a reason to flag, escalate or stop", FlagLevels.NotesNotYetOnBranch);
+    }
+
+    [Fact]
     public void BEH_ORCH_12_build_resolve_fix_and_test_all_name_the_same_whole_suite_with_its_ci_steps()
     {
         // claude-code-bot#151: the build ran the test projects, the test run ran every CI step, and only the second ran the spec gate.
