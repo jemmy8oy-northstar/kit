@@ -1123,6 +1123,9 @@ public class PipelineTests
     [InlineData("the conflict-resolution run failed", true)]
     [InlineData("its pull request was not merged: it has a conflict with its base branch", true)]
     [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it", true)]
+    [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it, 2 times", true)]
+    // claude-code-bot#151: the third resolve run that changed nothing waits for him.
+    [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it, 3 times", false)]
     [InlineData("its pull request was not merged: its base kept moving and it conflicted again after 3 resolve runs", true)]
     [InlineData("its pull request was not merged: ci did not succeed (failure)", false)]
     [InlineData("Decision for a person: which sort order", false)]
@@ -3668,6 +3671,34 @@ public class PipelineTests
     }
 
     [Fact]
+    public async Task BEH_ORCH_19_a_resolve_that_changes_nothing_is_counted_across_restarts_and_the_third_waits_for_him()
+    {
+        // claude-code-bot#151: kit#889 had 23 resolve runs in six days, one per restart or usage-limit reset, and its head never moved.
+        using var rig = ResolveRig(null, BuiltSeed("a", 1) with { BlockedBecause = Pipeline.StillConflicts + ", 2 times" });
+        Assert.Null(rig.Tickets.Read("demo").Single().BlockedBecause);
+        rig.Merges.Answer = ConflictingAt("h0");
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        var item = ItemOf(rig, "a");
+        Assert.Equal((WorkItemStatus.Stopped, Pipeline.StillConflicts + ", 3 times"), (item.Status, item.StoppedBecause));
+        Assert.False(Pipeline.Retryable(item.StoppedBecause));
+        Assert.Null(rig.Claim());
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("its pull request was not merged: it has a conflict with its base branch", 0)]
+    [InlineData(Pipeline.StillConflicts, 1)]
+    [InlineData(Pipeline.StillConflicts + ", 2 times", 2)]
+    [InlineData(Pipeline.StillConflicts + ", 7 times", 7)]
+    [InlineData(Pipeline.StillConflicts + ", twice", 0)]
+    public void BEH_ORCH_19_the_resolve_tries_are_read_back_from_the_stop(string? because, int tries) =>
+        Assert.Equal(tries, Pipeline.ConflictTries(because));
+
+    [Fact]
     public void BEH_ORCH_11_the_resolve_task_says_how_to_resolve_each_shared_kind_of_file()
     {
         var task = ResolveStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!, "dev");
@@ -3929,6 +3960,18 @@ public class PipelineTests
         Assert.Contains(ImplementStage.Reachable, task);
         Assert.Contains("A function that only its test calls is not built", task);
         Assert.Contains("add a Flag saying so and write no code for it", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_2_Design_implement_and_review_are_told_a_cited_note_may_not_be_on_their_branch_yet()
+    {
+        // claude-code-bot#151: his notes live on kit/hosted until he commits them, so a design run that looked for one on
+        // its branch stopped epic-work-left, and another flagged notes-show-triage-tag high, on that alone.
+        var bundle = ContextBundle.Parse(Specced("a", "unsure (level: high)")).Bundle!;
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, DesignStage.BuildTask("demo", "spec.beh", bundle));
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, ImplementStage.BuildTask("demo", bundle));
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, ReviewStage.BuildTask("demo", bundle));
+        Assert.Contains("not a reason to flag, escalate or stop", FlagLevels.NotesNotYetOnBranch);
     }
 
     [Fact]

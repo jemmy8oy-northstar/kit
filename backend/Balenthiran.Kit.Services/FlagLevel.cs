@@ -36,4 +36,12 @@ public static class FlagLevels
 
     /// <summary>The sentence every stage's flag instruction ends with, saying what each level means.</summary>
     public const string Guidance = "End the reason with \"(level: low)\" if you are unsure of a wording or which card a note belongs to, or \"(level: high)\" if you are unsure what the owner wants or the change touches how Kit stores or shows his work.";
+
+    /// <summary>
+    /// Said to every stage that reads the repo after triage (design, implement, review). His notes are committed to the
+    /// edits branch (<c>kit/hosted</c> when deployed) and reach <c>dev</c> only when he commits them, so a note a bundle
+    /// cites is often missing from the notes file on the run's branch. Three tickets were flagged high or stopped on
+    /// that alone (epic-work-left, notes-show-triage-tag, project-page-tabs-and-overview, 2026-11-28 to 12-01).
+    /// </summary>
+    public const string NotesNotYetOnBranch = "His notes reach this repo only when he commits them, so a note the bundle cites may be missing from the notes file on your branch: the bundle's wording of it is the note. A cited note missing from a file is not a reason to flag, escalate or stop.";
 }
