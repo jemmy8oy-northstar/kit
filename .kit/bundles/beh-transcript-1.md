@@ -1,6 +1,7 @@
 # His Chat transcripts are saved to a dedicated volume, outside the repo, and never for other users
 Work-item: beh-transcript-1
 Flag: his two contract lines are open questions ("Does the chat get logged...", "Do you think it would be good...") and the card's storing of chat transcripts on a volume touches how Kit stores his work; the card's assumption is the only decision recorded so far (level: high)
+Review: escalated — his contracts are questions, not decisions: he must say whether to provision a dedicated volume for his chat transcripts (new storage, may cost money) and confirm only his own chats are kept. Silence: build the transcript writer against a configured volume path that no-ops when unset or unmounted, provision no volume, and save nothing for other users or testers.
 Cards:
 - BEH-TRANSCRIPT-1
 Notes:
