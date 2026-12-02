@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Balenthiran.Kit.Services;
@@ -377,9 +378,16 @@ public sealed class ClaimerSidecarTests : IDisposable
         lock (_seen) Assert.Contains(_seen, s => s.Path.EndsWith("/finished") && s.Key == "run-tok-1");
     }
 
+    /// <summary>
+    /// Sends the signal by the kill(2) call, not the kill binary: Kit's runner image (node:22-bookworm-slim) has no
+    /// procps, so a test that ran /bin/kill failed only there, and Kit's own test runs went red on it (claude-code-bot#151).
+    /// </summary>
     private void Kill(string signal)
     {
-        using var k = Process.Start(new ProcessStartInfo("kill", ["-" + signal, _claimer!.Id.ToString()]))!;
-        k.WaitForExit();
+        var number = signal switch { "SIGTERM" => 15, "SIGINT" => 2, "SIGKILL" => 9, _ => throw new ArgumentOutOfRangeException(nameof(signal)) };
+        Assert.Equal(0, SysKill(_claimer!.Id, number));
     }
+
+    [DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+    private static extern int SysKill(int pid, int sig);
 }

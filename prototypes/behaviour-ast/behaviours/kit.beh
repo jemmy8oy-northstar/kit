@@ -9,9 +9,9 @@
 #   BEH-HEALTH-1: where this app's tests live. Hosted Kit reads them from there to count
 #   coverage; no line, no number — and the page says why.
 # kit:promote self
-#   No "kit:test" line for now (claude-code-bot#151): scripts/test-suite.sh passes in a cold, no-ICU rehearsal but
-#   exited non-zero after ~4 min in the runner on both of its first runs (2026-12-02 13:37Z, 14:01Z), and the runner
-#   keeps no log Kit can read. The line returns once the runner's log names the cause.
+# kit:test [ -f scripts/test-suite.sh ] || { mkdir -p scripts && git show origin/dev:scripts/test-suite.sh > scripts/test-suite.sh; } && bash scripts/test-suite.sh
+#   BEH-ORCH-18 slice 2: a test run of Kit runs this command at the branch's commit, no model call. Exit 0 passes.
+#   A branch cut before the script existed borrows dev's copy (the runner's checkout is a full clone).
 # kit:silence 24
 #   BEH-TICKET-10 (kit#932): a blocked ticket's default is acted on after 24h with no reply. Delete the line to turn it off.
 # kit:switch FEAT-PROJECTS testers on
