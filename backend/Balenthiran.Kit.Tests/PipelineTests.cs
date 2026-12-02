@@ -1178,6 +1178,25 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_2_A_build_that_adds_a_second_flag_line_under_the_reviewed_one_is_reviewed()
+    {
+        // claude-code-bot#151, beh-users-7: implement added its own Flag line beside design's reviewed one. Read as one flag,
+        // its text changed, so the doubt it adds is reviewed rather than carried past the old Review line.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+        var text = Built("list-sorting", flag: "two cards may conflict")
+            .Replace("Flag: two cards may conflict\n", "Flag: only part is built (level: high)\nFlag: two cards may conflict\n")
+            .Replace("Cards:", "Review: revised — build the first card\nCards:");
+        Assert.Contains("Flag: only part is built (level: high)\nFlag: two cards may conflict\n", text);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text });
+
+        Assert.Empty(rig.Pulls.Asked);
+        var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Review, PipelineStage.Implement), (item.Stage, item.ReviewedStage));
+    }
+
+    [Fact]
     public void A_build_that_keeps_the_reviewed_flag_opens_its_pull_request_without_another_review()
     {
         // The other side of the seam: the flag the spec review already answered is not reviewed twice.
@@ -3999,6 +4018,15 @@ public class PipelineTests
         Assert.Contains(ImplementStage.Reachable, task);
         Assert.Contains("A function that only its test calls is not built", task);
         Assert.Contains("add a Flag saying so and write no code for it", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_to_write_the_built_line_even_when_nothing_was_built()
+    {
+        // claude-code-bot#151: beh-users-13's run built nothing, flagged why, wrote no Built line, and was stopped for it.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.BuiltNothing, task);
+        Assert.Contains("\"- nothing: <one-line reason>\"", task);
     }
 
     [Fact]
