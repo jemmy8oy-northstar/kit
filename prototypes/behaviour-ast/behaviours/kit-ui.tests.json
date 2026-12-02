@@ -1052,11 +1052,16 @@
     { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_client_stops_reading_after_its_rounds_and_an_action_ends_the_turn_at_once" }
   ],
   "BEH-ORCH-1": [
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_1_A_card_id_with_a_note_in_brackets_reads_as_the_id" },
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_1_A_card_with_a_note_not_in_trailing_brackets_is_still_refused" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_1_An_agent_that_ran_out_of_turns_but_exited_0_fails_the_run_at_the_turns_step" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_1_Any_other_error_result_that_exited_0_fails_the_run_at_the_result_step" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_1_A_success_result_is_not_mistaken_for_an_error" }
   ],
   "BEH-ORCH-2": [
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_Several_flag_lines_are_one_flag_at_the_highest_level" },
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_Two_low_flags_stay_low_and_an_unlevelled_one_makes_them_high" },
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_An_empty_flag_among_several_is_still_refused" },
     { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_A_flag_with_its_reason_survives_the_round_trip" },
     { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_A_flag_without_a_reason_is_refused" },
     { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_A_review_survives_the_round_trip_straight_after_the_flag" },
