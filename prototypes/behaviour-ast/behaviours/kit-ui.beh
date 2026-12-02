@@ -2241,7 +2241,7 @@ behaviour BEH-NOTIFY-1 "A notifications page lists the agent's messages, newest 
   contract his call on claude-code-bot#118: Telegram goes, so this feed carries everything Telegram carried: wakes, sleeps, pull requests raised, blockers and session summaries
   contract my assumption: the agent appends each message as one line of notifications.jsonl on the agent/notifications branch of its own repo, claude-code-bot, which is private, so the feed is not published the way a branch of this public repo would be
   contract my assumption: Kit reads that file with its own GitHub App, so it needs no new secret, account or write route; the agent never writes to Kit
-  contract my assumption: each entry shows when, a kind (wake, sleep, pr, blocker, done or note) and the message, the newest 50, and the page is reached from the navbar as Notifications
+  contract my assumption: each entry shows when, a kind (wake, sleep, pr, blocker, done or note) and the message, the newest 50, and the page is reached from the menu as Notifications, listed for the operator only (BEH-NAV-5, kit.beh)
   contract a feed Kit cannot read is shown as unreadable with GitHub's reason, never as an empty feed
   contract my assumption: like his private projects (BEH-GATE-H1), the feed is served only to a signed-in session, because it comes from a private repo; another user's feed is empty (BEH-USERS-8)
   contract my assumption: KIT_AGENT_FEED names the file as owner/repo@branch:path, and Kit reads it again when the page asks and the last read is older than KIT_PROJECTS_POLL
@@ -2352,7 +2352,7 @@ behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views
   then sees region:KitNav
   contract his note (kit.notes.md#2026-11-15-1247): "Kit projects are separated just like GitHub repos. You have to navigate to the project to see the views for a r project. There is also a global board and a global settings."
   contract his note (kit.notes.md#2026-11-15-1300): splitting out the projects is his top priority, together with BEH-USERS-12
-  contract my assumption: the global header keeps the epic board, the ticket board, Projects and Settings (BEH-NAV-4, kit.beh). Opening a project shows that project's own row of views (its spec, notes, chat, runs, health and its own settings), and every link in that row stays inside the project
+  contract my assumption: the global top bar holds only the Inbox and a menu button, and the menu lists the epic board, the ticket board, Projects, Settings and the rest (BEH-NAV-4, kit.beh). Opening a project shows that project's own row of views (its spec, notes, chat, runs, health and its own settings), and every link in that row stays inside the project
   contract my assumption: the global board still shows every project's cards, each labelled with its project, and a project's own board view is the same board filtered to it
 
 behaviour BEH-BOARD-19 "On a wide screen the board uses the width of the window, and no column is narrower than a card can read"

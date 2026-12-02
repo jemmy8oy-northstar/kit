@@ -1,6 +1,6 @@
 # Top bar shows the Inbox and a menu, not a row of buttons
 Work-item: top-bar-inbox-and-menu
-Flag: overrides the built top bar of BEH-NAV-4, which is under an open review request, and adds Notifications to the menu for him alone (level: high)
+Flag: overrides the built top bar of BEH-NAV-4, which is under an open review request, and adds Notifications to the menu for him alone; BEH-NAV-5 says another signed-in user is refused the Notifications page while BEH-NOTIFY-1 says their feed is empty, and the menu list here omits Activity, Health and Chat, which are still global pages (level: high)
 Cards:
 - BEH-NAV-4
 - BEH-NAV-5
@@ -18,4 +18,12 @@ Ideas and Principles stay reachable from the menu.
 Not in this bundle: the project tab row (its own bundle, project-tabs-and-projects-list).
 kit-ui.beh still says the old header in BEH-NAV-1 to BEH-NAV-3 and BEH-NOTIFY-1 ("reached from the navbar"); reconcile them to "reached from the menu" in this bundle, not in kit.beh.
 Old refs kit.notes.md#2026-11-28-0938Z and 0940Z are not in kit.notes.md; the 23:04Z and 23:05Z notes are the current asks. Principles (0940Z) is a question: keep the page until he answers.
-Test plan: on the board, the top bar's direct links are only the Inbox and a menu button; the menu opens and lists every global page; Notifications appears in it only for him; under a project the tab row is unchanged; at 390px the header is one line.
+Test plan:
+- BEH-NAV-4: on the board, the top bar's direct links are only the Inbox and a menu button, with no Epics, Tickets, Projects or Settings button in the bar
+- BEH-NAV-4: the menu button opens the menu, and the menu lists Epics, All Tickets, Projects, Settings, Ideas and Principles, each linking to its own page
+- BEH-NAV-4: on a wide screen the menu opens as a dropdown from its button, and on a phone at 390px it opens as a full panel listing the same pages
+- BEH-NAV-4: under a project the project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) is unchanged and sits beneath the top bar, and the menu does not replace it
+- BEH-NAV-4: at 390px the header holds the title, the Inbox and the menu button on one line
+- BEH-NAV-5: the operator sees a Notifications entry in the menu, and it opens the notifications page
+- BEH-NAV-5: a signed-in user who is not the operator sees no Notifications entry in the menu, and is shown no operator feed
+- BEH-NAV-5: Notifications is not a button in the top bar for any user
