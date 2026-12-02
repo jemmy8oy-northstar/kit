@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
 using Balenthiran.Kit.Database;
 using Balenthiran.Kit.Services;
@@ -149,18 +150,28 @@ public class RunnerScriptTests
 
     // ── pool.sh ──────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// The pool runs as either program (BEH-ORCH-7, slice 2): pool.sh under bash, or the C# one, which is a reference
+    /// of this project and so sits beside the test assembly. Both face every pool case below, against the same fake
+    /// claimer over HTTP, so what is compared is what each does, not how it is written.
+    /// </summary>
+    public static TheoryData<string> Impls => ["bash", "csharp"];
+
     [Theory]
-    [InlineData(15)]
-    [InlineData(100)]
-    [InlineData(null)]
-    public void BEH_ORCH_5_The_pool_gives_a_run_the_claims_turn_limit_and_none_when_the_claim_has_none(int? maxTurns)
+    [InlineData("bash", 15)]
+    [InlineData("bash", 100)]
+    [InlineData("bash", null)]
+    [InlineData("csharp", 15)]
+    [InlineData("csharp", 100)]
+    [InlineData("csharp", null)]
+    public void BEH_ORCH_5_The_pool_gives_a_run_the_claims_turn_limit_and_none_when_the_claim_has_none(string impl, int? maxTurns)
     {
         using var rig = new Rig();
         // The claim body is what the server itself writes for this PoolClaim, not typed by hand.
         var claim = new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", maxTurns);
         rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var seen = rig.KitRunEnv();
@@ -175,16 +186,18 @@ public class RunnerScriptTests
     }
 
     [Theory]
-    [InlineData(1800)]
-    [InlineData(null)]
-    public void BEH_ORCH_17_The_pool_gives_a_run_the_claims_time_limit_and_none_when_the_claim_has_none(int? maxSeconds)
+    [InlineData("bash", 1800)]
+    [InlineData("bash", null)]
+    [InlineData("csharp", 1800)]
+    [InlineData("csharp", null)]
+    public void BEH_ORCH_17_The_pool_gives_a_run_the_claims_time_limit_and_none_when_the_claim_has_none(string impl, int? maxSeconds)
     {
         using var rig = new Rig();
         // The claim body is what the server itself writes for this PoolClaim, not typed by hand.
         var claim = new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", 15, "test", maxSeconds);
         rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var seen = rig.KitRunEnv();
@@ -199,13 +212,13 @@ public class RunnerScriptTests
         }
     }
 
-    [Fact]
-    public void A_subscription_run_is_reported_finished_with_its_usage_and_never_sees_the_pool_token()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_subscription_run_is_reported_finished_with_its_usage_and_never_sees_the_pool_token(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: true);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var reports = rig.Finished();
@@ -221,13 +234,13 @@ public class RunnerScriptTests
         Assert.True(seen.ContainsKey("KIT_USAGE_FILE"));
     }
 
-    [Fact]
-    public void When_Kit_refuses_a_report_that_carries_usage_it_is_sent_again_without_it()
+    [Theory, MemberData(nameof(Impls))]
+    public void When_Kit_refuses_a_report_that_carries_usage_it_is_sent_again_without_it(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([400, 200], writesUsage: true);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var reports = rig.Finished();
@@ -237,52 +250,216 @@ public class RunnerScriptTests
         Assert.Contains("Kit answered 400 to r1's report, sending less", r.Stderr);
     }
 
-    [Fact]
-    public void A_run_that_wrote_no_usage_is_reported_finished_exactly_once_and_plain()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_run_that_wrote_no_usage_is_reported_finished_exactly_once_and_plain(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: false);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"finished\"}"], rig.Finished());
     }
 
-    [Fact]
-    public void A_failed_run_reports_the_step_and_exit_code_its_runner_wrote()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_failed_run_reports_the_step_and_exit_code_its_runner_wrote(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: false, runExit: 128, writesFailure: "clone exit 128");
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"failed\",\"failure\":\"clone exit 128\"}"], rig.Finished());
     }
 
-    [Fact]
-    public void A_failed_run_that_wrote_no_failure_is_reported_as_the_run_failing_with_its_status()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_failed_run_that_wrote_no_failure_is_reported_as_the_run_failing_with_its_status(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: false, runExit: 3);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"failed\",\"failure\":\"run exit 3\"}"], rig.Finished());
     }
 
-    [Fact]
-    public void A_refused_failed_report_is_sent_again_as_the_status_alone()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_refused_failed_report_is_sent_again_as_the_status_alone(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([400, 200], writesUsage: false, runExit: 3);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"failed\",\"failure\":\"run exit 3\"}", "{\"status\":\"failed\"}"], rig.Finished());
+    }
+
+    // Behaviours pool.sh has always had and no test held, added with the C# port so both programs answer to them.
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_report_Kit_never_accepts_is_tried_three_ways_and_then_named_as_not_reported(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([500, 500, 500], writesUsage: true, BundlesJson);
+
+        var r = rig.Pool(impl);
+
+        // Ending the run matters more than counting it, so a lost report is not a failure of the pool itself.
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Equal(3, rig.Finished().Length);
+        Assert.Contains("could not report r1 to Kit (500)", r.Stderr);
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_claim_that_is_not_a_200_or_a_204_is_asked_for_again_after_a_pause(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, nextFirst: [409, 502]);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Contains("claim answered 409, retrying in 10s", r.Stderr);
+        Assert.Contains("claim answered 502, retrying in 10s", r.Stderr);
+        Assert.Equal(["POST /next", "POST /next", "POST /next", "POST /finished"], rig.Claimer!.Requests());
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void Nothing_queued_is_asked_again_at_once_and_does_not_use_up_a_run(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, nextFirst: [204, 204]);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.DoesNotContain("retrying", r.Stderr);
+        Assert.Equal(["POST /next", "POST /next", "POST /next", "POST /finished"], rig.Claimer!.Requests());
+    }
+
+    /// <summary>
+    /// The C# claimer listens with HttpListener, which answers 411 to a POST with no Content-Length, and curl sends none
+    /// for a bare --request POST. Each pool must send a length on every request, so either claimer serves either pool
+    /// (claude-code-bot#151, found porting the pool: the slice-1 claimer would have refused pool.sh outright).
+    /// </summary>
+    [Theory, MemberData(nameof(Impls))]
+    public void Every_request_to_the_claimer_carries_a_length_so_the_csharp_claimer_accepts_it(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, nextFirst: [204]);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Equal(["POST /next", "POST /next", "POST /finished"], rig.Claimer!.Requests());
+        Assert.Equal(0, rig.Claimer.Unlengthed);
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void An_unreachable_claimer_is_the_same_as_any_other_refusal(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false);
+        // A port nothing listens on: the connection is refused, which curl reports as 000.
+        var refused = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        refused.Start();
+        var port = ((IPEndPoint)refused.LocalEndpoint).Port;
+        refused.Stop();
+
+        var r = rig.PoolFor(impl, TimeSpan.FromSeconds(1.5), env => env["KIT_CLAIMER_URL"] = $"http://127.0.0.1:{port}");
+
+        Assert.Contains("claim answered 000, retrying in 10s", r.Stderr);
+        Assert.False(File.Exists(Path.Combine(rig.Rec, "kit-run.env")), "a pool that cannot reach its claimer has nothing to run");
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_pool_told_to_do_no_runs_exits_at_once_without_asking_for_one(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false);
+
+        var r = rig.Pool(impl, env => env["KIT_RUNS_PER_CONTAINER"] = "0");
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Empty(rig.Claimer!.Requests());
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_claim_that_cannot_be_read_is_retried_and_does_not_use_up_a_run(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, claimJson: "this is not json");
+
+        // The fake answers the unreadable claim for ever, so give the pool one second to ask twice and then end it.
+        var r = rig.PoolFor(impl, TimeSpan.FromSeconds(2));
+
+        Assert.Contains("could not read the claim, retrying in 10s", r.Stderr);
+        Assert.False(File.Exists(Path.Combine(rig.Rec, "kit-run.env")), "no run may start from a claim nobody could read");
+        Assert.Empty(rig.Finished());
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_pool_with_no_Kit_url_or_a_runs_count_that_is_not_a_number_refuses_to_start(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false);
+
+        var noUrl = rig.Pool(impl, env => env.Remove("KIT_URL"));
+        var badCount = rig.Pool(impl, env => env["KIT_RUNS_PER_CONTAINER"] = "twenty");
+
+        Assert.Equal(1, noUrl.Status);
+        Assert.Contains("KIT_URL is required", noUrl.Stderr);
+        Assert.Equal(64, badCount.Status);
+        Assert.Contains("KIT_RUNS_PER_CONTAINER must be a whole number", badCount.Stderr);
+        Assert.Empty(rig.Claimer!.Requests());
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void The_scratch_disks_are_emptied_after_a_run_but_the_disks_themselves_stay(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, leavesFiles: true);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.True(File.Exists(Path.Combine(rig.Rec, "kit-run.env")));
+        Assert.True(Directory.Exists(rig.Work) && Directory.Exists(rig.Home));
+        Assert.Empty(Directory.GetFileSystemEntries(rig.Work));
+        Assert.Empty(Directory.GetFileSystemEntries(rig.Home));
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_run_is_given_its_claim_the_usage_and_failure_files_and_runs_the_one_command(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false);
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        var seen = rig.KitRunEnv();
+        Assert.Equal("http://kit.test/kit", seen["KIT_URL"]);
+        foreach (var name in new[] { "KIT_USAGE_FILE", "KIT_FAILURE_FILE", "KIT_BUNDLES_FILE", "KIT_COST_FILE" })
+            Assert.True(seen[name].EndsWith(name switch { "KIT_USAGE_FILE" => "usage.json", "KIT_FAILURE_FILE" => "failure.txt", "KIT_BUNDLES_FILE" => "bundles.json", _ => "cost.json" }, StringComparison.Ordinal), name);
+        Assert.Contains("kit-pool: running r1 on o/r", r.Stdout);
+        Assert.Contains("kit-pool: r1 finished (exit 0)", r.Stdout);
+    }
+
+    [Theory, MemberData(nameof(Impls))]
+    public void A_failure_reason_with_awkward_characters_reaches_Kit_as_the_runner_wrote_it(string impl)
+    {
+        using var rig = new Rig();
+        rig.PoolStubs([200], writesUsage: false, runExit: 2, writesFailure: "café <b> & q exit 2");
+
+        var r = rig.Pool(impl);
+
+        Assert.True(r.Status == 0, r.Stderr);
+        Assert.Equal(["{\"status\":\"failed\",\"failure\":\"café <b> & q exit 2\"}"], rig.Finished());
     }
 
     // ── entrypoint.sh: where a failed run stopped ─────────────────────────────────────────────
@@ -677,37 +854,37 @@ public class RunnerScriptTests
         Assert.False(File.Exists(cost));
     }
 
-    [Fact]
-    public void BEH_COST_1_the_pool_reports_the_run_cost_with_its_usage_and_bundles()
+    [Theory, MemberData(nameof(Impls))]
+    public void BEH_COST_1_the_pool_reports_the_run_cost_with_its_usage_and_bundles(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: true, writesCost: "0.42");
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"finished\",\"usage\":" + UsageJson + ",\"costUsd\":0.42}"], rig.Finished());
     }
 
-    [Fact]
-    public void A_run_with_usage_and_bundles_sends_one_report_carrying_both()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_run_with_usage_and_bundles_sends_one_report_carrying_both(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([200], writesUsage: true, BundlesJson);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"finished\",\"usage\":" + UsageJson + ",\"bundles\":" + BundlesJson + "}"], rig.Finished());
     }
 
-    [Fact]
-    public void A_refused_report_is_sent_again_without_usage_but_with_bundles_and_then_with_the_status_alone()
+    [Theory, MemberData(nameof(Impls))]
+    public void A_refused_report_is_sent_again_without_usage_but_with_bundles_and_then_with_the_status_alone(string impl)
     {
         using var rig = new Rig();
         rig.PoolStubs([400, 400, 200], writesUsage: true, BundlesJson);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(
@@ -718,14 +895,14 @@ public class RunnerScriptTests
         ], rig.Finished());
     }
 
-    [Fact]
-    public void Bundles_without_usage_refused_once_are_followed_by_the_status_alone_not_by_the_same_body_twice()
+    [Theory, MemberData(nameof(Impls))]
+    public void Bundles_without_usage_refused_once_are_followed_by_the_status_alone_not_by_the_same_body_twice(string impl)
     {
         // body.2 would equal body.1 (there is no usage to drop), so it is skipped.
         using var rig = new Rig();
         rig.PoolStubs([400, 200], writesUsage: false, BundlesJson);
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         Assert.Equal(["{\"status\":\"finished\",\"bundles\":" + BundlesJson + "}", "{\"status\":\"finished\"}"], rig.Finished());
@@ -963,15 +1140,17 @@ public class RunnerScriptTests
     }
 
     [Theory]
-    [InlineData("test")]
-    [InlineData(null)]
-    public void BEH_ORCH_12_The_pool_gives_a_run_its_stage_only_when_the_claim_has_one(string? stage)
+    [InlineData("bash", "test")]
+    [InlineData("bash", null)]
+    [InlineData("csharp", "test")]
+    [InlineData("csharp", null)]
+    public void BEH_ORCH_12_The_pool_gives_a_run_its_stage_only_when_the_claim_has_one(string impl, string? stage)
     {
         using var rig = new Rig();
         var claim = new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", null, stage);
         rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var seen = rig.KitRunEnv();
@@ -1151,9 +1330,11 @@ public class RunnerScriptTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void BEH_ORCH_18_The_pool_gives_a_run_the_claims_test_command_branch_and_commit_only_when_it_has_them(bool has)
+    [InlineData("bash", true)]
+    [InlineData("bash", false)]
+    [InlineData("csharp", true)]
+    [InlineData("csharp", false)]
+    public void BEH_ORCH_18_The_pool_gives_a_run_the_claims_test_command_branch_and_commit_only_when_it_has_them(string impl, bool has)
     {
         using var rig = new Rig();
         var sha = new string('c', 40);
@@ -1162,7 +1343,7 @@ public class RunnerScriptTests
             : new PoolClaim("r1", "tok", "o/r", "t", "", "sonnet", null, "test");
         rig.PoolStubs([200], writesUsage: false, claimJson: JsonSerializer.Serialize(claim, new EngineJsonSerialiser().Options));
 
-        var r = rig.Pool();
+        var r = rig.Pool(impl);
 
         Assert.True(r.Status == 0, r.Stderr);
         var seen = rig.KitRunEnv();
@@ -1196,7 +1377,11 @@ public class RunnerScriptTests
             foreach (var d in new[] { Bin, Work, Home, Rec }) Directory.CreateDirectory(d);
         }
 
-        public void Dispose() => Directory.Delete(Root, recursive: true);
+        public void Dispose()
+        {
+            Claimer?.Dispose();
+            Directory.Delete(Root, recursive: true);
+        }
 
         private string Path_ => Bin + ":" + Environment.GetEnvironmentVariable("PATH");
 
@@ -1249,11 +1434,14 @@ public class RunnerScriptTests
         /// <paramref name="answers"/> is what Kit says to the 1st, 2nd, ... finished report (the last repeats).
         /// The body is read from the <c>@file</c> given to <c>--data-binary</c>, as curl would send it.
         /// </summary>
-        public void PoolStubs(int[] answers, bool writesUsage, string? bundlesJson = null, int runExit = 0, string? writesFailure = null, string? claimJson = null, string? writesCost = null)
+        public void PoolStubs(int[] answers, bool writesUsage, string? bundlesJson = null, int runExit = 0, string? writesFailure = null, string? claimJson = null, string? writesCost = null, int[]? nextFirst = null, bool leavesFiles = false)
         {
             Executable(System.IO.Path.Combine(Bin, "kit-run"),
                 "#!/bin/sh",
                 "env > '" + System.IO.Path.Combine(Rec, "kit-run.env") + "'",
+                leavesFiles
+                    ? "mkdir -p \"$KIT_WORK_DIR/deep/er\" \"$KIT_HOME_DIR/.cache\"; echo x > \"$KIT_WORK_DIR/a.txt\"; echo x > \"$KIT_WORK_DIR/deep/er/b.txt\"; echo x > \"$KIT_HOME_DIR/.cache/c\"; echo x > \"$KIT_HOME_DIR/.hidden\""
+                    : "true",
                 writesUsage
                     ? "printf '%s' '{\"input_tokens\":1,\"output_tokens\":2,\"cache_creation_input_tokens\":3,\"cache_read_input_tokens\":4}' > \"$KIT_USAGE_FILE\""
                     : "true",
@@ -1261,36 +1449,13 @@ public class RunnerScriptTests
                 bundlesJson is null ? "true" : "printf '%s' '" + bundlesJson + "' > \"$KIT_BUNDLES_FILE\"",
                 writesFailure is null ? "true" : "printf '%s\\n' '" + writesFailure + "' > \"$KIT_FAILURE_FILE\"",
                 "exit " + runExit);
-            var counter = System.IO.Path.Combine(Rec, "finished.count");
-            var cases = answers.Select((a, i) => "      " + (i + 1) + ") printf " + a + ";;").ToList();
-            cases.Add("      *) printf " + answers[^1] + ";;");
-            // Args: the URL is the last one; --output and --data-binary take a value; --config reads stdin.
-            Executable(System.IO.Path.Combine(Bin, "curl"),
-                ["#!/bin/sh",
-                "out=; data=; url=",
-                "while [ $# -gt 0 ]; do",
-                "  case \"$1\" in",
-                "    --config) cat > /dev/null; shift;;",
-                "    --output) out=\"$2\"; shift;;",
-                "    --data-binary) data=\"$(cat \"${2#@}\")\"; shift;;",
-                "    *) url=\"$1\";;",
-                "  esac",
-                "  shift",
-                "done",
-                "case \"$url\" in",
-                "  */next)",
-                "    printf '%s' '" + (claimJson ?? "{\"id\":\"r1\",\"token\":\"tok\",\"repo\":\"o/r\",\"task\":\"t\",\"baseBranch\":\"\",\"model\":\"sonnet\"}") + "' > \"$out\"",
-                "    printf 200;;",
-                "  */finished)",
-                "    printf '%s\\n' \"$data\" >> '" + System.IO.Path.Combine(Rec, "finished.log") + "'",
-                "    n=$(cat '" + counter + "' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '" + counter + "'",
-                "    case $n in",
-                .. cases,
-                "    esac;;",
-                "  *) printf 404;;",
-                "esac",
-                "exit 0"]);
+            // The claimer sidecar is a real HTTP listener, not a curl stub: the C# pool (BEH-ORCH-7) does not shell out
+            // to curl, so the only thing both programs can be held to is what arrives over the wire.
+            Claimer = new FakeClaimer(nextFirst ?? [], claimJson ?? "{\"id\":\"r1\",\"token\":\"tok\",\"repo\":\"o/r\",\"task\":\"t\",\"baseBranch\":\"\",\"model\":\"sonnet\"}", answers);
         }
+
+        /// <summary>The claimer the pool talks to; made by <see cref="PoolStubs"/>.</summary>
+        public FakeClaimer? Claimer { get; private set; }
 
         /// <summary>
         /// A claude stub that, from inside the clone, runs <paramref name="setup"/> (shell) to leave work branches
@@ -1344,26 +1509,61 @@ public class RunnerScriptTests
                 .Select(e => (e.GetProperty("slug").GetString()!, e.GetProperty("text").GetString())).ToList();
         }
 
-        public Ran Pool() => Run("bash", [System.IO.Path.Combine(RepoLayout.Root, "runner", "pool.sh")], new()
+        /// <summary>Runs the pool to its end, as <paramref name="impl"/> ("bash" is pool.sh, "csharp" the C# program).</summary>
+        public Ran Pool(string impl, Action<Dictionary<string, string>>? tweak = null)
         {
-            ["PATH"] = Path_,
-            ["HOME"] = Home,
-            ["KIT_URL"] = "http://kit.test/kit",
-            // No pool token: the runner container does not have one (kit#701); the sidecar does.
-            ["KIT_CLAIMER_URL"] = "http://claimer.test",
-            ["KIT_RUNS_PER_CONTAINER"] = "1",
-            ["KIT_RUN_BIN"] = System.IO.Path.Combine(Bin, "kit-run"),
-            // The loop deletes the contents of these; they must never default to /work or /home/runner.
-            ["KIT_WORK_DIR"] = Work,
-            ["KIT_HOME_DIR"] = Home,
-        });
+            var (file, args, env) = PoolCommand(impl, tweak);
+            return Run(file, args, env);
+        }
+
+        /// <summary>Runs the pool for a while and stops it, for a loop that has no end of its own (a claim that never comes good).</summary>
+        public Ran PoolFor(string impl, TimeSpan howLong, Action<Dictionary<string, string>>? tweak = null)
+        {
+            var (file, args, env) = PoolCommand(impl, tweak);
+            var psi = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
+            foreach (var a in args) psi.ArgumentList.Add(a);
+            psi.Environment.Clear();
+            foreach (var (k, v) in env) psi.Environment[k] = v;
+            using var p = Process.Start(psi)!;
+            p.StandardInput.Close();
+            var stderr = p.StandardError.ReadToEndAsync();
+            var stdout = p.StandardOutput.ReadToEndAsync();
+            if (!p.WaitForExit(howLong)) p.Kill(entireProcessTree: true);
+            p.WaitForExit();
+            return new Ran(p.ExitCode, stdout.Result, stderr.Result);
+        }
+
+        private (string File, string[] Args, Dictionary<string, string> Env) PoolCommand(string impl, Action<Dictionary<string, string>>? tweak)
+        {
+            var env = new Dictionary<string, string>
+            {
+                ["PATH"] = Path_,
+                ["HOME"] = Home,
+                ["KIT_URL"] = "http://kit.test/kit",
+                // No pool token: the runner container does not have one (kit#701); the sidecar does.
+                ["KIT_CLAIMER_URL"] = Claimer!.Url,
+                ["KIT_RUNS_PER_CONTAINER"] = "1",
+                // pool.sh waits ten seconds after a refusal; a test cannot (the message still says ten).
+                ["KIT_POOL_RETRY_SECONDS"] = "0.05",
+                ["KIT_RUN_BIN"] = System.IO.Path.Combine(Bin, "kit-run"),
+                // The loop deletes the contents of these; they must never default to /work or /home/runner.
+                ["KIT_WORK_DIR"] = Work,
+                ["KIT_HOME_DIR"] = Home,
+            };
+            tweak?.Invoke(env);
+            if (impl == "bash") return ("bash", [System.IO.Path.Combine(RepoLayout.Root, "runner", "pool.sh")], env);
+            // The C# one is started like the claimer is (ClaimerSidecarTests): dotnet needs its own HOME and DOTNET_ROOT.
+            foreach (var name in new[] { "HOME", "DOTNET_ROOT" })
+                if (Environment.GetEnvironmentVariable(name) is { } v) env[name] = v;
+            return ("dotnet", [System.IO.Path.Combine(AppContext.BaseDirectory, "Balenthiran.Kit.Pool.dll")], env);
+        }
 
         public Dictionary<string, string> ClaudeEnv() => ReadEnv("claude.env");
 
         public Dictionary<string, string> KitRunEnv() => ReadEnv("kit-run.env");
 
-        public string[] Finished() =>
-            File.ReadAllLines(System.IO.Path.Combine(Rec, "finished.log"));
+        /// <summary>The bodies the claimer was sent on /finished, in order.</summary>
+        public string[] Finished() => Claimer!.Finished();
 
         private Dictionary<string, string> ReadEnv(string name)
         {
@@ -1372,6 +1572,107 @@ public class RunnerScriptTests
             return File.ReadAllLines(file).Where(l => l.Contains('='))
                 .GroupBy(l => l[..l.IndexOf('=')])
                 .ToDictionary(g => g.Key, g => g.Last()[(g.Last().IndexOf('=') + 1)..]);
+        }
+    }
+
+    /// <summary>
+    /// A stand-in for the claimer sidecar (kit-claimer) on a free local port: answers POST /next from a script (the
+    /// statuses in <c>nextFirst</c>, then the claim for ever) and POST /finished from <c>finishedAnswers</c> (the
+    /// last repeats), and records what it was asked. Requests are handled one at a time, as the pool asks them.
+    /// </summary>
+    private sealed class FakeClaimer : IDisposable
+    {
+        // A raw socket, not HttpListener: HttpListener answers 411 to a POST with no Content-Length, which is exactly
+        // what curl (pool.sh) sends to /next, so it would stand in for a claimer that does not exist.
+        private readonly System.Net.Sockets.TcpListener _listener;
+        private readonly Queue<int> _next;
+        private readonly string _claim;
+        private readonly int[] _finishedAnswers;
+        private readonly List<string> _finished = [];
+        private readonly List<string> _log = [];
+        private readonly object _gate = new();
+
+        public string Url { get; }
+
+        /// <summary>POSTs that came with no Content-Length: the C# claimer's HttpListener refuses those with 411.</summary>
+        public int Unlengthed { get; private set; }
+
+        public FakeClaimer(int[] nextFirst, string claim, int[] finishedAnswers)
+        {
+            _next = new Queue<int>(nextFirst);
+            _claim = claim;
+            _finishedAnswers = finishedAnswers;
+            // Port 0: the kernel hands out a free one and keeps it, so there is no window for another test to take it.
+            _listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            _listener.Start();
+            Url = $"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}";
+            _ = Task.Run(Serve);
+        }
+
+        private async Task Serve()
+        {
+            while (true)
+            {
+                System.Net.Sockets.TcpClient client;
+                try { client = await _listener.AcceptTcpClientAsync(); } catch { return; }
+                try { await Answer(client); } catch { }
+                finally { client.Dispose(); }
+            }
+        }
+
+        private async Task Answer(System.Net.Sockets.TcpClient client)
+        {
+            var stream = client.GetStream();
+            // Headers end at a blank line; whatever follows is the body, Content-Length bytes of it.
+            var head = new List<byte>();
+            var one = new byte[1];
+            while (!(head.Count >= 4 && head[^4] == '\r' && head[^3] == '\n' && head[^2] == '\r' && head[^1] == '\n'))
+            {
+                if (await stream.ReadAsync(one) == 0) return;
+                head.Add(one[0]);
+            }
+            var lines = System.Text.Encoding.ASCII.GetString([.. head]).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+            var request = lines[0].Split(' ');
+            var lengths = lines.Skip(1).Select(l => l.Split(':', 2)).Where(p => p[0].Equals("content-length", StringComparison.OrdinalIgnoreCase))
+                .Select(p => int.Parse(p[1].Trim())).ToList();
+            var length = lengths.FirstOrDefault();
+            if (request[0] == "POST" && lengths.Count == 0) lock (_gate) Unlengthed++;
+            var buf = new byte[length];
+            for (var got = 0; got < length;)
+            {
+                var n = await stream.ReadAsync(buf.AsMemory(got));
+                if (n == 0) return;
+                got += n;
+            }
+            var body = System.Text.Encoding.UTF8.GetString(buf);
+            (int Status, string Body) answer;
+            lock (_gate)
+            {
+                _log.Add(request[0] + " " + request[1]);
+                if (request[0] != "POST") answer = (405, "");
+                else if (request[1] == "/next") answer = _next.Count > 0 ? (_next.Dequeue(), "") : (200, _claim);
+                else if (request[1] == "/finished")
+                {
+                    _finished.Add(body);
+                    answer = (_finishedAnswers[Math.Min(_finished.Count, _finishedAnswers.Length) - 1], "");
+                }
+                else answer = (404, "");
+            }
+            var bytes = System.Text.Encoding.UTF8.GetBytes(answer.Body);
+            var reply = System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 {answer.Status} X\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n");
+            await stream.WriteAsync(reply);
+            await stream.WriteAsync(bytes);
+            await stream.FlushAsync();
+        }
+
+        public string[] Finished() { lock (_gate) return [.. _finished]; }
+
+        /// <summary>Every request, as "METHOD /path", in order.</summary>
+        public string[] Requests() { lock (_gate) return [.. _log]; }
+
+        public void Dispose()
+        {
+            _listener.Stop();
         }
     }
 
