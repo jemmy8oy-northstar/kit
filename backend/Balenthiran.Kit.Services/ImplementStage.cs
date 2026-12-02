@@ -14,6 +14,13 @@ public static class ImplementStage
     public const string BuiltHeading = "Built:";
 
     /// <summary>
+    /// claude-code-bot#151: the run that rightly built nothing (beh-users-13, 2026-12-02: the card waits on work not in the
+    /// repo) flagged it but wrote no Built line, so Kit stopped it as "left no list of what was built" instead of sending
+    /// its flag to review. The heading is how Kit tells a run that finished from one that did not, so it is always written.
+    /// </summary>
+    public const string BuiltNothing = "Write the Built line even if you built nothing: then the one line under it is \"- nothing: <one-line reason>\", and step 6's Flag says why.";
+
+    /// <summary>
     /// BEH-ORCH-6, 2026-12-01: code only its own test calls is not built. kit#948 met the test plan line "the wake logic
     /// names the weakest stage" with a function nothing in Kit called, because the wake it named is the bot's, not Kit's.
     /// </summary>
@@ -41,7 +48,8 @@ public static class ImplementStage
         sb.Append("3. Write the tests under \"").Append(DesignStage.TestPlanHeading).Append("\" first, each naming its card id the way the tests around it do. Run them and see them fail.\n");
         sb.Append("4. Write the code until those tests pass, then run ").Append(TestStage.WholeSuite).Append(", and make it pass. Change nothing the cards do not ask for. ").Append(Reachable).Append('\n');
         sb.Append("5. In ").Append(path).Append(", at the end of Context add a line \"").Append(BuiltHeading)
-            .Append("\" and under it one \"- \" line per test you wrote, then one line saying how many tests the whole suite ran and that it passed.\n");
+            .Append("\" and under it one \"- \" line per test you wrote, then one line saying how many tests the whole suite ran and that it passed. ")
+            .Append(BuiltNothing).Append('\n');
         sb.Append("6. If you are unsure of what you built and the bundle has no Flag line, add one line \"Flag: <one-line reason>\" straight after the Work-item line, so a stronger model reviews it. ").Append(FlagLevels.Guidance).Append(' ').Append(FlagLevels.NotesNotYetOnBranch).Append('\n');
         sb.Append("7. Commit and push the branch to origin, then STOP. Do not open a pull request: Kit opens it.\n\n");
         var rendered = bundle.Render();
