@@ -3,6 +3,7 @@
   <Project Path="Balenthiran.Kit.DataModels/Balenthiran.Kit.DataModels.csproj" />
   <Project Path="Balenthiran.Kit.Claimer/Balenthiran.Kit.Claimer.csproj" />
   <Project Path="Balenthiran.Kit.Cli/Balenthiran.Kit.Cli.csproj" />
+  <Project Path="Balenthiran.Kit.Pool/Balenthiran.Kit.Pool.csproj" />
   <Project Path="Balenthiran.Kit.Database/Balenthiran.Kit.Database.csproj" />
   <Project Path="Balenthiran.Kit.DomainModels/Balenthiran.Kit.DomainModels.csproj" />
   <Project Path="Balenthiran.Kit.EntityModels/Balenthiran.Kit.EntityModels.csproj" />

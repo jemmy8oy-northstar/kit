@@ -7,6 +7,7 @@
 #   KIT_URL                 required  Kit's base URL, passed on to each run (kit-run)
 #   KIT_CLAIMER_URL         optional  the claimer sidecar (kit-claimer) in this pod (default: http://127.0.0.1:8787)
 #   KIT_RUNS_PER_CONTAINER  optional  runs to do before exiting (default: 20)
+#   KIT_POOL_RETRY_SECONDS  optional  the pause after a refused or unreadable claim (default: 10; a test shortens it)
 #   CLAUDE_CODE_OAUTH_TOKEN optional  James's subscription token; passed to each run (see kit-run), whose
 #                                     usage is then sent with the `finished` report
 #
@@ -43,7 +44,7 @@ while [ "$runs_left" -gt 0 ]; do
   fi
   if [ "$code" != 200 ]; then
     echo "kit-pool: claim answered $code, retrying in 10s" >&2
-    sleep 10
+    sleep "${KIT_POOL_RETRY_SECONDS:-10}"
     continue
   fi
 
@@ -54,7 +55,7 @@ while [ "$runs_left" -gt 0 ]; do
   ' "$tmp/claim.json" > "$tmp/fields"; then
     echo "kit-pool: could not read the claim, retrying in 10s" >&2
     rm -f "$tmp/claim.json" "$tmp/fields"
-    sleep 10
+    sleep "${KIT_POOL_RETRY_SECONDS:-10}"
     continue
   fi
   rm -f "$tmp/claim.json"
