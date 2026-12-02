@@ -3963,6 +3963,15 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_to_write_the_built_line_even_when_nothing_was_built()
+    {
+        // claude-code-bot#151: beh-users-13's run built nothing, flagged why, wrote no Built line, and was stopped for it.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.BuiltNothing, task);
+        Assert.Contains("\"- nothing: <one-line reason>\"", task);
+    }
+
+    [Fact]
     public void BEH_ORCH_2_Design_implement_and_review_are_told_a_cited_note_may_not_be_on_their_branch_yet()
     {
         // claude-code-bot#151: his notes live on kit/hosted until he commits them, so a design run that looked for one on

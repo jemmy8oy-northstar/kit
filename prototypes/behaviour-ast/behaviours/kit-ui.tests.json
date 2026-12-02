@@ -1290,7 +1290,8 @@
     { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_With_no_key_set_a_bearer_changes_nothing" },
     { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_A_session_cookie_wins_over_the_bearer" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_runs_json_carries_each_runs_work_item" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_implement_task_says_code_only_its_test_calls_is_not_built" }
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_implement_task_says_code_only_its_test_calls_is_not_built" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_implement_task_says_to_write_the_built_line_even_when_nothing_was_built" }
   ],
   "BEH-ORCH-12": [
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_12_a_private_repos_pull_request_with_no_actions_run_asks_for_a_test_of_its_head" },
