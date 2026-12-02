@@ -42,6 +42,16 @@ if ! command -v dotnet > /dev/null 2>&1 || ! dotnet --list-sdks 2> /dev/null | g
   export PATH="$DOTNET_ROOT:$PATH"
 fi
 
+# The runner image has no kill binary (no procps), and a test that starts one fails only there: the first two scripted
+# runs were red on exactly that (claude-code-bot#151). Branches older than the fix still carry such a test, so give
+# them bash's own kill as a binary.
+if ! type -P kill > /dev/null; then
+  mkdir -p "$scratch/bin"
+  printf '#!/usr/bin/env bash\nkill "$@"\n' > "$scratch/bin/kill"
+  chmod +x "$scratch/bin/kill"
+  export PATH="$scratch/bin:$PATH"
+fi
+
 cd "$root"
 echo "test-suite: backend"
 dotnet restore ./backend
