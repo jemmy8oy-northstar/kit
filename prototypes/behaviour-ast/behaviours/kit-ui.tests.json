@@ -58,7 +58,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Stages.test.tsx", "title": "is Done only with behaviours beneath it, every one done on the behaviour board (BEH-STAGE-12)" }
   ],
   "BEH-STAGE-8": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the top bar link for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the menu entry for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
   ],
   "BEH-BOARD-10": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "takes each project in turn within one priority, so equal scores never read as a block of one project (BEH-BOARD-10)" }
@@ -218,7 +218,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "keeps every card when a history cannot be read, says so, and puts them after the dated ones" }
   ],
   "BEH-IDEA-1": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "Ideas leaves the top bar, and the Ideas project still opens at its URL (BEH-IDEA-1, BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "Ideas is in the menu and not the top bar, and the Ideas project still opens at its URL (BEH-IDEA-1, BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "keeps the Ideas file off the board, even when trials are shown (BEH-IDEA-1)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "leaves the Ideas file off the project list: ideas are not projects yet (BEH-IDEA-1)" }
   ],
@@ -283,7 +283,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links a card to its behaviour page and names its project" }
   ],
   "BEH-NAV-1": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links the board and the projects and marks the current view" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links the board and the projects from the menu and marks the current view" }
   ],
   "BEH-BOARD-1": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "puts each behaviour in the column for where it stands" },
@@ -334,7 +334,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "shows an epic its tagged features, linked, and their behaviours built out of total at any depth (BEH-EPIC-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "lists a feature tagged three levels down, and not the untagged parents above it (BEH-EPIC-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "lists a feature tagged into an epic with no behaviours, and reads 0 of 0 built (BEH-EPIC-4)" },
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the top bar link for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the menu entry for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
   ],
   "BEH-EPIC-8": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/EpicPage.test.tsx", "title": "shows the epic its title, id and project, its behaviours built out of total, and its features linked (BEH-EPIC-8)" },
@@ -550,10 +550,10 @@
     { "file": "prototypes/behaviour-ast/ui/src/components/OpeningPage.test.tsx", "title": "lets a GitHub connect return to the root go on to Settings" }
   ],
   "BEH-NAV-2": [
-    { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "puts the links on their own scrolling line on a phone, and hides the tagline (BEH-NAV-2)" }
+    { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "keeps the Inbox and the menu button on the header line on a phone, and hides the tagline (BEH-NAV-2)" }
   ],
   "BEH-NAV-3": [
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the global top bar on the epic board page holds only the epic board, the ticket board, the projects list and Settings, with no project views in it (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "on the board, the top bar holds only the Inbox and a menu button, with no Epics, Tickets, Projects or Settings button in it (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "opening a project shows its views as a tab row beneath the top bar, and the tab for the current page is marked active (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the tab row appears on every page under a project (spec, notes, chat, runs, health, settings), and every tab stays inside that project (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links a card to its behaviour page and names its project" },
@@ -686,6 +686,7 @@
     { "file": "backend/Balenthiran.Kit.Tests/FlagsTests.cs", "title": "BEH_FLAGS_2_a_tester_is_served_what_is_off_for_testers_and_not_the_table" },
     { "file": "backend/Balenthiran.Kit.Tests/FlagsTests.cs", "title": "BEH_FLAGS_2_a_caller_with_no_session_on_a_locked_kit_is_refused" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 leaves the navigation entry of a feature that is off for testers out of their bar" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 leaves the Inbox out of the top bar when it is off for testers (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 shows the same feature in his bar when it is on for him" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 answers a direct visit to a switched-off page with a short message, not the page" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 hides a board view that is off and leaves the epic board in the top bar" },
@@ -985,8 +986,8 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx", "title": "BEH-SPACE-6: ?tab=architecture opens the decisions, and its bar entry is the current one" }
   ],
   "BEH-SPACE-5": [
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 keeps Projects and Settings in the main navigation, and not the Inbox or Runs" },
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 reaches the all-projects Inbox from the entry page, not from the main navigation" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 keeps Projects and Settings in the menu, the Inbox in the top bar (BEH-NAV-4), and no Runs link (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 reaches the all-projects Inbox from the entry page as well as the top bar (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx", "title": "has an Inbox, Runs and Settings tab beside its chat and board, each on its own project page" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx", "title": "does not render the global Settings or Notifications on a project page" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx", "title": "lists only that project's cards, and another project's waiting card is not in it" },
@@ -1052,11 +1053,17 @@
     { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_client_stops_reading_after_its_rounds_and_an_action_ends_the_turn_at_once" }
   ],
   "BEH-ORCH-1": [
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_1_A_card_id_with_a_note_in_brackets_reads_as_the_id" },
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_1_A_card_with_a_note_not_in_trailing_brackets_is_still_refused" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_1_An_agent_that_ran_out_of_turns_but_exited_0_fails_the_run_at_the_turns_step" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_1_Any_other_error_result_that_exited_0_fails_the_run_at_the_result_step" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_1_A_success_result_is_not_mistaken_for_an_error" }
   ],
   "BEH-ORCH-2": [
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_Several_flag_lines_are_one_flag_at_the_highest_level" },
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_Two_low_flags_stay_low_and_an_unlevelled_one_makes_them_high" },
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_An_empty_flag_among_several_is_still_refused" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_2_A_build_that_adds_a_second_flag_line_under_the_reviewed_one_is_reviewed" },
     { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_A_flag_with_its_reason_survives_the_round_trip" },
     { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_A_flag_without_a_reason_is_refused" },
     { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_A_review_survives_the_round_trip_straight_after_the_flag" },
@@ -1285,7 +1292,8 @@
     { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_With_no_key_set_a_bearer_changes_nothing" },
     { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_A_session_cookie_wins_over_the_bearer" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_runs_json_carries_each_runs_work_item" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_implement_task_says_code_only_its_test_calls_is_not_built" }
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_implement_task_says_code_only_its_test_calls_is_not_built" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_implement_task_says_to_write_the_built_line_even_when_nothing_was_built" }
   ],
   "BEH-ORCH-12": [
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_12_a_private_repos_pull_request_with_no_actions_run_asks_for_a_test_of_its_head" },
@@ -1300,6 +1308,9 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_test_run_that_passed_is_remembered_and_the_next_merge_look_merges_that_commit" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_test_run_that_failed_leaves_the_item_built_and_the_next_merge_look_starts_a_fix_run_at_that_head" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_fix_run_that_left_the_head_where_it_was_stops_the_item_with_why" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_red_that_a_retest_does_not_repeat_was_load_and_the_ticket_goes_on_to_merge" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_fix_task_names_the_exact_test_command_that_judged_it_red" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_fix_run_of_a_project_with_a_test_line_is_told_that_command_and_is_still_an_agent" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_ticket_gets_at_most_two_fix_runs_and_a_failed_fix_run_says_so" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_test_run_that_ran_out_of_time_or_crashed_stops_the_item_and_starts_no_fix" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_build_resolve_fix_and_test_all_name_the_same_whole_suite_with_its_ci_steps" },

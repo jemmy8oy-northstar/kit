@@ -76,3 +76,21 @@ describe('WorkingTowards on the project page (BEH-NARR-1)', () => {
     expect(screen.queryByText('Every goal is built')).not.toBeInTheDocument()
   })
 })
+
+describe('BEH-NARR-1: the projects page and the project page agree on the lead', () => {
+  it('BEH-NARR-1: the project page still leads with Working towards, after its name and before its counts', async () => {
+    const body = {
+      ...snipIt,
+      epics: [{ id: 'EPIC-GO', title: 'Ship the editor', at: 'x:1' }],
+      features: [{ id: 'FEAT-GO', title: 'Editor', in: [], at: 'x:1', epics: ['EPIC-GO'] }],
+      behaviours: snipIt.behaviours.map((b, i) => ({ ...b, in: ['FEAT-GO'], pending: i < 2 })),
+    }
+    renderApp(body)
+
+    const name = await screen.findByRole('heading', { name: 'snip-it', level: 1 })
+    const towards = screen.getByText(/Working towards:/)
+    const counts = screen.getAllByText(`${ids.length} behaviours`)[0]
+    expect(name.compareDocumentPosition(towards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(towards.compareDocumentPosition(counts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})

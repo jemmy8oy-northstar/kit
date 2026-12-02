@@ -64,6 +64,16 @@
 - Per-project promotion, conflict and depth moved off the global Settings page; their rows are filtered by `ofProject` in `Settings.tsx`.
 - The bundle called the Inbox assertion "in Project.test.tsx"; the main-navigation Inbox assertions were in `FeatureGate.test.tsx`.
 
+## Sandbox: `kill` and the claimer test (2026-12-02)
+- procps unpacks `kill` to `/tmp/localpkgs/root/usr/bin`, not `.../bin`. Put that dir on PATH, or `ClaimerSidecarTests` fails with "No such file 'kill'".
+- `ClaimerSidecarTests.A_claim_never_reported_is_reported_failed_when_the_pod_is_stopped` fails every run on this branch: "the sidecar must exit on SIGTERM" after 10 s. Standalone, `runner/claimer.js` exits about 2 s after SIGTERM when Kit is unreachable, so the hang is on the live-server path. Not investigated further; the UI-only change does not touch it.
+
+## Projects page goal line (BEH-NARR-1, bundle opening-page-working-towards)
+- Each projects-page row reads its own detail with `fetchProject` (`RowGoal` in `Projects.tsx`) and renders `WorkingTowards`, so it names the same goal as the project page. A row whose read fails shows no goal line and keeps its counts.
+- `goalOf` defaults a missing `behaviours` list to `[]`: the existing Projects tests stub every URL with the list body.
+## Note triage tag (BEH-TICKET-12, bundle notes-show-triage-tag)
+- "Triaged" on a note is the BEH-ORCH-8 sorted-notes store, keyed by `Pipeline.KeyOf(at, text)`. `Pipeline.IsTriaged(app, note)` reads it and the notes GET route sets `Note.Triaged` (omitted from JSON when false). Nothing is written to `<app>.notes.md` for it, and a user cannot set it by typing the word.
+- Only `note` and `request` kinds can carry it; bells and resolutions are never triaged.
 ## Feature folders under .kit/features (BEH-PARSE-5/6, bundle kit-feature-folder-layout)
 - Superseded by claude-code-bot#151 slice 2 (docs/design/feature-tree.md). The one reader is `backend/Balenthiran.Kit.Database/FeatureTree.cs`: it composes `.kit/project.kit` and `.kit/features/**` into ONE corpus text (each file after a `# kit:file <path>` line, which the parser reads so every location names the real file and line), and `Changes` splits an edited text back into the files it changed. `CorpusDirectory`, `GitHubCorpusDirectory` and `kit check --dir <repo>/.kit` all use it; with no `.kit` file under `features/`, everything reads the flat `<app>.beh` exactly as before.
 - A folder's feature id is `FEAT-` plus its name upper-cased (`features/notes/` is `FEAT-NOTES`). A card's own `in FEAT-X` lines are its tags. Every card must be `in` its folder's feature; a nested folder's README must carry `in FEAT-<PARENT>` (`MissingParentTag`). A README's first `#` heading is the feature's title; its `in FEAT-X` / `stage x` lines are the feature's fields.
@@ -78,6 +88,11 @@
 - The feature board (`/stages`) and the spec board (`/board` behaviour list) are out of the navbar and the view switch; the routes still work by URL. The `/board` page still lists behaviour cards under the tickets until the owner answers the spec-board question on BEH-TICKET-6.
 - `ui/src/tickets.ts` and `ui/src/components/Tickets.tsx` do exist, under `prototypes/behaviour-ast/ui/src/`.
 
+## Project home timeline (BEH-UI-11, bundle project-pipeline-timeline)
+- The card was BEH-UI-10 in kit.beh and was renumbered to BEH-UI-11, the first id free in kit.beh, kit-ui.beh and kit-hosted.beh.
+- A "stage" on the timeline is a ticket state (`TICKET_STATES` in `ui/src/tickets.ts`), built with `stageColumns` from the board's own `ticketColumns`, so the dot counts cannot drift from the board.
+- The bundle cites kit.notes.md#2026-11-24 23:20Z and #2026-12-01 23:06Z, but neither heading exists in `behaviours/kit.notes.md`; the card's contract lines carry the substance.
+- Backend `ClaimerSidecarTests` needs `kill` on PATH. Unpack Debian's `procps_4.0.2-3_arm64.deb` into `/tmp/localpkgs/root` (the same place as libicu) and add its `bin` to PATH.
 ## Site navigation (BEH-NAV-4, bundle site-navigation-github-style)
 - The top bar is Epics, Tickets, Projects and Settings: `BoardLinks` in `ui/src/App.tsx`. Ideas, Principles, Health, Activity, Chat and Notifications have no top-bar link now and keep their URLs. BEH-IDEA-1, BEH-PRIN-1, BEH-ACTIVITY-1 and BEH-NOTIFY-1 carry a `review requested` conflict line against BEH-NAV-4; the built reading is BEH-NAV-4.
 - The project tab row is `ProjectNav`. Pages under a project wrap in `InProject` (App.tsx). Chat and the board take the row from their `?project=` query, and only when it names one project. The project overview, runs, inbox and settings render it themselves.
@@ -95,3 +110,14 @@
 - The Chat's in-hand block only ever holds his moves: `mine()` in `ui/src/inbox.ts` keeps `ownerOf === 'james'`. So Queue and Done never appear there; their words come from `COLUMN_TITLE` in `ui/src/board.ts`, which the Board also uses.
 - Approve and Skip take the item off the block (BEH-CHAT-3), so the approved item's new column is not shown there. Undo brings it back with its earlier label.
 - The UI lives at `prototypes/behaviour-ast/ui/`, not `ui/`. Its job: `npm ci && npm run lint && npm run build && npm test`.
+
+## Top bar menu (BEH-NAV-4/5, bundle top-bar-inbox-and-menu)
+- The top bar is the Inbox and a Menu button (`ui/src/components/TopMenu.tsx`). The list is `ul[aria-label="Global pages"]` and exists only while open, so a test that reads Epics, All Tickets, Projects, Settings, Chat or Notifications must click Menu first. `openMenu()` helpers sit at the foot of App.test.tsx, FeatureGate.test.tsx and Board.test.tsx.
+- `layout.test.ts` reads the first `.top-menu {` rule in index.css, so the dropdown rule must stay before the phone override, which is its own `@media (max-width: 40rem)` block after it.
+- Claimer tests (`ClaimerSidecarTests`) start the child with a cleared environment (PATH, HOME, DOTNET_ROOT only), so `LD_LIBRARY_PATH` never reaches it. On a host with no system libicu the 13 tests fail with "claimer never listened ... ICU". That is the host, not the code: install libicu on the host.
+- A fresh checkout needs `npm ci` in `prototypes/behaviour-ast/ui` before lint, build or `npm test` will run.
+## Bundle beh-specagent-2 waits on BEH-USERS-9
+- BEH-SPECAGENT-2 is blocked until BEH-USERS-9 (the coding-agent run) is built. USERS-9 is pending, priority 2, first on kit-ui.schedule, and has no test mapping. Do not build SPECAGENT-2 on the run seam before it: flag the bundle instead.
+
+## C# child processes and the invariant flag
+- `test-suite.sh` sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` on an ICU-less host, but the C# Claimer and Pool tests start their children with a cleared environment. The flag must be on their whitelist (`ClaimerSidecarTests.StartClaimer`, `RunnerScriptTests.PoolCommand`), or 42 csharp cases abort with "Couldn't find a valid ICU package". Each whitelist passes a variable only when it is set, so ICU hosts are unaffected.

@@ -397,7 +397,7 @@ behaviour BEH-TITLE-1 "A behaviour is shown by its title, its id kept small"
 # file's schedule (BEH-SCHED, BEH-BOARD-3). Nor is when a behaviour was done:
 # BEH-BOARD-4 reads that from git, through GET /api/projects/<app>/history.
 
-behaviour BEH-NAV-1 "Every page carries a navbar with the board and the projects"
+behaviour BEH-NAV-1 "Every page carries a navbar with the Inbox and a menu, and the menu holds the board and the projects"
   in FEAT-NAV
   source defined kit#237
   priority 5
@@ -406,8 +406,10 @@ behaviour BEH-NAV-1 "Every page carries a navbar with the board and the projects
   then sees region:KitNav
   when activates link:KitNavBoard
   then sees heading:KitBoardTitle
-  contract the navbar marks the view you are on; the projects link is the existing project list
+  contract the navbar marks the view you are on, and the menu marks the view you are on too; the projects link is the existing project list, in the menu
+  contract my assumption: the board link sits in the menu, so the navbar's direct links are the Inbox and the menu button (kit.notes.md#2026-11-28-0938Z)
   contract my assumption: the navbar is on every page, feature and behaviour pages included, not only the board and the project list (kit.notes.md#2026-10-11-1239: "a docker or navbar with two views")
+  contract my assumption (kit.notes.md#2026-11-24-2246Z): once the UI is separated by project, the page Kit opens on is the current projects page (KitProjects), not the board
 
 behaviour BEH-BOARD-1 "The board shows every behaviour in a column for where it stands"
   contract to be deleted (BEH-TICKET-6): it draws the spec board, which goes with the ticket model (BEH-TICKET-6); BEH-BOARD-10 to 21 hang off its columns and stay untouched; not removed until the owner confirms the list
@@ -483,7 +485,7 @@ behaviour BEH-BOARD-6 "Review requested comes first: built work the agent wants 
   contract it is how built-and-merged work asks for his eyes without blocking on them
 
 behaviour BEH-IDEA-1 "App ideas have their own page in the navbar, and are never on the board"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-NAV
   in FEAT-BOARD
   source defined kit#284
@@ -497,7 +499,7 @@ behaviour BEH-IDEA-1 "App ideas have their own page in the navbar, and are never
   contract it is off the board and the project list even with trials shown: an idea is not work until it graduates to its own <app>.beh
 
 behaviour BEH-PRIN-1 "Principles have their own page in the navbar: global ones first, then each project's own"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-NAV
   source defined kit#284
   priority 2
@@ -508,6 +510,7 @@ behaviour BEH-PRIN-1 "Principles have their own page in the navbar: global ones 
   contract a principle lives in the corpus it governs, as a `# kit:principle [global] <Name>: <what it means>` line; `global` means it holds for every project
   contract the project page shows its own principles; the Principles page gathers every project's, global first, and names the line each lives on
   contract a note on the project is how he changes one; the agent edits the line
+  contract my assumption: principles stay visible in the UI, on the navbar page and on each project's own page, until he answers whether they are needed (kit.notes.md#2026-11-28-0940Z); nothing here removes them
   contract the Ideas file is never read for principles: an idea is not a project
 
 behaviour BEH-BOARD-7 "A long column shows its top ten, and more on request"
@@ -1524,6 +1527,8 @@ behaviour BEH-ORCH-1 "New notes and chat are triaged by a cheap model into a con
   contract his note (kit.notes.md#2026-11-14-1725): "I thought you were going to get the pipeline running Howcome u paused until 8". My answer: that was my mistake. The wake before his 13:44Z note had set a sleep to 19:00Z, and the wake his note started fixed this card but did not clear that sleep, so nothing watched the fix go live. The sleep is cleared, and I am watching the run through to build
   contract measured 2026-11-17 from git: his 2026-11-16 22:56Z note on BEH-USERS-12, "I think this is ready now", was set aside at 22:56:32Z as naming "no feature, card or change". The card was in the note's heading, but the triage task carried only the note's date and text
   contract my assumption: a note left on a card reaches triage with "(Left on card <id>.)" as its first line, so a note need not name the card it is about. A note on the project reads as before. Whether a note was sorted is still keyed on its date and text alone, so no note already sorted is triaged again
+  contract measured 2026-12-02: two work items stopped on the shape of their bundle, not its substance. ticket-depends-on-tickets' triage wrote cards as "BEH-TICKET-2 (changed: …)", and beh-users-7's implement run added a second Flag line under design's
+  contract my assumption: a card line "<id> (<note>)" reads as <id>, because the spec on the branch already says what changed. Several Flag lines read as one flag, their reasons joined by "; " at the highest level any of them asked for, so adding a doubt never lowers its review. Anything else off-shape is still refused, naming the line
 
 behaviour BEH-ORCH-2 "Any stage can flag its output for review, and a stronger model reviews it from the bundle without searching again"
   in FEAT-AGENT-PIPELINE
@@ -1640,6 +1645,7 @@ behaviour BEH-ORCH-6 "When the bot wakes, it reads how the pipeline did and fixe
   contract built: with KIT_BOT_READ_TOKEN set, a GET carrying "Authorization: Bearer <that token>" is read as the operator, so the bot reads Runs, the pipeline and the projects with no session; it never writes, a wrong token is the same 401 as none, unset changes nothing, and a session cookie wins over it. The token comes from a `kit-bot-read` secret he creates
   contract built, the wake loop (2026-12-01): the loop is the bot's, so it lives in the bot's repo, not in Kit. Each wake, claude-code-bot's tools/kit-pipeline.js reads Runs and the pipeline with the key and names the worst failure, grouped by work item, stage and reason; a work item failing the same way 3 times in the window, a run never reaped, two live runs on one item, and the stopped items by reason. The bot fixes the class it names in Kit's stages, checks or layout. Its first reading found tab-row-scroll-lock's build lost 12 times in 72 hours
   contract my assumption: Kit's own PipelineFeedback.Weakest (kit#948), which nothing in Kit called, is deleted. The implement stage is now told that code only its own test calls is not built, and to flag a card whose work is not code in its repo instead
+  contract my assumption: an implement run that built nothing still writes its "Built:" line, with "- nothing: <reason>" under it, so its flag goes to review. On 2026-12-02 beh-users-13's run rightly built nothing and flagged why, but wrote no Built line, and Kit stopped it as "left no list of what was built"
 
 behaviour BEH-ORCH-8 "A note is never lost when the pipeline cannot run, and a restart does not pay to triage it twice"
   in FEAT-AGENT-PIPELINE
@@ -1760,8 +1766,9 @@ behaviour BEH-ORCH-12 "Kit runs a private project's test suite itself, so mergin
   contract my assumption: "private" was standing in for "has no Actions run", and kit went public (his 2026-11-14 note) with CI still only for main, so its pull requests into dev waited for a run that never starts. On the merge job's path, a pull request with no Actions run at its head is tested by Kit whatever the repo's visibility. One that has a run is unchanged: a failed run refuses, a running one waits, a passed one merges with no Kit test. This supersedes "it applies only to a project whose repo is private" above. The cost is his subscription, not free Actions minutes; CI on pull requests into dev while kit is public would be cheaper, but that is a workflow change and his
   contract his comment (claude-code-bot#151, 2026-11-24 16:00Z): "It is still experiencing issues"
   contract my assumption: one definition of "the whole suite" for every stage that runs it (build, resolve, fix and test): every test project and every step the CI workflows run, spec gates included. On 2026-11-24 five pull requests (kit#825, kit#832, kit#865, kit#868, kit#881) passed their build, because it ran only the test projects, then failed the spec gate in their merge-time test run, which ran every CI step, and stopped
-  contract my assumption: a failed test run no longer stops the ticket. It stays built and the next merge look starts a fix run on the pull request's own branch (stage merge, as a resolve run is), told to make the whole suite pass without deleting or weakening a test. This supersedes "a failed test stops the ticket rather than retrying" above: a fix run is not a retry that hides a flaky suite, because the head must change and be tested again. A fix that leaves the head where it was stops the ticket ("its tests still fail at <sha7> after a fix run changed nothing"), and a ticket gets at most 2 fix runs ("… after 2 fix runs"). Both, and "the fix run failed", are blocks a run made, so a restart gives the ticket one more go
+  contract my assumption: a failed test run no longer stops the ticket. It stays built and the next merge look starts a fix run on the pull request's own branch (stage merge, as a resolve run is), told to make the whole suite pass without deleting or weakening a test. This supersedes "a failed test stops the ticket rather than retrying" above: a fix run is not a retry that hides a flaky suite, because the head must change and be tested again. A fix that leaves the head where it was earns that head one retest, and a second red there stops the ticket ("its tests still fail at <sha7> after a fix run changed nothing and a retest"), and a ticket gets at most 2 fix runs ("… after 2 fix runs"). Both, and "the fix run failed", are blocks a run made, so a restart gives the ticket one more go
   contract my assumption: only a test run that reached its verdict and did not pass (the runner reports "verdict exit 1") starts a fix run. One that ran out of time or crashed says nothing about the code, so it stops the ticket with "the project's tests failed at <sha7>" as before
+  contract my assumption: a fix run of a project with a "# kit:test" line is told to run exactly that command, since its exit code alone was the verdict and no output reaches Kit; if it passes, to run it twice more and make any test that fails only sometimes wait for what it checks; and if it passes every time, to change nothing. Kit then tests that head once more, and a green retest is its verdict. Why (claude-code-bot#151, 2026-12-02): four kit tickets went red on the runner and stopped on "a fix run changed nothing", and one of their heads (06dbdd7) passed the same command in a runner-like PATH, then went red on a second try under load on a ClaimerSidecarTests race (the C# claimer freed itself only after answering, now fixed)
 
 behaviour BEH-ORCH-13 "A stronger model reviews the pipeline on a timer the user chooses: neglected tickets, a sample of finished work, and the architecture"
   in FEAT-AGENT-PIPELINE
@@ -2291,7 +2298,7 @@ feature FEAT-ACTIVITY "Recent activity"
   stage ui
 
 behaviour BEH-ACTIVITY-1 "An activity page lists what changed recently, newest first"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-ACTIVITY
   in FEAT-NAV
   source defined kit.notes.md#2026-10-20-1221
@@ -2302,7 +2309,7 @@ behaviour BEH-ACTIVITY-1 "An activity page lists what changed recently, newest f
   then sees region:KitMain
   contract "a chronological feed which shows recent actions so i can easily [see] what has happened recently"
   contract my assumption: an action is a commit that touched a corpus or its notes, since every Kit edit, approval, note and build already lands as one, so nothing new is stored
-  contract my assumption: each entry shows when, which project, and the commit's own summary, and the page is reached from the navbar as Activity
+  contract my assumption: each entry shows when, which project, and the commit's own summary, and the page is reached from the menu as Activity
   contract my assumption: a pull request's merge reads as its title, and a branch sync (kit/hosted taking dev) reads as the pull requests it brought in, not as one "up to date with dev" line
   contract a project this server reads from GitHub without a local clone has no history here, and the page says so rather than showing it as quiet
 
@@ -2313,7 +2320,7 @@ feature FEAT-NOTIFICATIONS "Kit tells him what the agent is doing, and wakes it 
   stage ui
 
 behaviour BEH-NOTIFY-1 "A notifications page lists the agent's messages, newest first"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-NOTIFICATIONS
   in FEAT-NAV
   source defined kit.notes.md#2026-10-24-1400
@@ -2326,7 +2333,7 @@ behaviour BEH-NOTIFY-1 "A notifications page lists the agent's messages, newest 
   contract his call on claude-code-bot#118: Telegram goes, so this feed carries everything Telegram carried: wakes, sleeps, pull requests raised, blockers and session summaries
   contract my assumption: the agent appends each message as one line of notifications.jsonl on the agent/notifications branch of its own repo, claude-code-bot, which is private, so the feed is not published the way a branch of this public repo would be
   contract my assumption: Kit reads that file with its own GitHub App, so it needs no new secret, account or write route; the agent never writes to Kit
-  contract my assumption: each entry shows when, a kind (wake, sleep, pr, blocker, done or note) and the message, the newest 50, and the page is reached from the navbar as Notifications
+  contract my assumption: each entry shows when, a kind (wake, sleep, pr, blocker, done or note) and the message, the newest 50, and the page is reached from the menu as Notifications, listed for the operator only (BEH-NAV-5, kit.beh)
   contract a feed Kit cannot read is shown as unreadable with GitHub's reason, never as an empty feed
   contract my assumption: like his private projects (BEH-GATE-H1), the feed is served only to a signed-in session, because it comes from a private repo; another user's feed is empty (BEH-USERS-8)
   contract my assumption: KIT_AGENT_FEED names the file as owner/repo@branch:path, and Kit reads it again when the page asks and the last read is older than KIT_PROJECTS_POLL
@@ -2413,7 +2420,7 @@ behaviour BEH-NOTIFY-5 "The notifications page says when the agent next wakes"
 
 # His notes of 2026-10-25 12:32-12:34Z, left from his phone while using the board.
 # The iPhone push note is answered on BEH-NOTIFY-3; the other three are below.
-behaviour BEH-NAV-2 "On a phone the header is one tidy line, with the links in a row that scrolls"
+behaviour BEH-NAV-2 "On a phone the header is one tidy line, with the Inbox and the menu button on it"
   in FEAT-NAV
   source defined kit.notes.md#2026-10-25-1232
   priority 2
@@ -2422,10 +2429,10 @@ behaviour BEH-NAV-2 "On a phone the header is one tidy line, with the links in a
   then sees region:KitNav
   contract "can you take a look at the kit header on mobile it is really cluttered"
   contract my assumption: on a narrow screen the brand and the account sit on one line, the links sit on a single line under them that scrolls sideways rather than wrapping to three, and the "writes the corpus file" tagline is hidden
-  contract my assumption: the wide-screen header is unchanged, and every link stays one tap away on a phone; nothing moves into a menu
+  contract my assumption: the wide-screen header is unchanged; on a phone the Inbox and the menu button sit on the header line, and the menu holds the other links one tap away (kit.notes.md#2026-11-28-0938Z), so no link is lost off-screen
   contract built 2026-10-25: on a 390px phone the header went from 119px to 93px tall
 
-behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views sit under that project, and only the two boards, Projects and Settings are global"
+behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views sit under that project, and the top bar holds only the Inbox and a menu of the global pages"
   in FEAT-NAV
   layer ux
   source defined kit.notes.md#2026-11-15-1247
@@ -2436,7 +2443,7 @@ behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views
   then sees region:KitNav
   contract his note (kit.notes.md#2026-11-15-1247): "Kit projects are separated just like GitHub repos. You have to navigate to the project to see the views for a r project. There is also a global board and a global settings."
   contract his note (kit.notes.md#2026-11-15-1300): splitting out the projects is his top priority, together with BEH-USERS-12
-  contract my assumption: the global header keeps the epic board, the ticket board, Projects and Settings (BEH-NAV-4, kit.beh). Opening a project shows that project's own row of views (its spec, notes, chat, runs, health and its own settings), and every link in that row stays inside the project
+  contract my assumption: the global top bar holds only the Inbox and a menu button, and the menu lists the epic board, the ticket board, Projects, Settings and the rest (BEH-NAV-4, kit.beh). Opening a project shows that project's own row of views (its spec, notes, chat, runs, health and its own settings), and every link in that row stays inside the project
   contract my assumption: the global board still shows every project's cards, each labelled with its project, and a project's own board view is the same board filtered to it
   contract built (by BEH-NAV-4 in kit.beh and BEH-SPACE-5/6, no new code): the top bar holds Epics, Tickets, Projects and Settings only; every page under a project carries its "This project" tab row, and each tab stays inside the project; the all-projects board lists every project's cards, each naming its project, and ?project=<app> is that board filtered to one project and named for it. This card is mapped to the tests that already pin those, in kit-ui.tests.json. Whether to merge this card into BEH-NAV-4 is his call (BEH-NAV-4's reconcile line), so it is kept
 
@@ -2992,6 +2999,7 @@ behaviour BEH-NARR-1 "Each project says what it is working towards, taken from i
   contract my assumption: the top of a project's page names its current goal (its highest-priority open epic) and how far along it is, and the agent picks work that moves that goal before anything else
   contract built 2026-10-31: the project page leads with "Working towards" and its goal epic, linked, with how many of its behaviours are built; an epic is open while any behaviour under it is pending, and the goal is the first open epic in the corpus (epics carry no priority yet), never one its title parks "out of scope"
   contract my assumption: the agent ranking its own work by that goal is not built here; its Queue order still comes from card priorities
+  contract my assumption (kit.notes.md#2026-11-24-2246Z): on the projects page the opening page shows, "Working towards: {epic}" is the first thing shown for each project, before its other content; the epic is the same goal epic as above
 
 behaviour BEH-NARR-2 "A project with no goal gets asked what it is working towards, or whether it is being maintained"
   in FEAT-NARRATIVE
@@ -3822,6 +3830,7 @@ behaviour BEH-SPACE-3 "Each project has its own board, and a button takes the us
   contract built: a project's page links to "Its board" (/board?project=x); a board filtered to one project is headed "Board · x" and has "See every project", which clears the filter
 
 behaviour BEH-SPACE-5 "Each project has its own inbox, runs and settings, and only the entry page, global notifications and global settings are kept above projects"
+  review requested conflict with BEH-NAV-4 (kit.beh): this card keeps the Inbox out of the global navigation, and BEH-NAV-4 (2026-12-01 23:04Z note) puts the Inbox in the top bar. Built as BEH-NAV-4: the top bar holds the Inbox and a menu, and the all-projects Inbox stays at its URL too. Approve to keep this reading; deny to say the Inbox leaves the top bar, and I rebuild to that
   in FEAT-PROJECT-SPACES
   layer ux
   source defined kit.notes.md#2026-11-23-2257
