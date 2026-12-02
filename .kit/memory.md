@@ -94,3 +94,6 @@
 - The Chat's in-hand block only ever holds his moves: `mine()` in `ui/src/inbox.ts` keeps `ownerOf === 'james'`. So Queue and Done never appear there; their words come from `COLUMN_TITLE` in `ui/src/board.ts`, which the Board also uses.
 - Approve and Skip take the item off the block (BEH-CHAT-3), so the approved item's new column is not shown there. Undo brings it back with its earlier label.
 - The UI lives at `prototypes/behaviour-ast/ui/`, not `ui/`. Its job: `npm ci && npm run lint && npm run build && npm test`.
+
+## Bundle beh-specagent-2 waits on BEH-USERS-9
+- BEH-SPECAGENT-2 is blocked until BEH-USERS-9 (the coding-agent run) is built. USERS-9 is pending, priority 2, first on kit-ui.schedule, and has no test mapping. Do not build SPECAGENT-2 on the run seam before it: flag the bundle instead.
