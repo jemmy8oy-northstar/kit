@@ -32,6 +32,12 @@ public interface ITicketView
     /// <summary>The blocked tag's reason; null when the ticket is not blocked.</summary>
     string? BlockedBecause { get; }
 
+    /// <summary>The ticket ids this ticket depends on (BEH-TICKET-12); empty when it depends on none.</summary>
+    IReadOnlyList<string> DependsOn { get; }
+
+    /// <summary>The dependencies not yet met (BEH-TICKET-13): the ids in <see cref="DependsOn"/> that are not merged. Empty when none wait.</summary>
+    IReadOnlyList<string> WaitingOn { get; }
+
     /// <summary>Oldest first.</summary>
     IReadOnlyList<ITicketCommentView> Comments { get; }
 }

@@ -26,6 +26,7 @@ public enum TicketState
 /// One ticket as the database keeps it (BEH-ORCH-11): the pipeline's work item, so that it survives a restart.
 /// <paramref name="Bundle"/> is the item's context bundle rendered as markdown (null when it has none).
 /// <paramref name="Scheduled"/> is set for a ticket Kit made itself from a scheduled card (BEH-ORCH-4).
+/// <paramref name="DependsOn"/> names the tickets this one waits on (BEH-TICKET-12); each is met once it is merged.
 /// <paramref name="BlockedBecause"/> is the blocked tag (BEH-ORCH-16): set, with its reason, on a ticket in any state that
 /// no job may take until it is cleared.
 /// </summary>
@@ -40,7 +41,8 @@ public sealed record PipelineTicket(
     string? PullRequest,
     string? StoppedBecause,
     bool Scheduled,
-    string? BlockedBecause = null);
+    string? BlockedBecause = null,
+    IReadOnlyList<string>? DependsOn = null);
 
 /// <summary>BEH-ORCH-11: the pipeline's tickets, kept so a restart does not lose them.</summary>
 public interface ITicketStore

@@ -712,7 +712,6 @@ behaviour BEH-TICKET-11 "A project with nothing in flight starts the next card t
 behaviour BEH-TICKET-12 "Triage can add a backlog ticket that depends on other tickets, and the board shows what it waits on"
   source defined kit.notes.md#2026-12-02-0801
   review unreviewed
-  pending
   priority 2
   actor engineer
   when opens page:KitBoard
@@ -725,7 +724,6 @@ behaviour BEH-TICKET-12 "Triage can add a backlog ticket that depends on other t
 behaviour BEH-TICKET-13 "A ticket that depends on tickets not yet met is not picked up until every one of them is met"
   source defined kit.notes.md#2026-12-02-0801
   review unreviewed
-  pending
   priority 2
   actor engineer
   given item:WaitingOnDependency

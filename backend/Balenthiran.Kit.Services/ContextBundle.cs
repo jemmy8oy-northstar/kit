@@ -12,6 +12,7 @@ namespace Balenthiran.Kit.Services;
 /// Work-item: the-slug
 /// Flag: one-line reason        (optional, BEH-ORCH-2)
 /// Review: agreed — one line    (optional, only after a Flag; agreed, revised or escalated)
+/// Depends-on: ticket-a, ticket-b (optional, BEH-TICKET-12: the tickets this one waits on, by id)
 /// Cards:
 /// - BEH-X-1                    (existing id, or "new: one line")
 /// Notes:
@@ -30,7 +31,8 @@ public sealed record ContextBundle(
     IReadOnlyList<string> Files,
     string Context,
     string? Flag = null,
-    BundleReview? Review = null)
+    BundleReview? Review = null,
+    IReadOnlyList<string>? DependsOn = null)
 {
     /// <summary>Lower-case words joined by single hyphens: safe in a branch name and a file name.</summary>
     public static readonly Regex SlugPattern = new(@"^[a-z0-9]+(-[a-z0-9]+)*\z", RegexOptions.Compiled);
@@ -66,6 +68,11 @@ public sealed record ContextBundle(
             sb.Append("Review: ").Append(Review.Outcome.ToString().ToLowerInvariant()).Append(ReviewSeparator).Append(Review.Note).Append('\n');
         }
 
+        if (DependsOn is { Count: > 0 } deps)
+        {
+            sb.Append("Depends-on: ").Append(string.Join(", ", deps)).Append('\n');
+        }
+
         Section(sb, "Cards", Cards);
         Section(sb, "Notes", Notes);
         Section(sb, "Files", Files);
@@ -95,6 +102,7 @@ public sealed record ContextBundle(
             if (OneLine(Review.Note) is null) return "the review needs a one-line note";
         }
 
+        if (DependsOn is not null && DependsOn.Any(d => !SlugPattern.IsMatch(d))) return "a Depends-on id must be a ticket id: lower-case words joined by hyphens";
         if (Cards.Count == 0) return "Cards is empty: name an existing card id, or \"new: <one line>\"";
         foreach (var c in Cards)
         {
@@ -167,6 +175,18 @@ public sealed record ContextBundle(
             review = new BundleReview(outcome.Value, note);
         }
 
+        IReadOnlyList<string>? dependsOn = null;
+        if (at < lines.Length && lines[at].StartsWith("Depends-on:", StringComparison.Ordinal))
+        {
+            var ids = lines[at++]["Depends-on:".Length..].Split(',').Select(id => id.Trim()).ToList();
+            if (ids.Any(id => !SlugPattern.IsMatch(id)))
+            {
+                return Fail("Depends-on names ticket ids, lower-case words joined by hyphens, separated by commas");
+            }
+
+            dependsOn = ids;
+        }
+
         var lists = new Dictionary<string, List<string>>();
         foreach (var name in new[] { "Cards", "Notes", "Files" })
         {
@@ -202,7 +222,7 @@ public sealed record ContextBundle(
         }
 
         var context = string.Join('\n', lines[(at + 1)..]).Trim();
-        var bundle = new ContextBundle(title, slug, lists["Cards"], lists["Notes"], lists["Files"], context, flag, review);
+        var bundle = new ContextBundle(title, slug, lists["Cards"], lists["Notes"], lists["Files"], context, flag, review, dependsOn);
         return bundle.Check() is { } why ? Fail(why) : new Parsed(bundle, null);
 
         static Parsed Fail(string why) => new(null, why);

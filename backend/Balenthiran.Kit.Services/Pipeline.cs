@@ -239,6 +239,50 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     public IReadOnlyList<(PipelineTicket Ticket, IReadOnlyList<TicketComment> Comments)> Tickets(string project) =>
         ticketStore.Read(project).Select(t => (t, ticketStore.Comments(project, t.Slug))).ToList();
 
+    /// <summary>
+    /// BEH-TICKET-12/13: the ids <paramref name="ticket"/> waits on, each dependency that no merged ticket of
+    /// <paramref name="project"/> is. Empty when it depends on none, and when it is merged itself.
+    /// </summary>
+    public IReadOnlyList<string> UnmetDependencies(string project, PipelineTicket ticket) =>
+        ticket.State == TicketState.Merged ? [] : UnmetOf(project, ticket.DependsOn ?? []);
+
+    // BEH-TICKET-13: the dependencies in ids that no merged ticket of the project is. A denied, blocked or unknown one never is.
+    private IReadOnlyList<string> UnmetOf(string project, IReadOnlyList<string> ids)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var merged = ticketStore.Read(project).Where(t => t.State == TicketState.Merged).Select(t => t.Slug).ToHashSet(StringComparer.Ordinal);
+        return ids.Where(id => !merged.Contains(id)).ToList();
+    }
+
+    // BEH-TICKET-13: what the open tickets that hold card id wait on. Empty when none of them waits.
+    private IReadOnlyList<string> WaitingOn(string project, string cardId)
+    {
+        var slug = SlugOf(cardId);
+        return ticketStore.Read(project)
+            .Where(t => t.State != TicketState.Merged && (t.Slug == slug || t.Cards.Contains(cardId)))
+            .SelectMany(t => UnmetOf(project, t.DependsOn ?? []))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    // BEH-TICKET-2: the dependencies a triage names that match no ticket of the project, or no item of it (a question, not a silent add).
+    private IReadOnlyList<string> UnknownDependencies(string project, ContextBundle bundle)
+    {
+        if (bundle.DependsOn is not { Count: > 0 } ids)
+        {
+            return [];
+        }
+
+        var known = ticketStore.Read(project).Select(t => t.Slug)
+            .Concat(items.Where(i => i.Project == project).Select(i => i.Slug))
+            .ToHashSet(StringComparer.Ordinal);
+        return ids.Where(id => !known.Contains(id)).ToList();
+    }
+
     /// <summary>Every work item, oldest first.</summary>
     public IReadOnlyList<WorkItem> Items()
     {
@@ -747,7 +791,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         var blocked = item.Status == WorkItemStatus.Stopped && !item.Merged ? item.StoppedBecause ?? "stopped" : null;
         try
         {
-            ticketStore.Save(new PipelineTicket(item.Project, item.Slug, bundle?.Title ?? item.Slug, state, priorities.GetValueOrDefault((item.Project, item.Slug), DefaultPriority), bundle?.Cards ?? [], text, item.PullRequest, item.StoppedBecause, scheduledSlugs.Contains((item.Project, item.Slug)), blocked));
+            ticketStore.Save(new PipelineTicket(item.Project, item.Slug, bundle?.Title ?? item.Slug, state, priorities.GetValueOrDefault((item.Project, item.Slug), DefaultPriority), bundle?.Cards ?? [], text, item.PullRequest, item.StoppedBecause, scheduledSlugs.Contains((item.Project, item.Slug)), blocked, bundle?.DependsOn));
         }
         catch (Exception e)
         {
@@ -1948,7 +1992,24 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     continue;
                 }
 
+                // BEH-TICKET-13: a card whose ticket waits on a dependency is not woken; the next scheduled card is looked at.
+                if (WaitingOn(app, id).Count > 0)
+                {
+                    continue;
+                }
+
                 var slug = SlugOf(id);
+
+                // BEH-TICKET-13: a triage made this ticket with dependencies, now met, so its own bundle goes on to spec.
+                var waiting = items.FindIndex(i => i.Project == app && i.Slug == slug && i.Stage == PipelineStage.Triage && i.Status == WorkItemStatus.Done);
+                if (waiting >= 0 && bundles.TryGetValue((app, slug), out var triaged))
+                {
+                    var released = Orchestrator.Advance(items[waiting] with { Status = WorkItemStatus.Running }, new StageResult(PipelineStage.Triage, true, triaged, null));
+                    items[waiting] = released;
+                    Persist(released);
+                    return true;
+                }
+
                 if (items.Any(i => i.Project == app && i.Slug == slug))
                 {
                     continue;
@@ -2125,6 +2186,8 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     var next = goal.Cards
                         .Select((card, order) => (card, order))
                         .Where(c => !held.Contains(c.card.Id) && !items.Any(i => i.Project == app && i.Slug == SlugOf(c.card.Id)))
+                        // BEH-TICKET-13: a card whose ticket waits on an unmet dependency is skipped; the next by priority is taken.
+                        .Where(c => WaitingOn(app, c.card.Id).Count == 0)
                         .OrderBy(c => Math.Min(c.card.Priority ?? DefaultPriority, 4))
                         .ThenBy(c => c.order)
                         .Select(c => c.card)
@@ -2278,9 +2341,17 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             item = Stop(triage, $"on the backlog: {bundle.Flag ?? "an idea for later"}");
             usable = bundle;
         }
+        else if (UnknownDependencies(app, bundle) is { Count: > 0 } unknown)
+        {
+            // BEH-TICKET-2: a dependency naming no ticket is a question on this ticket; it is kept on the ticket, not dropped.
+            item = Stop(triage, $"it depends on {string.Join(", ", unknown)}, which is no ticket: say which ticket is meant, or remove the dependency");
+            usable = bundle;
+        }
         else
         {
-            item = Orchestrator.Advance(triage, new StageResult(PipelineStage.Triage, true, bundle, null));
+            var next = Orchestrator.Advance(triage, new StageResult(PipelineStage.Triage, true, bundle, null));
+            // BEH-TICKET-13: a ticket with an unmet dependency waits as triaged, and goes on to spec when it is scheduled once they are met.
+            item = UnmetOf(app, bundle.DependsOn ?? []) is { Count: > 0 } ? triage with { Status = WorkItemStatus.Done } : next;
             usable = bundle;
         }
 
