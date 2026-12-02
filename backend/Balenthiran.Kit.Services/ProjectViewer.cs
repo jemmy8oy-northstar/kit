@@ -26,7 +26,8 @@ public sealed class ProjectViewer(
     IProjectReporter reporter,
     ICoverageStore? coverage = null,
     ICoverageCounter? counter = null,
-    SourceCheckout? checkout = null) : IProjectViewer
+    SourceCheckout? checkout = null,
+    PipelineStart? pipelineStart = null) : IProjectViewer
 {
     private const string NoRepo = "no --repo given, so no test files were read";
     private const string NoDirective = "no `# kit:repo` line names where this app's tests live";
@@ -393,12 +394,18 @@ public sealed class ProjectViewer(
             Idea = p.Idea,
             // Only the primary file (named for its project) can grant: see PromoteDirective.
             Promote = p.Project == app && PromoteDirective.IsGranted(corpora.Read(app)) ? "self" : null,
+            // BEH-ORCH-15: the project's primary file says; with no line (or no such file), the starting value.
+            // Reported as true or absent; absent too where Kit has no starting values at all (local Kit).
+            Pipeline = ((corpora.Corpora().Contains(p.Project, StringComparer.Ordinal) ? PipelineDirective.Read(corpora.Read(p.Project)) : null)
+                ?? (pipelineStart is null ? null : PipelineDirective.StartsOn(pipelineStart.Projects, app))) is true ? true : null,
             // Same rule for the goal: only the primary file can mark the project maintained.
             Goal = p.Project == app && GoalDirective.IsMaintained(corpora.Read(app)) ? "maintained" : null,
             // And for what to do when specs conflict; build, the default, is no key.
             OnConflict = p.Project == app && ConflictsDirective.Read(corpora.Read(app)) is var onConflict && onConflict != ConflictsDirective.Build ? onConflict : null,
             // And for how involved he is; behaviours, the default, is no key.
             Depth = p.Project == app && DepthDirective.Read(corpora.Read(app)) is var depth && depth != DepthDirective.Behaviours ? depth : null,
+            // BEH-ORCH-13: how often a stronger model reviews the pipeline; off, the default, is no key.
+            ReviewCadence = p.Project == app && ReviewDirective.Read(corpora.Read(app)) is var cadence && cadence != ReviewDirective.Off ? cadence : null,
         };
     }
 

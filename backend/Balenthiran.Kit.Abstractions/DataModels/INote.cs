@@ -21,6 +21,15 @@ public interface INote
     /// <summary>Where it came from (BEH-NOTE-15): <c>chat</c>, <c>note-button</c> or <c>agent</c>; null when it did not say.</summary>
     string? From { get; }
 
+    /// <summary>
+    /// BEH-USERS-15: the GitHub login of the collaborator who left it, when it was not the operator;
+    /// null for his own notes, which is every note left before sharing existed.
+    /// </summary>
+    string? By => null;
+
+    /// <summary>BEH-TICKET-12: whether triage has taken it (a bundle, a set-aside or a backlog item came from it).</summary>
+    bool Triaged { get; }
+
     /// <summary>What was typed, without anything written under it since.</summary>
     string Text { get; }
 

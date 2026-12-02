@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Chat from './Chat'
 import { named, splitIds, toMessages, type Line } from '../chat'
 import type { Behaviour } from '../api/types'
+import { columnOf, COLUMN_TITLE } from '../board'
 
 function beh(id: string, over: Partial<Behaviour> = {}): Behaviour {
   return {
@@ -1014,5 +1015,92 @@ describe('BEH-KEEP-1: typed input is kept when the pipeline cannot start', () =>
     expect(chats()).toHaveLength(2)
     expect(chats()[1][1].messages?.at(-1)?.text).toContain('kept chat text')
     expect(box().value).toBe('')
+  })
+})
+
+describe('BEH-CHAT-19: the chat shows the state of the item it is showing him', () => {
+  const hand = () => screen.getByTestId('chat-in-hand')
+
+  it('with an item in hand, the chat-in-hand block shows its board column as text next to its id', async () => {
+    mockApi()
+    await open()
+    const badges = hand().querySelector<HTMLElement>('.badges')!
+    expect(within(badges).getByText('A-ASK')).toBeTruthy()
+    expect(within(badges).getByText('Review requested')).toBeTruthy()
+  })
+
+  it('each column is labelled as the board names it', async () => {
+    const cases: [Behaviour, string][] = [
+      [beh('C-REVIEW', { review: { state: 'requested', note: 'Look?' } }), 'Review requested'],
+      [beh('C-PROP', { source: { origin: 'inferred', ref: null }, review: { state: 'unreviewed', note: null } }), 'Proposed'],
+      [beh('C-PAUSED', { pending: true, paused: true }), 'Backlog'],
+      [beh('C-NEEDS', { pending: true, needsContext: 'Add the key' }), 'Blocked'],
+    ]
+    for (const [b, words] of cases) {
+      mockApi(undefined, undefined, { solo: [b] })
+      const { unmount } = render(
+        <MemoryRouter>
+          <Chat />
+        </MemoryRouter>,
+      )
+      await screen.findByTestId('chat-in-hand')
+      expect(within(hand()).getByText(words)).toBeTruthy()
+      unmount()
+    }
+  })
+
+  it('a pending item with no schedule place reads Queue, and a built one Done, as the board names them', () => {
+    // Neither is in hand (the Inbox holds only his moves), so the words come from the board's own column titles.
+    expect(columnOf(beh('C-QUEUE', { pending: true }))).toBe('queue')
+    expect(COLUMN_TITLE.queue).toBe('Queue')
+    expect(columnOf(beh('C-DONE'))).toBe('done')
+    expect(COLUMN_TITLE.done).toBe('Done')
+  })
+
+  it('Approve in the chat brings up the next item with its own label, with no reload', async () => {
+    mockApi()
+    await open()
+    expect(within(hand()).getByText('Review requested')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(inHandId()).toBe('A-NEEDS'))
+    expect(within(hand()).getByText('Blocked')).toBeTruthy()
+    expect(within(hand()).queryByText('Review requested')).toBeNull()
+  })
+
+  it('Undo after Approve puts the previous label back', async () => {
+    mockApi()
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(inHandId()).toBe('A-NEEDS'))
+    const kit = await kitLine(/^Approved “title of A-ASK”\./)
+    fireEvent.click(kit.closest('li')!.querySelector('button')!)
+    await waitFor(() => expect(inHandId()).toBe('A-ASK'))
+    expect(within(hand()).getByText('Review requested')).toBeTruthy()
+  })
+
+  it('Skip to next item shows the label of the next item in hand, not the skipped one', async () => {
+    mockApi()
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip to next item' }))
+    await waitFor(() => expect(inHandId()).toBe('A-NEEDS'))
+    expect(within(hand()).getByText('Blocked')).toBeTruthy()
+    expect(within(hand()).queryByText('Review requested')).toBeNull()
+  })
+
+  it('with nothing in hand, no state label is shown', async () => {
+    mockApi(undefined, undefined, { beta: [beh('B-DONE')] })
+    await open()
+    expect(screen.queryByTestId('chat-in-hand')).toBeNull()
+    const dock = document.querySelector('.chat-dock')!.textContent ?? ''
+    for (const words of ['Review requested', 'Proposed', 'Backlog', 'Queue', 'Blocked', 'In progress', 'Done', 'Denied']) expect(dock).not.toContain(words)
+  })
+
+  it('the state is shown as words, so it reads without colour', async () => {
+    mockApi()
+    await open()
+    const label = within(hand()).getByText('Review requested')
+    expect(label.textContent).toBe('Review requested')
+    expect(label.closest('[aria-hidden="true"]')).toBeNull()
+    expect(label.closest('.sr-only')).toBeNull()
   })
 })

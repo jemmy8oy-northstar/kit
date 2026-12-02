@@ -138,4 +138,20 @@ public interface IPipelineItemList
     bool On { get; }
 
     IReadOnlyList<IPipelineItem> Items { get; }
+
+    /// <summary>BEH-ORCH-21: "Paused: usage limit, resumes 13:00Z" while no run starts for the usage limit; null otherwise.</summary>
+    string? Paused { get; }
+
+    /// <summary>BEH-ORCH-14: when the runner pool last answered a runner's ask for work, and how many runs wait for one.</summary>
+    IRunnerStatus Runner { get; }
+}
+
+/// <summary>BEH-ORCH-14: whether the runner pool is being asked for work, on <c>GET /api/pipeline</c>.</summary>
+public interface IRunnerStatus
+{
+    /// <summary>When a runner last asked for work (any ask, even one answered 204), since Kit last started; null before the first.</summary>
+    DateTimeOffset? LastClaim { get; }
+
+    /// <summary>How many queued runs wait in the pool for a runner to take them.</summary>
+    int Waiting { get; }
 }

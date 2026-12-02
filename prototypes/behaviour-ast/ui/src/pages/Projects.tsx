@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Card } from '@jemmy8oy-northstar/design-system'
-import { fetchGitHubHealth, fetchProjects } from '../api/client'
+import { fetchGitHubHealth, fetchLovableRepos, fetchProject, fetchProjects } from '../api/client'
 import { useResource } from '../hooks/useResource'
 import type { GitHubProject, ProjectSummary, SessionState } from '../api/types'
 import CoverageBadge from '../components/CoverageBadge'
@@ -10,6 +10,7 @@ import ResourceView from '../components/Resource'
 import { useSession } from '../components/session'
 import { useFlags } from '../components/flags'
 import Tour from '../components/Tour'
+import WorkingTowards from '../components/WorkingTowards'
 import { tourSeen } from '../components/tourStore'
 import { byProject } from '../features'
 import { isIdea } from '../board'
@@ -70,6 +71,48 @@ export default function Projects() {
           </>
         )}
       </ResourceView>
+      {session?.gitHub && <OnboardLovable />}
+    </>
+  )
+}
+
+/**
+ * BEH-LOVABLE-1: onboard an existing app built in Lovable. The source is a repo in the user's own GitHub that
+ * Lovable's sync has written to; the server has already left out repos the user does not own and repos Kit
+ * already has a corpus for. Each choice links to its repo for now: the first spec comes in the next slice.
+ */
+function OnboardLovable() {
+  const found = useResource(fetchLovableRepos, [])
+  return (
+    <>
+      <h2>Onboard a Lovable app</h2>
+      <p className="muted">Bring an app built in Lovable onto Kit, starting from its repo in your GitHub.</p>
+      {found.state === 'loading' ? (
+        <p className="muted">Looking for Lovable repos in your GitHub…</p>
+      ) : found.state === 'error' ? (
+        <p role="alert">Your Lovable repos could not be read: {found.message}</p>
+      ) : found.value.gitHubError ? (
+        <p role="alert">Your Lovable repos could not be read: {found.value.gitHubError}</p>
+      ) : (found.value.repos ?? []).length === 0 ? (
+        <p className="muted">
+          No Lovable repo was found in the GitHub connected to Kit. Lovable&apos;s GitHub sync must be on for the app.
+        </p>
+      ) : (
+        <ul className="cards" aria-label="Lovable repo list">
+          {found.value.repos.map((r) => (
+            <li key={r.fullName}>
+              <Card>
+                <h3>
+                  <a href={r.htmlUrl} target="_blank" rel="noreferrer">
+                    {r.fullName}
+                  </a>
+                </h3>
+                <p className="muted">Kit&apos;s first spec of this app comes next.</p>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   )
 }
@@ -228,6 +271,7 @@ function ProjectGroup({ project, files }: { project: string; files: ProjectSumma
       <h2>
         <Link to={`/projects/${encodeURIComponent(project)}`}>{project}</Link>
       </h2>
+      <RowGoal apps={files.filter((f) => !f.error).map((f) => f.app)} />
       <div className="badges">
         <Count n={sum((f) => f.behaviours)} one="behaviour" tone="primary" />
         {conflicts ? <Count n={conflicts} one="conflict" tone="warning" /> : null}
@@ -241,6 +285,18 @@ function ProjectGroup({ project, files }: { project: string; files: ProjectSumma
       ))}
     </Card>
   )
+}
+
+/**
+ * BEH-NARR-1 (kit.notes.md#2026-11-24-2246Z): on the projects page each project leads with what it is
+ * working towards, the same line its project page shows (WorkingTowards, from the same goalOf). Read per
+ * row, as GitHubHealth is, so one slow project never holds the list. A read that fails shows nothing
+ * here; the row keeps its counts.
+ */
+function RowGoal({ apps }: { apps: string[] }) {
+  const key = apps.join('\n')
+  const files = useResource(() => Promise.all(apps.map((app) => fetchProject(app))), [key])
+  return files.state === 'ready' ? <WorkingTowards files={files.value} /> : null
 }
 
 function ProjectRow({ project }: { project: ProjectSummary }) {
@@ -262,6 +318,7 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
       <h2>
         <Link to={`/projects/${encodeURIComponent(project.app)}`}>{project.app}</Link>
       </h2>
+      <RowGoal apps={[project.app]} />
       <p className="muted">{project.corpus}</p>
       <div className="badges">
         {/* A trial corpus describes an app that does not exist. It belongs in

@@ -19,6 +19,8 @@ const table = [
   { id: 'FEAT-INBOX', title: 'His items, one at a time', operator: true, testers: false },
   { id: 'FEAT-HEALTH', title: 'Kit health', operator: true, testers: true },
   { id: 'FEAT-PARSER', title: 'Parser', operator: true, testers: false },
+  { id: 'FEAT-EPICS', title: 'The epic board', operator: true, testers: true },
+  { id: 'FEAT-BOARD', title: 'The ticket board', operator: true, testers: true },
 ]
 
 type Posted = { path: string; body: unknown }
@@ -87,12 +89,22 @@ describe('Settings lists the features (BEH-FLAGS-1)', () => {
 
 describe('A switched-off feature is gone for that group (BEH-FLAGS-2)', () => {
   it('BEH-FLAGS-2 leaves the navigation entry of a feature that is off for testers out of their bar', async () => {
-    vi.stubGlobal('fetch', server(ann, { group: 'testers', off: ['FEAT-HEALTH', 'FEAT-PARSER'] }).fn)
+    vi.stubGlobal('fetch', server(ann, { group: 'testers', off: ['FEAT-BOARD'] }).fn)
     render(<App />)
 
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(await within(nav).findByRole('link', { name: 'Activity' })).toBeInTheDocument()
-    expect(within(nav).queryByRole('link', { name: 'Health' })).not.toBeInTheDocument()
+    const menu = await openMenu()
+    expect(await within(menu).findByRole('link', { name: 'Epics' })).toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'All Tickets' })).not.toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Inbox' })).toBeInTheDocument()
+  })
+
+  it('BEH-FLAGS-2 leaves the Inbox out of the top bar when it is off for testers (BEH-NAV-4)', async () => {
+    vi.stubGlobal('fetch', server(ann, { group: 'testers', off: ['FEAT-INBOX'] }).fn)
+    render(<App />)
+
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(await within(nav).findByRole('button', { name: 'Menu' })).toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: 'Inbox' })).not.toBeInTheDocument()
   })
 
@@ -100,8 +112,8 @@ describe('A switched-off feature is gone for that group (BEH-FLAGS-2)', () => {
     vi.stubGlobal('fetch', server(james, { group: 'operator', off: [], features: table }).fn)
     render(<App />)
 
-    const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(await within(nav).findByRole('link', { name: 'Health' })).toBeInTheDocument()
+    const menu = await openMenu()
+    expect(await within(menu).findByRole('link', { name: 'All Tickets' })).toBeInTheDocument()
   })
 
   it('BEH-FLAGS-2 answers a direct visit to a switched-off page with a short message, not the page', async () => {
@@ -113,13 +125,13 @@ describe('A switched-off feature is gone for that group (BEH-FLAGS-2)', () => {
     expect(screen.getByText(/isn't switched on for you/)).toBeInTheDocument()
   })
 
-  it('BEH-FLAGS-2 hides a board view that is off and points the Board link at one that is on', async () => {
+  it('BEH-FLAGS-2 hides a board view that is off and leaves the epic board in the top bar', async () => {
     window.history.pushState({}, '', '/board')
     vi.stubGlobal('fetch', server(ann, { group: 'testers', off: ['FEAT-BOARD'] }).fn)
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Not available' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Board' })).toHaveAttribute('href', '/epics')
+    expect(within(await openMenu()).getByRole('link', { name: 'Epics' })).toHaveAttribute('href', '/epics')
   })
 
   it('BEH-FLAGS-2 shows everything when the switches cannot be read: it hides screens, it is not a guard', async () => {
@@ -130,7 +142,12 @@ describe('A switched-off feature is gone for that group (BEH-FLAGS-2)', () => {
         : s.fn(path, init)))
     render(<App />)
 
-    const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(await within(nav).findByRole('link', { name: 'Health' })).toBeInTheDocument()
+    expect(await within(await openMenu()).findByRole('link', { name: 'All Tickets' })).toBeInTheDocument()
   })
 })
+
+/** BEH-NAV-4: opens the top bar's menu and returns its list of pages. */
+async function openMenu(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }))
+  return screen.getByRole('list', { name: 'Global pages' })
+}

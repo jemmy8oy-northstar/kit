@@ -1,12 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Projects from './Projects'
 import { SessionContext } from '../components/session'
-import type { SessionState } from '../api/types'
+import WorkingTowards from '../components/WorkingTowards'
+import { noNotes } from '../test/noNotes'
+import type { ProjectDetail, SessionState } from '../api/types'
 import projectsFixture from '../test/fixtures/projects.json'
+import snipIt from '../test/fixtures/project-snip-it.json'
 
 function mockFetch(body: unknown, init: { ok?: boolean; status?: number } = {}) {
   const ok = init.ok ?? true
@@ -344,6 +347,104 @@ describe('BEH-WELCOME-1: a new user connects their GitHub, then sees their proje
   })
 })
 
+describe('BEH-LOVABLE-1: a user can onboard an existing app built in Lovable onto Kit', () => {
+  const ann = { required: true, signedIn: true, accounts: true, user: 'ann', gitHub: 'ann-gh' } as SessionState
+
+  /** The projects list and the Lovable list answer separately, as the two routes do; every path asked is kept. */
+  function mockRoutes(lovable: unknown) {
+    const asked: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) => {
+        asked.push(path)
+        const body = path.startsWith('/api/github/lovable-repos') ? lovable : { projects: [], gitHub: [] }
+        return { ok: true, status: 200, statusText: 'OK', json: async () => body }
+      }),
+    )
+    return asked
+  }
+
+  const repo = { fullName: 'ann-gh/todo-app', htmlUrl: 'https://github.com/ann-gh/todo-app', pushedAt: '2026-11-01T10:00:00Z' }
+
+  it('BEH-LOVABLE-1: opening the projects page (KitProjects) shows the onboarding entry in KitMain', async () => {
+    const asked = mockRoutes({ repos: [repo] })
+    renderProjects(ann)
+
+    expect(await screen.findByRole('heading', { name: 'Onboard a Lovable app' })).toBeInTheDocument()
+    const link = await screen.findByRole('link', { name: 'ann-gh/todo-app' })
+    expect(link).toHaveAttribute('href', 'https://github.com/ann-gh/todo-app')
+    expect(screen.getByText(/first spec of this app comes next/)).toBeInTheDocument()
+    expect(asked).toContain('/api/github/lovable-repos')
+  })
+
+  it("BEH-LOVABLE-1: with no Lovable repo found, the entry says so and that Lovable's GitHub sync must be on", async () => {
+    mockRoutes({ repos: [] })
+    renderProjects(ann)
+
+    expect(await screen.findByText(/No Lovable repo was found/)).toHaveTextContent(/GitHub sync must be on/)
+    expect(screen.queryByRole('list', { name: 'Lovable repo list' })).not.toBeInTheDocument()
+  })
+
+  it('BEH-LOVABLE-1: a GitHub that could not be read is said, never shown as no Lovable repo', async () => {
+    mockRoutes({ repos: [], gitHubError: 'GitHub answered 503 when listing your repositories' })
+    renderProjects(ann)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('GitHub answered 503 when listing your repositories')
+    expect(screen.queryByText(/No Lovable repo was found/)).not.toBeInTheDocument()
+  })
+
+  it('BEH-LOVABLE-1: the onboarding source is a GitHub repo the user owns; a Lovable export file is not accepted', async () => {
+    mockRoutes({ repos: [repo] })
+    const { container } = renderProjects(ann)
+
+    await screen.findByRole('link', { name: 'ann-gh/todo-app' })
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    // The choices are repos, each a link to its repo on github.com; nothing else is offered as a source.
+    const choices = within(screen.getByRole('list', { name: 'Lovable repo list' })).getAllByRole('link')
+    expect(choices.map((a) => a.getAttribute('href'))).toEqual(['https://github.com/ann-gh/todo-app'])
+  })
+
+  it('BEH-LOVABLE-1: a repo the user does not own is refused as an onboarding source', async () => {
+    // The refusal is the server's (xunit: BEH_LOVABLE_1_a_repo_owned_by_someone_else_is_refused_and_never_read):
+    // the owner is the account Kit's installation is on. What the page owns is that it offers no way round it:
+    // it asks one route with no owner or repo in the request, and has no field to type a repo into.
+    const asked = mockRoutes({ repos: [repo] })
+    renderProjects(ann)
+
+    await screen.findByRole('link', { name: 'ann-gh/todo-app' })
+    expect(asked.filter((p) => p.includes('lovable'))).toEqual(['/api/github/lovable-repos'])
+    expect(screen.queryByRole('textbox', { name: /repo/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('other-gh/their-app')).not.toBeInTheDocument()
+  })
+
+  it('BEH-LOVABLE-1: a non-Lovable repo or other tech stack is not offered in this slice', async () => {
+    // The page lists exactly what the Lovable route returned, and not the user's other repos, which the projects route knows.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) => {
+        const body = path.startsWith('/api/github/lovable-repos')
+          ? { repos: [repo] }
+          : { projects: [], gitHub: [{ name: 'plain', fullName: 'ann-gh/plain', url: 'https://github.com/ann-gh/plain', corpus: ['a.beh'] }] }
+        return { ok: true, status: 200, statusText: 'OK', json: async () => body }
+      }),
+    )
+    renderProjects(ann)
+
+    const list = await screen.findByRole('list', { name: 'Lovable repo list' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(list).queryByText('ann-gh/plain')).not.toBeInTheDocument()
+    expect(screen.queryByText(/React|Vue|Angular|Next\.js|Rails/)).not.toBeInTheDocument()
+  })
+
+  it('BEH-LOVABLE-1: the entry is not shown before a GitHub is connected', async () => {
+    mockRoutes({ repos: [repo] })
+    renderProjects({ ...ann, gitHub: undefined })
+
+    expect(await screen.findByTestId('welcome-steps')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Onboard a Lovable app' })).not.toBeInTheDocument()
+  })
+})
+
 describe('BEH-FEAT-4: the three files of kit are one project', () => {
   // The directive is what groups the files; a file without it would be a card of its own.
   const behaviours = path.resolve(process.cwd(), '..', 'behaviours')
@@ -363,5 +464,95 @@ describe('BEH-FEAT-4: the three files of kit are one project', () => {
     expect(screen.queryByRole('link', { name: 'kit-hosted' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'snip-it' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2)
+  })
+})
+
+describe('BEH-NARR-1: the projects page leads each project with what it is working towards', () => {
+  // Answer each read by its path, so the list and each project's own detail can differ.
+  function routeFetch(routes: Record<string, unknown>) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const notes = noNotes(url, init)
+        if (notes) return notes
+        const hit = Object.keys(routes).find((path) => url.endsWith(path))
+        return hit
+          ? { ok: true, status: 200, statusText: 'OK', json: async () => routes[hit] }
+          : { ok: false, status: 404, statusText: 'Not Found', json: async () => ({ error: 'no-such-route' }) }
+      }),
+    )
+  }
+
+  const row = projectsFixture.projects.find((p) => p.app === 'snip-it')!
+  const ids = snipIt.behaviours.map((b) => b.id)
+  // Two behaviours pending under one open epic: the goal, 6 of 8 built.
+  const goalBody = {
+    ...snipIt,
+    epics: [{ id: 'EPIC-GO', title: 'Ship the editor', at: 'x:1' }],
+    features: [{ id: 'FEAT-GO', title: 'Editor', in: [], at: 'x:1', epics: ['EPIC-GO'] }],
+    behaviours: snipIt.behaviours.map((b, i) => ({ ...b, in: ['FEAT-GO'], pending: i < 2 })),
+  }
+
+  it('BEH-NARR-1: each project row names its goal epic as a link, after its name and before its corpus and counts', async () => {
+    routeFetch({ '/api/projects': { projects: [row] }, '/api/projects/snip-it': goalBody })
+    renderProjects()
+
+    const link = await screen.findByRole('link', { name: 'Ship the editor' })
+    expect(link).toHaveAttribute('href', '/projects/snip-it/epics/EPIC-GO')
+    const lead = link.closest('p')!
+    expect(lead).toHaveTextContent(`Working towards: Ship the editor ${ids.length - 2} of ${ids.length} behaviours built`)
+
+    const name = screen.getByRole('heading', { name: 'snip-it', level: 2 })
+    const corpus = screen.getByText(row.corpus!)
+    const counts = screen.getByText(`${ids.length} behaviours`)
+    expect(name.compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lead.compareDocumentPosition(corpus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lead.compareDocumentPosition(counts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('BEH-NARR-1: the goal on the projects page is the one the project page shows, text and link alike', async () => {
+    routeFetch({ '/api/projects': { projects: [row] }, '/api/projects/snip-it': goalBody })
+    renderProjects()
+
+    const shown = (await screen.findByRole('link', { name: 'Ship the editor' })).closest('p')!
+    const projectPage = render(
+      <MemoryRouter>
+        <WorkingTowards files={[goalBody as unknown as ProjectDetail]} />
+      </MemoryRouter>,
+    )
+    expect(projectPage.container.textContent).toBe(shown.textContent)
+    expect(within(projectPage.container).getByRole('link', { name: 'Ship the editor' })).toHaveAttribute(
+      'href',
+      shown.querySelector('a')!.getAttribute('href'),
+    )
+  })
+
+  it('BEH-NARR-1: the projects page skips an epic its title parks out of scope, as the project page does', async () => {
+    const body = {
+      ...snipIt,
+      epics: [
+        { id: 'EPIC-OUT', title: 'Later, out of scope', at: 'x:1' },
+        { id: 'EPIC-GO', title: 'Ship the editor', at: 'x:2' },
+      ],
+      features: [
+        { id: 'FEAT-OUT', title: 'Later', in: [], at: 'x:1', epics: ['EPIC-OUT'] },
+        { id: 'FEAT-GO', title: 'Editor', in: [], at: 'x:2', epics: ['EPIC-GO'] },
+      ],
+      behaviours: snipIt.behaviours.map((b, i) => ({ ...b, in: [i < 4 ? 'FEAT-OUT' : 'FEAT-GO'], pending: true })),
+    }
+    routeFetch({ '/api/projects': { projects: [row] }, '/api/projects/snip-it': body })
+    renderProjects()
+
+    expect(await screen.findByRole('link', { name: 'Ship the editor' })).toHaveAttribute('href', '/projects/snip-it/epics/EPIC-GO')
+    expect(screen.queryByRole('link', { name: 'Later, out of scope' })).not.toBeInTheDocument()
+  })
+
+  it('BEH-NARR-1: a project with no epic shows no working-towards line on the projects page', async () => {
+    routeFetch({ '/api/projects': { projects: [row] }, '/api/projects/snip-it': snipIt })
+    renderProjects()
+
+    await screen.findByRole('heading', { name: 'snip-it', level: 2 })
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/projects/snip-it')))
+    expect(screen.queryByText(/Working towards/)).not.toBeInTheDocument()
   })
 })

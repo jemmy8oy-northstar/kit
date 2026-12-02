@@ -57,12 +57,24 @@ function renderTickets(tickets: Ticket[], detail: { features: Feature[]; behavio
   )
   render(
     <MemoryRouter>
-      <Tickets app="alpha" />
+      <Tickets apps={['alpha']} />
     </MemoryRouter>,
   )
 }
 
 describe('the ticket board (BEH-TICKET-1)', () => {
+  it('shows a dependent ticket as waiting, with the ids it waits on beside it, and not as blocked (BEH-TICKET-14, BEH-TICKET-13)', async () => {
+    renderTickets(
+      [ticket({ slug: 'after', title: 'After the import', state: 'ready', dependsOn: ['import', 'export'], waitingOn: ['import'] })],
+      { features: [], behaviours: [] },
+    )
+    const after = within((await screen.findByText('After the import')).closest('.board-card') as HTMLElement)
+    expect(after.getByTestId('waiting-on')).toHaveTextContent('Waits on import')
+    expect(after.getByText('⏳ waiting')).toBeInTheDocument()
+    expect(after.queryByTestId('blocked-because')).not.toBeInTheDocument()
+    expect(after.queryByText('🚧 blocked')).not.toBeInTheDocument()
+  })
+
   it('shows each ticket with its status and its open question (BEH-TICKET-1)', async () => {
     renderTickets(
       [
@@ -77,6 +89,25 @@ describe('the ticket board (BEH-TICKET-1)', () => {
     const builds = within(screen.getByText('Builds').closest('.board-card') as HTMLElement)
     expect(builds.getByText('built')).toBeInTheDocument()
     expect(builds.queryByTestId('blocked-because')).not.toBeInTheDocument()
+  })
+
+  it('shows the behaviours a ticket changes as its own list, and a ticket that names none stays in its column, under no behaviour (BEH-TICKET-1)', async () => {
+    renderTickets(
+      [
+        ticket({ slug: 'two', title: 'Changes two', state: 'ready', cards: ['A-1', 'A-2'] }),
+        ticket({ slug: 'none', title: 'Changes none', state: 'ready', cards: [] }),
+      ],
+      { features: [feat('FEAT-ONE')], behaviours: [beh('A-1', ['FEAT-ONE']), beh('A-2', ['FEAT-ONE'])] },
+    )
+    const two = within((await screen.findByText('Changes two')).closest('.board-card') as HTMLElement)
+    const list = two.getByRole('list', { name: 'Specs touched' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['A-1', 'A-2'])
+
+    // Removing its list (it names no behaviour) leaves the ticket in its column, not under a behaviour.
+    const none = screen.getByText('Changes none').closest('li') as HTMLElement
+    expect(none.closest('[data-card]')).toBeNull()
+    expect(none.closest('[data-state="ready"]')).not.toBeNull()
+    expect(within(none).queryByRole('list', { name: 'Specs touched' })).not.toBeInTheDocument()
   })
 
   it('still shows a ticket that names no epic, on the ticket board (BEH-TICKET-7)', async () => {

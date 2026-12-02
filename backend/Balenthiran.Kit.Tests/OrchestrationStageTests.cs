@@ -117,6 +117,67 @@ public class OrchestrationStageTests
         Assert.Contains("the runs one", parsed.Error);
     }
 
+    [Fact]
+    public void BEH_ORCH_1_A_card_id_with_a_note_in_brackets_reads_as_the_id()
+    {
+        // ticket-depends-on-tickets' triage bundle, 2026-12-02: it stopped on these lines.
+        var text = "# Backlog tickets can depend on other tickets\nWork-item: ticket-depends-on-tickets\nCards:\n"
+            + "- BEH-TICKET-2 (changed: triage may add a dependent backlog ticket)\n"
+            + "- BEH-TICKET-12 (new: triage marks a backlog ticket as depending on tickets; board shows them)\n"
+            + "- new: a third card\nNotes:\n- kit.notes.md#2026-12-02 08:01Z\nFiles:\nContext:\nx\n";
+
+        var parsed = ContextBundle.Parse(text);
+
+        Assert.True(parsed.Ok, parsed.Error);
+        Assert.Equal(["BEH-TICKET-2", "BEH-TICKET-12", "new: a third card"], parsed.Bundle!.Cards);
+    }
+
+    [Theory]
+    [InlineData("- BEH-TICKET-2 changed")]
+    [InlineData("- the BEH-TICKET-2 (changed)")]
+    [InlineData("- BEH-TICKET-2 (changed) and more")]
+    public void BEH_ORCH_1_A_card_with_a_note_not_in_trailing_brackets_is_still_refused(string line)
+    {
+        var parsed = ContextBundle.Parse(Sample().Render().Replace("- BEH-USERS-9", line));
+
+        Assert.False(parsed.Ok);
+    }
+
+    [Fact]
+    public void BEH_ORCH_2_Several_flag_lines_are_one_flag_at_the_highest_level()
+    {
+        // beh-users-7's bundle, 2026-12-02: the implement stage added a second Flag under design's, and it stopped.
+        var text = Sample("x").Render().Replace("Flag: x\n",
+            "Flag: only part of BEH-USERS-7 is built (level: high)\nFlag: the reading mixes £ and $ (level: low)\nReview: revised — states the rate\n");
+
+        var parsed = ContextBundle.Parse(text);
+
+        Assert.True(parsed.Ok, parsed.Error);
+        Assert.Equal("only part of BEH-USERS-7 is built; the reading mixes £ and $ (level: high)", parsed.Bundle!.Flag);
+        Assert.Equal(FlagLevel.High, FlagLevels.Of(parsed.Bundle.Flag));
+        Assert.Equal(ReviewOutcome.Revised, parsed.Bundle.Review!.Outcome);
+        Assert.True(ContextBundle.Parse(parsed.Bundle.Render()).Ok);
+    }
+
+    [Fact]
+    public void BEH_ORCH_2_Two_low_flags_stay_low_and_an_unlevelled_one_makes_them_high()
+    {
+        var low = ContextBundle.Parse(Sample("x").Render().Replace("Flag: x\n", "Flag: a (level: low)\nFlag: b (level: low)\n"));
+        var high = ContextBundle.Parse(Sample("x").Render().Replace("Flag: x\n", "Flag: a (level: low)\nFlag: b\n"));
+
+        Assert.Equal("a; b (level: low)", low.Bundle!.Flag);
+        Assert.Equal(FlagLevel.High, FlagLevels.Of(high.Bundle!.Flag));
+    }
+
+    [Fact]
+    public void BEH_ORCH_2_An_empty_flag_among_several_is_still_refused()
+    {
+        var parsed = ContextBundle.Parse(Sample("x").Render().Replace("Flag: x\n", "Flag: a (level: low)\nFlag:\n"));
+
+        Assert.False(parsed.Ok);
+        Assert.Contains("flag", parsed.Error, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -192,6 +253,18 @@ public class OrchestrationStageTests
         Assert.Contains("\"review unreviewed\"", task);
         Assert.Contains("Delete no card", task);
         Assert.Contains("Do not edit any note", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_16_The_triage_task_writes_a_new_card_as_pending_and_sends_a_note_to_the_card_already_sourced_from_it()
+    {
+        // claude-code-bot#151: kit#832 re-carded a 2026-11-15 note whose two pending cards already existed, without a
+        // pending line, so the gate failed for cards nothing built and its fix run was not allowed to say so.
+        var task = TriageStage.BuildTask("kit", Notes, Cards, specPath: "kit.beh").Text;
+
+        Assert.Contains("the lines \"review unreviewed\" and \"pending\"", task);
+        Assert.Contains("Reuse a card already sourced from the note.", task);
+        Assert.True(task.Length <= KitRouter.MaxTask, $"{task.Length} > {KitRouter.MaxTask}");
     }
 
     [Fact]
@@ -509,7 +582,7 @@ public class OrchestrationStageTests
 
         Assert.Equal("m-low", Orchestrator.ModelFor(PipelineStage.Review, models, "x (level: low)"));
         Assert.Equal("m-review", Orchestrator.ModelFor(PipelineStage.Review, models, "x"));
-        Assert.Equal("m-spec", Orchestrator.ModelFor(PipelineStage.Spec, models, "x (level: low)"));
+        Assert.Equal("m-spec", Orchestrator.ModelFor(PipelineStage.Design, models, "x (level: low)"));
     }
 
     [Fact]

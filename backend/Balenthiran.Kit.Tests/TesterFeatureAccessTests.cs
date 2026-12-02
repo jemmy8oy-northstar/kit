@@ -109,6 +109,7 @@ public class TesterFeatureAccessTests
         [
             $"/api/projects/{app}/promote",
             $"/api/projects/{app}/depth",
+            $"/api/projects/{app}/review",
             $"/api/projects/{app}/conflicts",
             "/api/settings/idle",
             "/api/settings/features",
@@ -312,5 +313,8 @@ public class TesterFeatureAccessTests
 
         public Task<IReadOnlyDictionary<string, string>> FilesAsync(long installation, string fullName, Func<string, bool> wanted, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+
+        public Task<IReadOnlyList<ILovableRepo>> LovableReposAsync(long installation, string account, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ILovableRepo>>([]);
     }
 }
