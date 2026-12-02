@@ -94,3 +94,6 @@
 - The Chat's in-hand block only ever holds his moves: `mine()` in `ui/src/inbox.ts` keeps `ownerOf === 'james'`. So Queue and Done never appear there; their words come from `COLUMN_TITLE` in `ui/src/board.ts`, which the Board also uses.
 - Approve and Skip take the item off the block (BEH-CHAT-3), so the approved item's new column is not shown there. Undo brings it back with its earlier label.
 - The UI lives at `prototypes/behaviour-ast/ui/`, not `ui/`. Its job: `npm ci && npm run lint && npm run build && npm test`.
+
+## BEH-USERS-13 (BYO AI subscription, bundle beh-users-13)
+- Not buildable yet: its card waits on the cost work and on reading OpenAI's and Anthropic's terms. Runs are operator-only (KitRouter.Runs.cs), so a user's own subscription has no run path until BEH-USERS-9 lands, and no credit ledger exists until BEH-USERS-7 does. Flagged in the bundle, no code written.

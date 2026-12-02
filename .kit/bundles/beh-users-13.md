@@ -1,5 +1,6 @@
 # A user brings their own AI subscription by signing in with its provider, as a cheaper tier
 Work-item: beh-users-13
+Flag: not built, no tests written: the card waits on the cost work and on reading OpenAI's and Anthropic's terms, and neither is in the repo; BEH-USERS-9 is pending and runs are operator-only (KitRouter.Runs.cs:191), and no credit ledger exists (BEH-USERS-7 pending), so the test plan has nothing to call and the terms policy in test 2 cannot be verified here (level: high)
 Cards:
 - BEH-USERS-13
 Notes:
