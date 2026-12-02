@@ -1,15 +1,17 @@
 # Enable dev -> main release for kit
 Work-item: kit-dev-to-main-release
 Flag: Turning on the dev -> main release for kit lets the pipeline merge into main; the spec line states the assumption that this is his intent (level: high)
+Review: revised — the switch is already on for kit: kit.beh carries `# kit:promote self` from approved BEH-SETTINGS-4 (his grant, kit#286), so no intent is assumed and nothing new is turned on; Context and Cards corrected, the build is tests only
 Cards:
 - BEH-PR-2
+- BEH-SETTINGS-4
 Notes:
 - prototypes/behaviour-ast/behaviours/kit.notes.md#2026-11-24 23:08Z
 Files:
 - prototypes/behaviour-ast/behaviours/kit.beh
 - prototypes/behaviour-ast/behaviours/kit-ui.beh
 Context:
-Note asks that kit be able to perform a dev -> main release. The release is a project setting, toggled in project settings, default off. Build step: switch the setting on for the kit project only (its # kit:... settings line or the settings store, whichever the project settings page writes), leave the default off for all other projects. Do not run a release; only enable the ability. BEH-PR-2 was edited with one contract line recording this assumption, marked unreviewed.
+Note asks that kit be able to perform a dev -> main release. The release is a project setting, toggled in project settings, default off. The setting already exists and is already on for kit: BEH-SETTINGS-4 (kit-ui.beh, approved) built the "Promotion to main" switch as a `# kit:promote self` line in the project's own file, and kit.beh already carries that line, seeded from his grant (kit#286). Build step: change no corpus setting line; add the tests below so that "on for kit only, off by default" is pinned. If kit.beh ever lacks the line, do not add it in this work item; raise it with him instead. Do not run a release; only enable the ability. BEH-PR-2 was edited with one contract line recording this assumption, marked unreviewed.
 
 Test plan:
 - BEH-PR-2: kit's primary corpus file (kit.beh) carries `# kit:promote self`, and no other committed corpus file carries a `kit:promote` line, so the switch is on for kit only (new test reading the committed corpora, in CommittedArtefactTests)
