@@ -3877,13 +3877,52 @@ public class PipelineTests
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
         EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
 
-        // Still at HeadA, the commit that already failed: no test is paid for again, and no second fix.
+        // Still at HeadA: the fix run found the suite passing (claude-code-bot#151), so HeadA is tested once more, not fixed again.
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        var retest = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("test", retest.Stage);
+        Assert.Contains(HeadA, retest.Task);
+
+        // Red again at the same head: no third run of either kind, and the ticket stops saying both were tried.
+        EndRunFailed(rig, retest, Red);
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
 
         var item = ItemOf(rig, "a");
-        Assert.Equal((WorkItemStatus.Stopped, "its tests still fail at abc1234 after a fix run changed nothing"), (item.Status, item.StoppedBecause));
+        Assert.Equal((WorkItemStatus.Stopped, "its tests still fail at abc1234 after a fix run changed nothing and a retest"), (item.Status, item.StoppedBecause));
         Assert.Null(rig.Claim());
         Assert.True(Pipeline.Retryable(item.StoppedBecause));
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_12_a_red_that_a_retest_does_not_repeat_was_load_and_the_ticket_goes_on_to_merge()
+    {
+        // claude-code-bot#151, 2026-12-02: four kit tickets were red on the runner, their fix runs changed nothing, and the
+        // same commits passed the same command elsewhere. A green retest is the head's verdict.
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        rig.Merges.Answer = NeedsTest(HeadA);
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRunFailed(rig, Assert.IsType<PoolClaim>(rig.Claim()), Red);
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true); // the retest passes
+
+        var item = ItemOf(rig, "a");
+        Assert.NotEqual(WorkItemStatus.Stopped, item.Status);
+        Assert.Null(item.StoppedBecause);
+    }
+
+    [Fact]
+    public void BEH_ORCH_12_a_fix_task_names_the_exact_test_command_that_judged_it_red()
+    {
+        var bundle = ContextBundle.Parse(Specced("a")).Bundle!;
+        var task = FixStage.BuildTask("demo", bundle, "dev", HeadA, "bash scripts/test-suite.sh");
+
+        Assert.Contains("run exactly `bash scripts/test-suite.sh`", task);
+        Assert.Contains("If it passes, run it twice more", task);
+        Assert.Contains("Kit then tests the commit once more", task);
+        Assert.DoesNotContain(TestStage.WholeSuite, task);
+        Assert.Contains("Do not delete or weaken a test", task);
     }
 
     [Fact]
@@ -4467,6 +4506,23 @@ public class PipelineTests
         // The task still says it all, for a runner older than the command.
         Assert.Contains("kit/work/a", claim.Task);
         Assert.Contains(HeadA, claim.Task);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_12_a_fix_run_of_a_project_with_a_test_line_is_told_that_command_and_is_still_an_agent()
+    {
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        NameSuite(rig, "# kit:test bash scripts/test-suite.sh");
+        rig.Merges.Answer = NeedsTest(HeadA);
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRunFailed(rig, Assert.IsType<PoolClaim>(rig.Claim()), Red);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        var fix = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("fix", fix.Stage);
+        Assert.Contains("run exactly `bash scripts/test-suite.sh`", fix.Task);
+        Assert.Null(fix.TestCommand); // a fix run is the model's: only a test run is the command alone
     }
 
     [Fact]
