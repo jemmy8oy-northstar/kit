@@ -4,7 +4,7 @@ import { fetchRunVisibility } from '../api/client'
 import type { RecentRun, RunVisibility } from '../api/types'
 import { useResource } from '../hooks/useResource'
 import ResourceView from '../components/Resource'
-import { costText, took, when } from '../runs'
+import { costText, stageName, took, when } from '../runs'
 
 /**
  * One run's details page (BEH-UI-9): the run the card opened, the stages of its work item with each stage's recorded
@@ -63,7 +63,7 @@ function Details({ page, id }: { page: RunVisibility; id: string }) {
           <h2>Stages of this work item</h2>
           <ol aria-label="Stages of this work item" className="activity">
             {stages.map((s) => (
-              <li key={s.runId}>{s.stage ?? 'by hand'} · {s.model} · {costText(s.costUsd)}</li>
+              <li key={s.runId}>{stageName(s.stage) ?? 'by hand'} · {s.model} · {costText(s.costUsd)}</li>
             ))}
           </ol>
 
@@ -73,7 +73,7 @@ function Details({ page, id }: { page: RunVisibility; id: string }) {
           ) : (
             <ul aria-label="Reviews requested" className="activity">
               {reviews.map((rv) => (
-                <li key={rv.runId}>Review requested by {rv.requestedBy ?? 'unknown'} at {rv.stage ?? 'unknown'}</li>
+                <li key={rv.runId}>Review requested by {rv.requestedBy ?? 'unknown'} at {stageName(rv.stage) ?? 'unknown'}</li>
               ))}
             </ul>
           )}
@@ -85,7 +85,7 @@ function Details({ page, id }: { page: RunVisibility; id: string }) {
             <ul aria-label="Agents running on this work item" className="activity">
               {agents.map((a) => (
                 <li key={a.id}>
-                  {a.stage ?? 'by hand'} · {a.model} · since {when(a.started)}
+                  {stageName(a.stage) ?? 'by hand'} · {a.model} · since {when(a.started)}
                   {a.flag ? <div>Flagged: {a.flag}{a.flaggedBy ? `, by ${a.flaggedBy}` : ''}</div> : null}
                 </li>
               ))}

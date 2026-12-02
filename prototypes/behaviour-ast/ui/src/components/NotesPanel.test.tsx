@@ -397,7 +397,7 @@ describe('note anchors (BEH-NOTE-10)', () => {
   })
 })
 
-describe('BEH-TICKET-6: a note triage has taken shows a triage tag', () => {
+describe('BEH-TICKET-12: a note triage has taken shows a triage tag', () => {
   it('shows a "Triaged" tag beside the source tag of a note triage has taken, and none on one it has not', async () => {
     server([
       note('2026-10-09 08:00Z', null, 'triaged into a bundle', { from: 'chat', triaged: true }),

@@ -12,7 +12,7 @@ public static class TestStage
 {
     /// <summary>
     /// claude-code-bot#151: what "the project's whole test suite" means, the same words in every stage that runs it (build,
-    /// resolve, fix and test). The build stage once ran only the test projects and the test stage ran every CI step, so five
+    /// resolve, fix and test). The implement stage once ran only the test projects and the test stage ran every CI step, so five
     /// pull requests passed their build, failed the spec gate at merge, and stopped.
     /// </summary>
     public const string WholeSuite = "the project's whole test suite: every test project, and every step its CI workflows under .github/workflows run "

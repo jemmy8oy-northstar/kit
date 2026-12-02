@@ -59,6 +59,12 @@ public static class TriageStage
     public static bool IsMalformed(PipelineTicket ticket) =>
         ticket.StoppedBecause?.StartsWith(MalformedPrefix, StringComparison.Ordinal) == true;
 
+    /// <summary>
+    /// Most characters a bundle may have, as the task tells the agent. The runner withholds a bundle over 16000 JSON-escaped
+    /// bytes and Kit then stops its ticket (claude-code-bot#152), so this stays well under that, leaving room for escaping.
+    /// </summary>
+    public const int MaxBundleChars = 10000;
+
     /// <summary>Where a work item's branch lives.</summary>
     public static string Branch(string slug) => $"kit/work/{slug}";
 
@@ -69,8 +75,10 @@ public static class TriageStage
     /// A note's text as the triage reads it: one left on a card says which, on its own first line, so the text need not
     /// name the card it is about. A note on the project (null card) is its text unchanged.
     /// </summary>
-    public static string OnCard(string? card, string text) =>
-        card is null ? text : $"(Left on card {card}.)\n{text}";
+    public static string OnCard(string? card, string text, string? by = null) =>
+        // BEH-USERS-15: a collaborator's note is never read as the operator's.
+        (by is null ? "" : $"(Left by {by}, a collaborator on this project's repo, not the operator: cite it as {by}'s note, never as his.)\n")
+        + (card is null ? text : $"(Left on card {card}.)\n{text}");
 
     /// <summary>
     /// The task for a triage run of <paramref name="project"/>: notes are (source ref, text) in the order to triage
@@ -94,30 +102,32 @@ public static class TriageStage
         var sb = new StringBuilder();
         sb.Append("You are the triage stage for project \"").Append(project).Append("\". Your job is to turn notes into a spec change and collect context, not to write tests or code.\n\n");
         sb.Append("Steps:\n");
-        sb.Append("1. Read the new notes below and the existing cards. Open a file only when a note needs it; read as little as you can.\n");
+        sb.Append("1. Read the new notes below and the existing cards. Open a file only when a note needs it.\n");
         sb.Append("2. For each note decide which existing cards it touches, or that a new card is needed. Do not edit any note. A ticket listed under \"Blocked, no reply from him\" has no answer from him: act on the default written on it, and report its bundle under that ticket's slug.\n");
-        sb.Append("3. Group notes in the same domain into ONE work item. Give each work item a slug: lower-case words joined by hyphens, at most ")
+        sb.Append("3. Group notes in the same domain into ONE work item. A note that asks for two separate changes gets one work item for each change. Give each work item a hyphenated, lower-case slug of at most ")
             .Append(ContextBundle.MaxSlug).Append(" characters.\n");
         sb.Append("4. For each work item, on branch ").Append(Branch("<work-item-slug>"))
             .Append(" (if it already exists on origin, check it out; otherwise create it from the branch you started on, not the default branch), change only the spec and the bundle:\n");
-        // BEH-ORCH-16 slice 2: the first agent writes the spec change; the spec stage after it only plans the tests.
-        sb.Append("   a. Edit the spec at ").Append(spec).Append(". For each existing card the notes touch, add or correct its contract lines so they say what the notes ask. For each new card, add a behaviour card shaped like the cards around it, with a new id in the same area and the line \"review unreviewed\". Start every contract line you write with \"contract my assumption:\". Change no other card. Delete no card: when a note says one should go, add to it \"contract my assumption: delete this card, because <reason>\".\n");
+        // BEH-ORCH-16 slice 2: the first agent writes the spec change; the design stage after it only plans the tests.
+        sb.Append("   a. Edit the spec at ").Append(spec).Append(". For each existing card the notes touch, add or correct its contract lines so they say what the notes ask. Reuse a card already sourced from the note. For each new card, add a behaviour card shaped like the cards around it, with a new id in the same area and the lines \"review unreviewed\" and \"pending\". Start every contract line you write with \"contract my assumption:\". Change no other card. Delete no card: when a note says one should go, add to it \"contract my assumption: delete this card, because <reason>\".\n");
         sb.Append("   b. Write one bundle at ").Append(BundlePath("<work-item-slug>")).Append(", listing under Cards the ids of every card you added or changed.\n");
         if (ticketSection.Length > 0)
         {
             sb.Append("   When a note covers the same thing as an open ticket listed below, report a bundle with THAT ticket's slug (an update of it: keep what still holds, add what the note brings) and do NOT open a second work item for it. Use a new slug only for work no open ticket covers.\n");
         }
 
-        sb.Append("5. Commit and push each branch to origin, then STOP. Do not start any other work and do not open a pull request.\n");
-        sb.Append("   Your turns are few: do each work item's checkout, spec edit, bundle write, commit and push in as few shell commands as you can, and push each before reading for the next. An unpushed change is lost.\n\n");
+        sb.Append("5. Commit and push each branch to origin, then STOP. Start no other work and open no pull request.\n");
+        sb.Append("   Your turns are few: do each work item's checkout, edits, commit and push in as few shell commands as you can, pushing each before reading on. An unpushed change is lost.\n\n");
         sb.Append("A bundle has exactly this shape (sections in this order, every list item on its own \"- \" line):\n\n```\n");
         sb.Append("# <short title>\nWork-item: <work-item-slug>\nCards:\n- <card id such as BEH-ORCH-1>\nNotes:\n- <source ref of each note it came from>\nFiles:\n- <repo path a builder will need>\nContext:\n<what a builder needs to know, so it need not search again>\n");
         sb.Append("```\n");
+        sb.Append("Keep every bundle under ").Append(MaxBundleChars.ToString("N0", System.Globalization.CultureInfo.InvariantCulture))
+            .Append(" characters: Kit cannot read a longer one and stops its ticket. When updating a bundle, shorten Context; never grow it.\n");
         sb.Append("If you are unsure of your assessment, add one line \"Flag: <one-line reason>\" straight after the Work-item line, so a stronger model reviews it. ").Append(FlagLevels.Guidance).Append(" Every note must appear in exactly one bundle.\n");
         sb.Append("A note that asks for nothing (a test, an empty or accidental note) goes in the work item \"").Append(SetAside)
-            .Append("\" with a Flag line saying why and the one card line \"new: nothing to build\". It is not built and its spec is not edited: a person looks at it later.\n");
+            .Append("\" with a Flag line saying why and the one card line \"new: nothing to build\". It is neither built nor specced: a person looks at it later.\n");
         sb.Append("A note that is an idea for later, not work to do now, goes in the work item \"").Append(Backlog)
-            .Append("\" with a Flag line saying why and its card lines (existing ids, or \"new: <title>\"). Its spec is not edited and it is not built.\n\n");
+            .Append("\" with a Flag line saying why and its card lines (existing ids, or \"new: <title>\"). It is neither specced nor built.\n\n");
 
         var noteParts = new List<string>();
         var budget = MaxTotalNoteChars;

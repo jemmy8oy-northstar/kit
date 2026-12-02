@@ -298,7 +298,7 @@ function NoteCard({
         {note.behaviour && <Badge tone="primary">{note.behaviour}</Badge>}
         {/* BEH-NOTE-15: where it came from; a note that did not say shows nothing. */}
         {note.from && NOTE_ORIGINS.includes(note.from) && <span className="muted">from {note.from.replace('-', ' ')}</span>}
-        {/* BEH-TICKET-6: triage has taken it (a bundle, a set-aside or a backlog item); only triage sets it. */}
+        {/* BEH-TICKET-12: triage has taken it (a bundle, a set-aside or a backlog item); only triage sets it. */}
         {note.triaged && <span className="muted">Triaged</span>}
       </div>
       {note.text && <p className="note-body">{note.text}</p>}

@@ -9,6 +9,8 @@
 #   BEH-HEALTH-1: where this app's tests live. Hosted Kit reads them from there to count
 #   coverage; no line, no number — and the page says why.
 # kit:promote self
+# kit:silence 24
+#   BEH-TICKET-10 (kit#932): a blocked ticket's default is acted on after 24h with no reply. Delete the line to turn it off.
 # kit:switch FEAT-PROJECTS testers on
 # kit:switch FEAT-PROJECT testers on
 # kit:switch FEAT-BOARD testers on
@@ -176,6 +178,7 @@ behaviour BEH-PARSE-2 "A parent tag that points nowhere, or loops, is an error n
   contract and a feature id declared twice; silence on any of them leaves a behaviour drawn nowhere
   contract a tag is not a dependency: `in` names only FEAT- ids and `serves` only BEH- ids, so moving a
   contract card on a page can never change what Kit refuses to delete
+  contract my assumption: a feature tree is read as one corpus (BEH-PARSE-5), so these three refusals hold across all of its files, and each names the file and line it found
 
 behaviour BEH-PARSE-3 "A priority is 1 to 5, set once; anything else is an error naming its line"
   in FEAT-PARSER
@@ -198,6 +201,35 @@ behaviour BEH-PARSE-4 "A review request must say what to look at"
   then raises error:ReviewRequestWithoutWhat
   contract `review requested <what>` is the agent asking for his eyes on built work; like a denial, a bare one is refused
   contract it is explicit, so a later `source inferred` line does not reset it to unreviewed
+
+behaviour BEH-PARSE-5 "Features are folders under .kit/features, and a folder's readme describes its feature"
+  in FEAT-PARSER
+  source defined kit.notes.md#2026-11-24-2228Z
+  review unreviewed
+  priority 2
+  actor engineer
+  given corpus:FeatureFolders
+  when runs command:KitParse
+  then reports feature:FromFolders
+  contract my assumption: a folder under .kit/features is a feature; its subfolders are child features, its {name}.kit files are the specs it holds, and its README.md (any case) describes it without being a spec
+  contract my assumption (claude-code-bot#151, docs/design/feature-tree.md): a folder's feature id is FEAT- and its name upper-cased (features/notes/ is FEAT-NOTES), so every existing `in FEAT-X` tag stays valid when a corpus moves into the tree
+  contract my assumption: the README's first `#` heading is the feature's title, and a line that is only `in FEAT-X` or `stage x` is one of its fields; a folder with no README is still a feature, titled by its name
+  contract my assumption: a folder with no README and no .kit file anywhere under it is not a feature and is skipped, so an empty folder never fails a build; a folder holding only child feature folders is a feature
+  contract my assumption: the whole tree (project.kit, then each folder's feature and its .kit files) is ONE project's corpus: one project per repo, ids unique across every file, each file's `# kit:layer` holding for that file only, and an edit written back to the file of the card it changed
+  contract my assumption: `kit check <app> --dir <repo>/.kit` reads the tree when it has a .kit file under features/, and merges every `*.tests.json` in it into one map; with no tree it reads <app>.beh exactly as before
+  contract my assumption: the owner's 2026-11-24 23:07Z reply (kit.notes.md) does not want kit-ui.beh split per area or Pipeline.cs split per stage to stop merge conflicts; this folder layout is the way specs are organised instead, so that split is not built
+
+behaviour BEH-PARSE-6 "A kit or readme under a feature folder that does not tag its parent is an error naming its file"
+  in FEAT-PARSER
+  source defined kit.notes.md#2026-11-24-2228Z
+  review unreviewed
+  priority 2
+  actor engineer
+  given corpus:UntaggedChild
+  when runs command:KitParse
+  then raises error:MissingParentTag
+  contract my assumption: every card in a .kit file is tagged `in` its folder's feature, and a nested folder's README carries `in FEAT-<PARENT>`; either may name further features too, and those extra tags are never refused
+  contract my assumption: the check runs with the other parse checks, so a missing parent tag fails the same build as a behaviour with no test (BEH-GATE-1), and names every file and line that is missing one
 
 behaviour BEH-IDEA-API-1 "A `# kit:idea` file is flagged as ideas in the project list and view"
   in FEAT-SERVER
@@ -248,6 +280,18 @@ behaviour BEH-ADJ-1 "An inference is included by default and marked unreviewed"
   when runs command:KitResolve
   then reports review:Unreviewed
   contract James's call on claude-code-bot#68 — default-include, marked
+
+behaviour BEH-ADJ-2 "A behaviour a pipeline agent assumed is merged marked as assumed, and an owner-defined one quietly supersedes it"
+  in FEAT-RESOLVER
+  priority 4
+  actor engineer
+  given corpus:AssumedBehaviour
+  when runs command:KitResolve
+  then reports review:Assumed
+  review unreviewed
+  contract my assumption: a pipeline agent may merge a behaviour it assumed without owner approval, and the merged line is marked with the existing "contract my assumption:" prefix, so a later reader knows it was a guess
+  contract my assumption: an owner-defined behaviour on the same thing supersedes the assumed line quietly: it is not a conflict under BEH-RESOLVE-2, and the assumed line is replaced rather than kept beside it
+  contract my assumption: he asked for this on 2026-11-19 16:55Z (kit.notes.md), as claude-code-bot allowed; the marker is the only new thing, and it reuses BEH-ADJ-1's unreviewed flag
 
 # ── the read API (docs/design/ui.md) ────────────────────────────────────────
 # The first behaviours here that describe something with a NETWORK surface, and
@@ -399,7 +443,8 @@ behaviour BEH-SCHED-1 "Each pipeline stage runs on its own schedule, independent
   then reports wake:Independent
   contract my assumption: each pipeline stage has its own wake schedule and runs when that schedule fires, not when another stage runs
   contract my assumption: an idle or slow stage does not delay or skip the other stages
-  contract built: the wake of each stage is its own start. A note starts triage, and each job of BEH-ORCH-11 starts its stage on its own tick, so a build waits as a planned ticket until its tick (switch KIT_PIPELINE_JOB_BUILD on; off by default, so production still chains triage to spec and build)
+  contract my assumption: triage is the exception to independent stages: it runs in serial, one note at a time, and starts the next note only after the previous note's tickets are written
+  contract built: the wake of each stage is its own start. A note starts triage, and each job of BEH-ORCH-11 starts its stage on its own tick, so a build waits as a planned ticket until its tick (switch KIT_PIPELINE_JOB_IMPLEMENT on; off by default, so production still chains triage to spec and build)
   review requested conflict between this card's second assumption and BEH-ORCH-3 and BEH-ORCH-14 in kit-ui.beh: those keep one live run per project, so a triage waits while a build on its project runs. Built the one-run-per-project reading, which is what runs live; the slow-stage clause is not built and not tested. Approve to keep that; deny to say this card is right and I will rebuild triage to start beside a running build
 
 behaviour BEH-COST-1 "Kit records what each Claude Code session it runs costs, so weekly spend can be set against the subscription"
@@ -426,6 +471,8 @@ behaviour BEH-TICKET-1 "A ticket is not a spec: tickets appear on the board, and
   when opens page:KitBoard
   then sees region:KitMain
   contract my assumption: a ticket represents one change to the spec and carries its status and its open questions; the spec itself lives on the feature branch of that change, not on the board
+  contract my assumption: the board nests tickets under the board (board -> tickets), not under behaviours (board -> behaviours); a ticket is a direct child of the board and names the behaviours it changes, and a behaviour is never the parent of a ticket
+  contract my assumption: the ticket board is the only board for work, and the features and specs of a ticket are read from the ticket, not from a feature or spec board
 
 behaviour BEH-TICKET-2 "A loose item (a note, a chat message, a comment, an approval or a rejection) goes to triage, which turns it into a spec change and a ticket in the new state"
   source defined kit.notes.md#2026-11-15-1520
@@ -436,6 +483,8 @@ behaviour BEH-TICKET-2 "A loose item (a note, a chat message, a comment, an appr
   then sees region:KitMain
   contract my assumption: triage may create spec, update existing tickets, ask questions, and remove spec that no longer fits the new behaviour
   contract my assumption: triage makes every change on a new feature branch, and a card it removes is marked as to be deleted, with the reason written beside it
+  contract my assumption: one note may produce several tickets; triage makes one ticket for each separate change the note asks for, so a note that asks for two things gives two tickets
+  contract my assumption: triage runs in serial, one note at a time, so a later note is triaged against the tickets an earlier note has already made, and no two triage runs add a duplicate or an overlapping change in parallel
   contract my question: approving or rejecting a card does not reach triage today, because an approval only writes the card's review and starts no run. Are these to reach triage as a note? Default until you answer: no; a note or a comment on the card is how he reaches triage
 
 behaviour BEH-TICKET-3 "A ticket with a question for him is blocked, and triage discusses it with him until no question is left, then moves it to ready"
@@ -471,6 +520,43 @@ behaviour BEH-AUTH-1 "A new user must sign in with git before any project page o
   contract my assumption: looking around counts as use, so only the landing page and the sign-in page are open before git sign-in
   contract my assumption: per the owner's reply of 2026-11-19 (ticket sign-in-with-git-before-use), a new user's first sign-in is the username and password he made (BEH-USERS-1), and then the user must connect their GitHub before any project page opens; this card does not replace the password-first onboarding
   contract my assumption: this gate applies only until the user has connected GitHub; after that every sign-in is "Sign in with GitHub" (BEH-USERS-10)
+
+# ── the pipeline's routing (triage notes of 2026-11-07) ─────────────────────
+# A backlog item is not re-triaged, and a review goes to the model its flag
+# asks for. Both are cost decisions, so each is named here, not left to code.
+
+behaviour BEH-ROUTE-1 "A backlog item is found by a cheap check, and triage skips it"
+  priority 5
+  actor engineer
+  given item:Backlog
+  when runs command:KitTriage
+  then reports triage:Skipped
+  review unreviewed
+  pending
+  needs-context "Two readings are already true: a scheduled card starts at spec with no triage (BEH-ROUTE-2), and a ticket is never triaged again, since triage reads notes, not tickets. The only saving left is to shelve a note as 'just for the backlog' before any model reads it, which means a guess from its words and could shelve a note you meant now. Default on 2026-12-08: I retire this card as covered by BEH-ROUTE-2 and build nothing."
+  contract my assumption: the check reads the item's own card and its backlog state only, with no model call, so finding it costs nothing
+  contract my assumption: an item not yet in the backlog still goes through triage in full
+  contract my assumption: triage stays on the hook, a note or a chat message, as he asked (kit.notes.md#2026-11-08 22:06Z); the check only decides whether a backlog item skips it
+
+behaviour BEH-ROUTE-2 "The pipeline wakes for a backlog item that the opus agent marks ready to schedule"
+  priority 5
+  actor engineer
+  given item:ReadyToSchedule
+  when runs command:KitPipeline
+  then reports wake:Scheduled
+  review unreviewed
+  contract my assumption: the opus agent's mark is written into the corpus, so the wake reads the corpus and not chat
+  contract his note (kit.notes.md#2026-11-08 22:06Z): "actioning will take place based off priority not based off a hook". My assumption: once the pipeline is woken for a scheduled backlog item, the stages after triage take the waiting ticket with the highest priority, not whichever note hooked in last, so existing tickets are actioned as well as new ones
+
+behaviour BEH-ROUTE-3 "A review goes to the model its uncertainty flag's level asks for, so a low flag never takes opus"
+  priority 5
+  actor engineer
+  given flag:Uncertain
+  when runs command:KitReview
+  then reports model:ByLevel
+  review unreviewed
+  contract my assumption: a flag at level low is reviewed by sonnet, and a flag at level high by opus
+  contract my assumption: a flag at level medium is reviewed by sonnet until the owner says otherwise
 
 # ── input kept when the pipeline cannot run (triage note of 2026-11-07) ─────
 
@@ -537,7 +623,106 @@ behaviour BEH-TICKET-5 "A malformed bundle is named and can be resolved, not lef
   contract my assumption: a bundle that fails its shape check is shown on the board with the line that is wrong, and no builder starts on it
   contract my assumption: triage rewrites a malformed bundle to the required shape, keeping its cards and notes, and records the fix beside the ticket
 
-behaviour BEH-TICKET-6 "A note shows a triage tag once triage has taken it"
+behaviour BEH-TICKET-6 "Kit has two boards, the epic board and the ticket board, and no feature or spec board"
+  source defined kit.notes.md#2026-11-23-2255
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the epic board is the goal view: each open epic with its status toward done, counted from its tickets
+  contract my assumption: the ticket board is the working view: every open ticket in its state column, ordered by priority, blocked tickets flagged
+  contract my assumption: the feature board and the spec board leave the navbar and the boards; the feature and spec pages stay, so a ticket's spec can still be read from its feature branch
+  contract my assumption: delete these kit-ui.beh cards, because the feature and spec boards are decommissioned and the ticket model replaces them: BEH-STAGE-1, BEH-STAGE-7, BEH-STAGE-8, BEH-STAGE-9, BEH-STAGE-12, BEH-BOARD-1; they live in kit-ui.beh, which this triage run does not edit, so a builder removes them only after the owner confirms this list
+  contract my assumption: delete these kit-ui.beh cards too, because they place features on the retired feature board: BEH-STAGE-10 and BEH-STAGE-11; they are not edited here, and a builder removes them only after the owner confirms this list
+  contract my assumption: BEH-BOARD-10 to BEH-BOARD-21 are left untouched, because they rank and badge the spec board's columns; their fate is decided after the owner confirms the list above
+  contract my assumption: BEH-EPIC-4 (kit-ui.beh) is the epic board's own page, not a third option on the BEH-STAGE-8 switch, because BEH-STAGE-8 is to be deleted
+  contract my assumption: the global top bar links to the epic board and the ticket board only, the feature and spec boards are not in it, and the layout is as BEH-NAV-4 says
+  contract my assumption: his 2026-11-28 09:52Z note confirms that behaviour boards are retired; the deletion list above still waits for his confirmation, and moving the projects across is BEH-TICKET-9
+
+behaviour BEH-TICKET-7 "A ticket names the epics it progresses toward, and may touch many features and specs"
+  source defined kit.notes.md#2026-11-23-2255
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: a ticket is the unit Kit shows granularly; it may touch any number of features and specs, and names one or more epics it progresses toward
+  contract my assumption: a ticket that names no epic shows on the ticket board only and counts toward no epic's status
+  contract my assumption: a ticket names the epics of the features its specs sit in, at any depth (the epics tagged on those features and on the features they are in, BEH-EPIC-2), so a ticket carries no epic line of its own; the ticket board lists the features and specs it touches
+
+behaviour BEH-TICKET-8 "Each open epic shows its status toward the goal, counted from its tickets, without opening features or specs"
+  source defined kit.notes.md#2026-11-23-2255
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: an epic's status is counted from the tickets that name it, in the states new, ready, planned, built, blocked and done
+  contract my assumption: the project's goal is its first open epic, as BEH-NARR-1 already says, and the epic board shows that goal first
+  contract my assumption: a blocked ticket is counted once, in the state it is in; the blocked count is shown beside the states and is not added to them, and a stopped ticket is counted in no state
+
+behaviour BEH-TICKET-9 "Every kit project moves onto the ticket boards, and its open behaviour-board work is written as tickets"
+  source defined kit.notes.md#2026-11-28-0952Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the note (kit.notes.md#2026-11-28-0952Z): "All kit projects need to be migrated to ticket boards and behaviour boards need to be retired. This includes writing tickets that will represent the status of all the remaining open tickets"
+  contract my assumption: every project Kit holds is migrated, not only kit; each one's open behaviour work becomes tickets, one per open item, carrying the state it is in on the behaviour board
+  contract my assumption: "open" means a behaviour or feature not yet built and not stopped; built work is not written as a ticket, and nothing is deleted from the corpus
+  contract my assumption: once a project's tickets are written, its behaviour board is no longer reachable from its page; the page and the spec remain
+  contract my assumption: each open board column becomes one ticket state: backlog and proposed become new; queue becomes ready; in-progress becomes planned; blocked becomes ready, with blockedBecause set to its needs-context line; a pending card waiting in review gets the state it would have without the request, with blockedBecause set to the request; a built card still waiting on him (needs-context and not pending) becomes built, blocked on its line; done and denied get no ticket; the stopped card BEH-TICKET-9 names is read as a denied one, since a denied card is on no board column
+  contract my assumption: a project is migrated when it has no tickets yet, once at start of the server; a project already holding tickets, or with no open work, is left as it is, and nothing already in the corpus is written
+
+behaviour BEH-TICKET-10 "A blocked ticket's default is acted on by Kit itself once he has been silent for the project's set time"
+  source defined kit#932
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: his kit#932 ask, "Kit able to drive and make assumptions to unblock itself", is first met by not waiting for his next note before acting on a default (BEH-TICKET-3 only acted at the next triage, which only a note or reply started)
+  contract my assumption: a project's `# kit:silence <hours>` line (1 to 720) sets how long a blocked ticket with a default may go unanswered; then Kit starts a triage with no note that acts on it, and says so on the ticket ("No reply for 24h, so Kit is acting on the default")
+  contract my assumption: no line is off, so every other project waits for him as before; kit's own spec carries `# kit:silence 24`, which he removes to turn it off
+  contract my assumption: each block is acted on once, so a triage that leaves the ticket blocked starts no second one; a new question is a new silence
+  contract my assumption: a ticket he has replied on is not silent, as BEH-TICKET-3 already says
+  contract my assumption: a Settings control for the line, the goal driver and the pipeline's asks in Chat are later slices of kit#932, not this card
+
+behaviour BEH-TICKET-11 "A project with nothing in flight starts the next card toward its goal by itself"
+  source defined kit#932
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: his kit#932 ask, "Kit able to drive and make assumptions to unblock itself", needs something to pick the next work when no note arrives; the goal is the first open epic, as BEH-NARR-1 already reads it
+  contract my assumption: a project's `# kit:drive on` line turns it on; no line is off, so every other project moves only on his notes as before; kit-ui.beh carries the line because Kit's epics are there, and he deletes it to turn it off
+  contract my assumption: "nothing in flight" means no ticket queued or running at any stage and no built pull request still waiting to merge, counted across every project whose spec names the same repo (kit and kit-ui share kit@dev), so it moves one ticket at a time and never stacks a second pull request on an unmerged one
+  contract my assumption: a driven ticket that a run blocked (a failed or lost run, a conflict) holds the driver until it is cleared, so a broken runner stops at one card instead of blocking the whole epic one card per tick; a block that is his decision does not hold it
+  contract my assumption: a card any ticket already lists, under whatever slug, merged ones included, is not driven again
+  contract my assumption: the next card is the goal epic's pending, unpaused card with the best priority, then file order; a proposal (inferred and unreviewed), a denied card and one waiting in review are his to decide and are never driven
+  contract my assumption: it starts at spec with a bundle Kit writes from the card, as a scheduled card does (BEH-ORCH-4), and Kit says on the ticket that it picked it up toward the goal
+  contract my assumption: a ticket BEH-TICKET-9 migrated has no bundle, so the pipeline never resumed it; the driver is what moves those; a blocked ticket stays his
+  contract my assumption: when the goal epic has nothing left the driver may take, it does nothing; asking him in Chat is the next slice of kit#932
+
+behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a row of tabs under each project for its own views"
+  source defined kit.notes.md#2026-11-25-1916
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the top bar holds only global links (the epic board, the ticket board, the projects list and Settings), as GitHub's top bar holds only global places
+  contract my assumption: opening a project shows its views as a tab row beneath the top bar, as GitHub shows a repository's tabs, and the active tab is marked
+  contract my assumption: the tab row appears on every page under that project, so the project's views are reached without going back to the board
+  contract my assumption: the tab row stays inside its strip when scrolled: a scroll that is not exactly horizontal moves the tabs along the row only, so no tab leaves the tab area and the row is locked to its vertical position (note kit.notes.md#2026-11-28 09:36Z)
+  contract my assumption: this changes the layout only; no page's content or card changes, and BEH-NAV-1 to BEH-NAV-3 in kit-ui.beh are to be reconciled with this card by a builder after the owner confirms
+  contract built (ui/src/App.tsx, ui/src/components/ProjectNav.tsx, ui/src/components/BoardViews.tsx): the top bar holds Epics, Tickets, Projects and Settings; the project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) sits above each page under a project, and the health page shows that project alone
+  review requested conflict with BEH-IDEA-1, BEH-PRIN-1, BEH-ACTIVITY-1 and BEH-NOTIFY-1 in kit-ui.beh, which put their pages in the navbar: built this card as written, so those four pages keep their URLs and have no link in the top bar. Approve to keep this reading; deny to say which of them stay in the top bar, and I rebuild to that
+
+behaviour BEH-TICKET-12 "A note shows a triage tag once triage has taken it"
   source defined kit.notes.md#2026-11-24-2245Z
   review unreviewed
   priority 3

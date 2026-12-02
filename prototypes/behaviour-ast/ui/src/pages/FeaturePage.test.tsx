@@ -76,7 +76,7 @@ describe('the tag graph', () => {
 
 describe('the projects view', () => {
   it('BEH-FEAT-1: a project shows its top-level features, then only its untagged behaviours', async () => {
-    renderAt('/projects/snip-it')
+    renderAt('/projects/snip-it?tab=features')
 
     const features = await screen.findByRole('region', { name: 'Features' })
     expect(within(features).getAllByRole('link').map((a) => a.textContent)).toEqual(['The app'])
@@ -194,7 +194,7 @@ describe('BEH-KIND-2: a project filters by layer', () => {
   })
 
   it('counts only the chosen layer under a feature, drops what is not of it, and keeps the filter in the link', async () => {
-    renderAt('/projects/snip-it', layered)
+    renderAt('/projects/snip-it?tab=features', layered)
     const features = await screen.findByRole('region', { name: 'Features' })
     expect(within(features).getByText('3 behaviours')).toBeInTheDocument()
 
@@ -215,7 +215,7 @@ describe('BEH-KIND-2: a project filters by layer', () => {
 
   it('says so when nothing in the project is of the chosen layer, rather than showing a blank tab', async () => {
     // Every behaviour of the recorded snip-it view is ux.
-    renderAt('/projects/snip-it?layer=ui', snipIt)
+    renderAt('/projects/snip-it?tab=features&layer=ui', snipIt)
     expect(await screen.findByText('Nothing in this project is of the ui layer.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Behaviours' })).not.toBeInTheDocument()
   })
@@ -232,7 +232,7 @@ describe('BEH-KIND-2: a project filters by layer', () => {
   const tagsOf = (group: HTMLElement) => within(group).getAllByText(/^(ui|ux|technical)$/).map((e) => e.textContent)
 
   it('BEH-KIND-1: a feature card on the project page shows the layers beneath it as tags', async () => {
-    renderAt('/projects/snip-it', layered)
+    renderAt('/projects/snip-it?tab=features', layered)
     const features = await screen.findByRole('region', { name: 'Features' })
     const appCard = within(features).getByRole('link', { name: 'The app' }).closest('li')!
     expect(tagsOf(within(appCard).getByRole('group', { name: 'Layers' }))).toEqual(['ui', 'ux', 'technical'])
@@ -305,7 +305,7 @@ describe('BEH-FEAT-5: a project of several files is one page', () => {
   }
 
   it('draws every file’s features together, each linking into its own file, and names no file', async () => {
-    renderRouted('/projects/kit', routes)
+    renderRouted('/projects/kit?tab=features', routes)
 
     expect(await screen.findByRole('heading', { name: 'kit', level: 1 })).toBeInTheDocument()
     const features = screen.getByRole('region', { name: 'Features' })
@@ -331,6 +331,7 @@ describe('BEH-FEAT-5: a project of several files is one page', () => {
 
     expect(await screen.findByRole('heading', { name: 'kit', level: 1 })).toBeInTheDocument()
     expect(screen.getByText(cli.corpus)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Board' })).toBeNull()
+    // Scoped to the Features list: the project tab bar (BEH-SPACE-6) has a "Board" tab of its own.
+    expect(within(screen.getByRole('region', { name: 'Features' })).queryByRole('link', { name: 'Board' })).toBeNull()
   })
 })

@@ -7,6 +7,7 @@
 #   KIT_URL                 required  Kit's base URL, passed on to each run (kit-run)
 #   KIT_CLAIMER_URL         optional  the claimer sidecar (kit-claimer) in this pod (default: http://127.0.0.1:8787)
 #   KIT_RUNS_PER_CONTAINER  optional  runs to do before exiting (default: 20)
+#   KIT_POOL_RETRY_SECONDS  optional  the pause after a refused or unreadable claim (default: 10; a test shortens it)
 #   CLAUDE_CODE_OAUTH_TOKEN optional  James's subscription token; passed to each run (see kit-run), whose
 #                                     usage is then sent with the `finished` report
 #
@@ -35,7 +36,8 @@ clean() {
 
 while [ "$runs_left" -gt 0 ]; do
   # The sidecar holds the pool token; asking it needs none. It answers 409 while the last claim is unreported.
-  code="$(curl --silent --show-error --max-time 70 --request POST \
+  # --data '' sends "Content-Length: 0": the C# claimer's HttpListener answers 411 to a POST without one (BEH-ORCH-7).
+  code="$(curl --silent --show-error --max-time 70 --request POST --data '' \
         --output "$tmp/claim.json" --write-out '%{http_code}' "$claimer/next" 2>/dev/null)" || code=000
 
   if [ "$code" = 204 ]; then
@@ -43,22 +45,22 @@ while [ "$runs_left" -gt 0 ]; do
   fi
   if [ "$code" != 200 ]; then
     echo "kit-pool: claim answered $code, retrying in 10s" >&2
-    sleep 10
+    sleep "${KIT_POOL_RETRY_SECONDS:-10}"
     continue
   fi
 
-  # Nine NUL-terminated fields on stdout, read back below; the JSON goes in by file, not argv.
+  # Twelve NUL-terminated fields on stdout, read back below; the JSON goes in by file, not argv.
   if ! node -e '
     const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-    for (const k of ["id", "token", "repo", "task", "baseBranch", "model", "maxTurns", "stage", "maxSeconds"]) process.stdout.write(String(c[k] ?? "") + "\0");
+    for (const k of ["id", "token", "repo", "task", "baseBranch", "model", "maxTurns", "stage", "maxSeconds", "testCommand", "testBranch", "testSha"]) process.stdout.write(String(c[k] ?? "") + "\0");
   ' "$tmp/claim.json" > "$tmp/fields"; then
     echo "kit-pool: could not read the claim, retrying in 10s" >&2
     rm -f "$tmp/claim.json" "$tmp/fields"
-    sleep 10
+    sleep "${KIT_POOL_RETRY_SECONDS:-10}"
     continue
   fi
   rm -f "$tmp/claim.json"
-  { read -r -d '' run_id; read -r -d '' run_token; read -r -d '' run_repo; read -r -d '' run_task; read -r -d '' run_base; read -r -d '' run_model; read -r -d '' run_turns; read -r -d '' run_stage; read -r -d '' run_seconds; } < "$tmp/fields" || true
+  { read -r -d '' run_id; read -r -d '' run_token; read -r -d '' run_repo; read -r -d '' run_task; read -r -d '' run_base; read -r -d '' run_model; read -r -d '' run_turns; read -r -d '' run_stage; read -r -d '' run_seconds; read -r -d '' run_test_command; read -r -d '' run_test_branch; read -r -d '' run_test_sha; } < "$tmp/fields" || true
   rm -f "$tmp/fields"
 
   runs_left=$((runs_left - 1))
@@ -75,6 +77,10 @@ while [ "$runs_left" -gt 0 ]; do
     if [ -n "$run_stage" ]; then export KIT_STAGE="$run_stage"; fi
     # BEH-ORCH-17: a stage's own time limit (a test run's is half an hour); none keeps kit-run's default.
     if [ -n "$run_seconds" ]; then export KIT_RUN_MAX_SECONDS="$run_seconds"; fi
+    # BEH-ORCH-18 slice 2: a test run of a project that names its suite (# kit:test) runs that command, with no model call.
+    if [ -n "$run_test_command" ]; then
+      export KIT_TEST_COMMAND="$run_test_command" KIT_TEST_BRANCH="$run_test_branch" KIT_TEST_SHA="$run_test_sha"
+    fi
     exec "${KIT_RUN_BIN:-/usr/local/bin/kit-run}"
   ) || status=$?
 
