@@ -1447,10 +1447,10 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_a_migrated_ticket_with_no_bundle_is_driven_but_a_blocked_one_waits_for_him" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_11_a_goal_epic_with_only_proposals_and_denied_cards_left_has_nothing_to_drive" }
   ],
-  "BEH-TICKET-12": [
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_12_the_mark_is_kept_on_the_ticket_not_in_the_spec_and_the_board_shows_what_it_waits_on" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_12_a_dependency_reaching_merged_is_met_and_a_denied_or_unfinished_one_stays_unmet" },
-    { "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx", "title": "shows a dependent ticket as waiting, with the ids it waits on beside it, and not as blocked (BEH-TICKET-12, BEH-TICKET-13)" }
+  "BEH-TICKET-14": [
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_14_the_mark_is_kept_on_the_ticket_not_in_the_spec_and_the_board_shows_what_it_waits_on" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_14_a_dependency_reaching_merged_is_met_and_a_denied_or_unfinished_one_stays_unmet" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx", "title": "shows a dependent ticket as waiting, with the ids it waits on beside it, and not as blocked (BEH-TICKET-14, BEH-TICKET-13)" }
   ],
   "BEH-TICKET-13": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_TICKET_13_a_dependent_ticket_is_skipped_by_the_wake_and_reported_as_waiting_not_as_blocked" },

@@ -5655,7 +5655,7 @@ public class PipelineTests
         Assert.Null(Ticket(rig).BlockedBecause);
     }
 
-    // ---- BEH-TICKET-2, BEH-TICKET-12, BEH-TICKET-13 and BEH-ROUTE-2: a backlog ticket can depend on other tickets ----------
+    // ---- BEH-TICKET-2, BEH-TICKET-14, BEH-TICKET-13 and BEH-ROUTE-2: a backlog ticket can depend on other tickets ----------
 
     // A ticket with a dependency mark. Its slug is the ticket id a dependency names.
     private static PipelineTicket Dependent(string slug, TicketState state, string[] dependsOn, string? blocked = null) =>
@@ -5708,7 +5708,7 @@ public class PipelineTests
     }
 
     [Fact]
-    public void BEH_TICKET_12_the_mark_is_kept_on_the_ticket_not_in_the_spec_and_the_board_shows_what_it_waits_on()
+    public void BEH_TICKET_14_the_mark_is_kept_on_the_ticket_not_in_the_spec_and_the_board_shows_what_it_waits_on()
     {
         using var rig = new Rig(tickets: Tickets(Named("ticket-x", TicketState.Ready)));
         rig.Note("sort the list once the import is in");
@@ -5726,7 +5726,7 @@ public class PipelineTests
     [InlineData(TicketState.Merged, new string[] { })]
     [InlineData(TicketState.Stopped, new[] { "ticket-x" })]
     [InlineData(TicketState.Ready, new[] { "ticket-x" })]
-    public void BEH_TICKET_12_a_dependency_reaching_merged_is_met_and_a_denied_or_unfinished_one_stays_unmet(TicketState state, string[] waits)
+    public void BEH_TICKET_14_a_dependency_reaching_merged_is_met_and_a_denied_or_unfinished_one_stays_unmet(TicketState state, string[] waits)
     {
         using var rig = new Rig(tickets: Tickets(
             Named("ticket-x", state, stopped: state == TicketState.Stopped ? "denied by him" : null),

@@ -12,7 +12,7 @@ namespace Balenthiran.Kit.Services;
 /// Work-item: the-slug
 /// Flag: one-line reason        (optional, BEH-ORCH-2; several Flag lines are read as one)
 /// Review: agreed — one line    (optional, only after a Flag; agreed, revised or escalated)
-/// Depends-on: ticket-a, ticket-b (optional, BEH-TICKET-12: the tickets this one waits on, by id)
+/// Depends-on: ticket-a, ticket-b (optional, BEH-TICKET-14: the tickets this one waits on, by id)
 /// Cards:
 /// - BEH-X-1                    (existing id, or "new: one line"; "BEH-X-1 (a note)" reads as BEH-X-1)
 /// Notes:

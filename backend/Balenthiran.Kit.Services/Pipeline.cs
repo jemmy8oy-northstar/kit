@@ -244,7 +244,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         ticketStore.Read(project).Select(t => (t, ticketStore.Comments(project, t.Slug))).ToList();
 
     /// <summary>
-    /// BEH-TICKET-12/13: the ids <paramref name="ticket"/> waits on, each dependency that no merged ticket of
+    /// BEH-TICKET-14/13: the ids <paramref name="ticket"/> waits on, each dependency that no merged ticket of
     /// <paramref name="project"/> is. Empty when it depends on none, and when it is merged itself.
     /// </summary>
     public IReadOnlyList<string> UnmetDependencies(string project, PipelineTicket ticket) =>

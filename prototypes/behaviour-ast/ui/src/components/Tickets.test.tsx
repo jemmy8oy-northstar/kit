@@ -63,7 +63,7 @@ function renderTickets(tickets: Ticket[], detail: { features: Feature[]; behavio
 }
 
 describe('the ticket board (BEH-TICKET-1)', () => {
-  it('shows a dependent ticket as waiting, with the ids it waits on beside it, and not as blocked (BEH-TICKET-12, BEH-TICKET-13)', async () => {
+  it('shows a dependent ticket as waiting, with the ids it waits on beside it, and not as blocked (BEH-TICKET-14, BEH-TICKET-13)', async () => {
     renderTickets(
       [ticket({ slug: 'after', title: 'After the import', state: 'ready', dependsOn: ['import', 'export'], waitingOn: ['import'] })],
       { features: [], behaviours: [] },
