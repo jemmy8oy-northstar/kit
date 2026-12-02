@@ -175,7 +175,27 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
 
     /// <summary>BEH-ORCH-19: whether <paramref name="because"/> is a block a run made rather than one that needs a person.</summary>
     public static bool Retryable(string? because) =>
-        because is not null && RetryableBlock.IsMatch(because) && !LostEveryTime.IsMatch(because);
+        because is not null && RetryableBlock.IsMatch(because) && !LostEveryTime.IsMatch(because) && ConflictTries(because) < MaxResolveRuns;
+
+    /// <summary>The stop of a ticket whose resolve run left its branch as it was.</summary>
+    public const string StillConflicts = "its pull request was not merged: it still conflicts with its base after an agent tried to resolve it";
+
+    // claude-code-bot#151: that stop was retried at every restart and every usage-limit reset, one resolve run each time. Measured
+    // 2026-12-02: kit#889 had 23 resolve runs from 11-26 to 12-02 (about $1 each), and its head never moved, because the branch
+    // was 366 commits behind dev and rewrote the same code. Now each re-armed try is counted in the stop text, and after
+    // MaxResolveRuns of them the ticket waits for him like any other decision.
+    private static readonly System.Text.RegularExpressions.Regex StillConflictsTimes =
+        new("^" + System.Text.RegularExpressions.Regex.Escape(StillConflicts) + @"(, (\d+) times)?$");
+
+    /// <summary>How many resolve runs in a row, across restarts, left the branch as it was: 0 for any other block.</summary>
+    public static int ConflictTries(string? because)
+    {
+        var m = because is null ? null : StillConflictsTimes.Match(because);
+        return m is not { Success: true } ? 0 : m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 1;
+    }
+
+    // Per ticket, ConflictTries of the block it was re-armed from, so the next "still conflicts" stop counts on from it.
+    private readonly Dictionary<(string App, string Slug), int> conflictTries = [];
 
     // BEH-ORCH-21: until when no run is handed to the pool, because a run ended on the subscription's usage limit, which is
     // the whole account's. Null when not paused. Not a column of its own: the failed run's record carries the reset time,
@@ -407,6 +427,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 if (again)
                 {
                     item = item with { PullRequest = ticket.PullRequest };
+                    conflictTries[(ticket.Project, ticket.Slug)] = ConflictTries(ticket.BlockedBecause);
                 }
                 // BEH-ORCH-16: a blocked ticket comes back still stopped, so no job takes it and he still sees why.
                 else if (ticket.BlockedBecause is not null)
@@ -610,6 +631,7 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             failedAt.Remove(key);
             fixes.Remove(key);
             offTrain.Remove(key);
+            conflictTries[key] = ConflictTries(ticket.BlockedBecause);
             Set(index, item with { PullRequest = ticket.PullRequest });
             SayTryingAgain(ticket, "now the usage limit has reset");
         }
@@ -1501,7 +1523,9 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                     // No head to compare (or the same one) means the last run left the branch as it was.
                     if (result.HeadSha is null || result.HeadSha == last.Head)
                     {
-                        Set(index, Stop(item, "its pull request was not merged: it still conflicts with its base after an agent tried to resolve it"));
+                        // Counted across restarts through the stop text itself, the one thing a restart keeps (claude-code-bot#151).
+                        var tried = conflictTries.GetValueOrDefault(key) + 1;
+                        Set(index, Stop(item, tried > 1 ? $"{StillConflicts}, {tried} times" : StillConflicts));
                         return;
                     }
 
