@@ -58,6 +58,25 @@ public class CommittedArtefactTests
     }
 
     /// <summary>
+    /// BEH-PR-2: the dev -> main release is switched on for kit alone. A <c># kit:promote self</c>
+    /// line in any other committed corpus would grant a release nobody asked for, and kit's own
+    /// line going missing would turn kit's release off without a word.
+    /// </summary>
+    [Fact]
+    public void BEH_PR_2_kit_is_the_only_committed_corpus_whose_promote_switch_is_on()
+    {
+        var kit = Path.Combine(RepoLayout.Behaviours, "kit.beh");
+        Assert.True(PromoteDirective.IsGranted(File.ReadAllText(kit)), "kit.beh has no `# kit:promote self` line");
+
+        var others = Directory.GetFiles(RepoLayout.Behaviours, "*.beh")
+            .Where(f => f != kit)
+            .Where(f => PromoteDirective.Lines(File.ReadAllText(f).Split('\n')).Any())
+            .Select(Path.GetFileName)
+            .ToList();
+        Assert.True(others.Count == 0, $"these corpora carry a kit:promote line but are not kit: {string.Join(", ", others)}");
+    }
+
+    /// <summary>
     /// A bindings file with no <c>.beh</c> beside it is an ORPHAN — bindings for a corpus that no
     /// longer exists, which nothing else in Kit would ever mention. And the map is keyed by noun,
     /// or the generator's lookups miss without a word.
