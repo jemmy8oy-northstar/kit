@@ -1,0 +1,28 @@
+# A user sees what their compute and AI tokens cost, and pays for them
+Work-item: beh-users-7
+Flag: the "my reading" line mixes £ and $ with no exchange rate, and its "3 to 6 PRs" range uses Opus at the low end and Sonnet at the high end, so the Sonnet figure is about 6 to 8 PRs (level: low)
+Cards:
+- BEH-USERS-7
+Notes:
+- kit.notes.md#2026-10-19-1721
+Files:
+Context:
+Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-USERS-7. Its contracts:
+- his answer (kit.notes.md#2026-10-31-0058): AI support comes first, so this card waits for BEH-USERS-9, which now asks for the provider and cap
+- his list: "usage, cost and payment, charging for compute and AI tokens"
+- his answer (kit.notes.md#2026-10-23-0641): test users will not want to pay, so during testing Kit covers the AI cost and users bring no key of their own
+- in later testing, usage is tracked and billed before anyone is charged, so a user sees a bill coming before payment exists
+- his thoughts as we start to design this (kit.notes.md#2026-11-04-0052, kit.notes.md#2026-11-04-0057): a base subscription, say £15 a month, covering some number of projects, which gives £15 of monthly token credit priced with a premium, so about £10 is spent on tokens and £5 funds the pod and running costs; monthly credit expires unused, though that may push idle users to cancel; extra credit can be bought, does not expire, and needs an active subscription; refunds have to be supported
+- his ask (kit.notes.md#2026-11-04-1058): "we should start recording the cost that Claude code bot incurs from kit sessions… figure out weekly cost historically? And compare to subscription cost?" Done 2026-11-04: tools/session-cost.js in claude-code-bot prices every session at API list prices, per week; the figures are on BEH-USERS-9
+- my reading, unreviewed: at the measured $3 to $4 a merged PR with Opus (about half with Sonnet), £10 of tokens is roughly 3 to 6 PRs a month, so the £15 tier fits a light user; a busy one buys credit, which is where the premium earns
+- my assumption: no volume is priced, because a run needs none (BEH-USERS-9); the £5 pays for compute while a run is live
+
+Test plan:
+- BEH-USERS-7: a signed-in user's usage page shows the tokens and cost of their own runs, and never another user's
+- BEH-USERS-7: with no payment taken, the usage page charges nothing and shows a bill coming before payment exists
+- BEH-USERS-7: a run that would pass the user's credit is stopped before it spends, and the user is told why
+- BEH-USERS-7: the £15 base subscription gives £15 of monthly token credit, and monthly credit that is not used expires at period end
+- BEH-USERS-7: extra credit bought does not expire, and buying it is refused without an active subscription
+- BEH-USERS-7: during testing a user's runs cost them nothing and no API key is asked of them
+- BEH-USERS-7: a refund returns unused credit or payment, and the refunded amount is reflected on the usage page
+- BEH-USERS-7: the £5 compute share is not metered per run; a run's charge is its token cost only
