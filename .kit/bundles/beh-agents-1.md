@@ -1,5 +1,6 @@
 # Custom agents, such as a Kit health agent or a QA agent, run with objectives and goals the user configures
 Work-item: beh-agents-1
+Flag: BEH-AGENTS-1 is blocked: its needs-context waits on the owner's spend cap, and its switch and ticket filing come from BEH-SECAGENT-1 and its runs from BEH-USERS-9, none built; building it here would mean building those cards too (level: high)
 Cards:
 - BEH-AGENTS-1
 Notes:
@@ -9,6 +10,8 @@ Context:
 Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-AGENTS-1. Its contracts:
 - "On this point a later backlog feature could be various custom agents. Kit health agent, QA agent with configurable objectives and goals."
 - my assumption: the security agent (BEH-SECAGENT-1) is the first of these, and the others reuse its switch in Settings and its way of filing tickets
+Built:
+- nothing: BEH-AGENTS-1 waits on the owner's spend cap (its needs-context) and builds on BEH-SECAGENT-1 and BEH-USERS-9, neither built, so no test or code was written here
 
 Test plan:
 - BEH-AGENTS-1: opening Settings shows the KitMain region listing the custom agents the user has configured.
