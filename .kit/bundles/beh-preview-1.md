@@ -1,6 +1,7 @@
 # A user can start a preprod copy of their app from Kit and try it
 Work-item: beh-preview-1
 Flag: BEH-PREVIEW-1's needs-context says it waits on the platform choice (claude-code-bot#58), yet the bundle treats it as the next card toward the goal, so it is unclear whether it is buildable now (level: high)
+Review: escalated — the card's core (Kit starting a preprod copy) waits on the platform choice in claude-code-bot#58 and on BEH-USERS-6, which he set below AI support on 2026-10-31, so only an interim slice is buildable now; he needs to say whether to build that slice (Kit links to the user's own deployment, no preprod start) or park the card until #58 is decided. Silence: build only the interim slice and its tests (test plan items 1, 2 and 4), leave the preprod start and spec-agent discussion (item 3) unbuilt, and record that it waits on claude-code-bot#58.
 Cards:
 - BEH-PREVIEW-1
 Notes:
