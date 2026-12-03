@@ -1,6 +1,7 @@
 # A lite version of a user's app is hosted cheaply, with no integrations, fake data of the right shape, and an in-memory database seeded with start data
 Work-item: beh-lite-1
 Flag: BEH-LITE-1's needs-context says it waits on the platform choice (claude-code-bot#58), and the bundle's "cheap dotnet and react pod" does not say that choice is made; unsure whether building may start before he decides the platform and who pays for it (spends money) (level: high)
+Review: escalated — BEH-LITE-1 waits on the platform choice (claude-code-bot#58) and hosting pods spends money, so he must decide which platform hosts lite versions and who pays before any pod is provisioned. Silence: build only the platform-independent parts (seeded in-memory database, fake responses of the right shape, no integrations or secrets) as a local lite mode behind a flag, test them without deploying, and provision no hosting or spend until he decides.
 Cards:
 - BEH-LITE-1
 Notes:
