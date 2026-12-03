@@ -121,3 +121,7 @@
 
 ## C# child processes and the invariant flag
 - `test-suite.sh` sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` on an ICU-less host, but the C# Claimer and Pool tests start their children with a cleared environment. The flag must be on their whitelist (`ClaimerSidecarTests.StartClaimer`, `RunnerScriptTests.PoolCommand`), or 42 csharp cases abort with "Couldn't find a valid ICU package". Each whitelist passes a variable only when it is set, so ICU hosts are unaffected.
+
+## BEH-EXTDATA-1 (bundle beh-extdata-1, 2026-12-03)
+- Not built: its test plan needs BEH-USERS-5 (stored secrets, write-only) and BEH-PROJCONF-1 (integrations page), both pending with no code. The trigger reading a source with stored credentials conflicts with the write-only rule; flagged for the owner (level high).
+- In this sandbox the backend suite shows 42 ClaimerSidecarTests/RunnerScriptTests failures from "Couldn't find a valid ICU package" in spawned processes, even with `LD_LIBRARY_PATH` exported. In-process tests pass (2480). Not investigated further.

@@ -1,6 +1,6 @@
 # Kit can read an external data source, such as logs or a log trigger
 Work-item: beh-extdata-1
-Flag: BEH-EXTDATA-1 says "when opens page:KitSettings", but its integrations page (BEH-PROJCONF-1) and the other project-feature cards open page:KitProject; the page it opens may be wrong (level: low)
+Flag: nothing built: the test plan needs a stored-credentials store (BEH-USERS-5) and the integrations page (BEH-PROJCONF-1), both pending with no code, and BEH-USERS-5 says Kit can write a secret but never read it back while the plan has the trigger read its source with those credentials, so where the trigger runs (in Kit or in the cluster) is the owner's call; also BEH-EXTDATA-1 says "when opens page:KitSettings" while BEH-PROJCONF-1 and the other project-feature cards open page:KitProject (level: high)
 Review: agreed — the test plan never names a page and puts credentials on the project integrations page (BEH-PROJCONF-1), so the bundle holds whichever page BEH-EXTDATA-1 opens; the "page:KitSettings" wording is a spec detail for the card to settle when built, not a bundle fault
 Cards:
 - BEH-EXTDATA-1
@@ -18,3 +18,7 @@ Test plan:
 - BEH-EXTDATA-1: when the pattern does not appear, no item is raised.
 - BEH-EXTDATA-1: with no stored credentials, or rejected ones, the trigger does not read the source and the project shows the reason, without falling back to any other credentials.
 - BEH-EXTDATA-1: stored credentials are never shown back on the page or in the item the trigger raises.
+
+Built:
+- nothing: BEH-EXTDATA-1 needs a stored-credentials store (BEH-USERS-5) and the integrations page (BEH-PROJCONF-1), both pending with no code, and the test plan has the trigger read the source with those credentials while BEH-USERS-5 says Kit never reads a secret back; no tests written, see Flag
+Whole suite: backend `dotnet test backend/Balenthiran.Kit.Tests` on the unchanged branch ran 2522 tests, 2480 passed, 42 failed, all in ClaimerSidecarTests and RunnerScriptTests with "Couldn't find a valid ICU package" in the spawned process (sandbox, not this change), so the suite did not pass here
