@@ -3563,7 +3563,7 @@ behaviour BEH-AGENTS-1 "Custom agents, such as a Kit health agent or a QA agent,
 
 feature FEAT-HOOKS-OUT "Kit triggers external integrations"
   in EPIC-KIT-USERS
-  stage problem
+  stage development
 
 behaviour BEH-HOOKOUT-1 "Kit can trigger an external integration when something happens in a project"
   in FEAT-HOOKS-OUT
@@ -3571,7 +3571,6 @@ behaviour BEH-HOOKOUT-1 "Kit can trigger an external integration when something 
   source defined kit.notes.md#2026-11-02-1859
   review unreviewed
   priority 5
-  pending
   needs-context "Which integrations Kit calls out to is a platform choice (claude-code-bot#58); name the first one you want."
   actor engineer
   when opens page:KitSettings

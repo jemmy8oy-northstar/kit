@@ -121,3 +121,7 @@
 
 ## C# child processes and the invariant flag
 - `test-suite.sh` sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` on an ICU-less host, but the C# Claimer and Pool tests start their children with a cleared environment. The flag must be on their whitelist (`ClaimerSidecarTests.StartClaimer`, `RunnerScriptTests.PoolCommand`), or 42 csharp cases abort with "Couldn't find a valid ICU package". Each whitelist passes a variable only when it is set, so ICU hosts are unaffected.
+
+## Outbound hooks (BEH-HOOKOUT-1, bundle beh-hookout-1)
+- A project names its integration with `# kit:hook <url>` in its own file (`HookDirective`). The call is made by `OutboundHooks`, fired from the approve route and from `Pipeline.RunEnded` after a successful Implement run, never awaited by the event. Failures are kept in memory on the dispatcher.
+- Sandbox: `RunnerScriptTests` and `ClaimerSidecarTests` start their child process with a cleared environment that forwards only `HOME`, `DOTNET_ROOT`, `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` and PATH. `LD_LIBRARY_PATH` (the local ICU) does not reach the child, so with ICU only 42 tests there fail on "Couldn't find a valid ICU package". Run once with the invariant flag set (2528 of 2530 pass; the 2 failures are the locale-order tests) and once with ICU to see the rest.

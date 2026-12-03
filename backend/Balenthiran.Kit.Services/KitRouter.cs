@@ -84,7 +84,8 @@ public sealed partial class KitRouter(
     RunnerPool? runnerPool = null,
     Pipeline? pipeline = null,
     string? botReadToken = null,
-    IRepoCollaborators? collaborators = null) : IKitRouter
+    IRepoCollaborators? collaborators = null,
+    IOutboundHooks? outbound = null) : IKitRouter
 {
     private const string Cookie = "kit_session";
 
@@ -799,6 +800,13 @@ public sealed partial class KitRouter(
         }
 
         corpora.WriteText(app, result.Text!);
+
+        // BEH-HOOKOUT-1: an approved item calls the project's integration, if it names one. The write has already happened.
+        if (review && Str(body, "state")?.Trim() == "approved")
+        {
+            outbound?.Fire(app, OutboundHooks.ItemApproved, id!);
+        }
+
         var what = remove ? $"remove {id}" : update ? $"update step {index} of {id}" : title ? $"retitle {id}" : priority ? $"set the priority of {id} to {Field(body, "priority")!.Value.GetInt32()}" : paused ? $"{(Field(body, "paused")!.Value.GetBoolean() ? "pause" : "resume")} {id}" : review ? $"adjudicate {id}" : step ? $"add a step to {id}" : $"add {id}";
         return Json(200, GitOutcome(corpora.FullPath(app), ByLine(what, by), app, new WriteOutcome { App = app, Behaviour = id, File = corpora.RelativePath(app), Note = NotCommitted }));
     }

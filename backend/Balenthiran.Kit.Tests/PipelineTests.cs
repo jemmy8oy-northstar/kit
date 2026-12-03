@@ -33,7 +33,7 @@ public class PipelineTests
         private readonly string root;
         private readonly bool owned;
 
-        public Rig(string corpus = Corpus, bool on = true, IReadOnlySet<string>? projects = null, bool canOpenPulls = true, StageTurnSettings? turns = null, bool scheduled = false, string? schedule = null, ITriagedNoteStore? sorted = null, string? root = null, bool merge = false, TimeProvider? clock = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false, bool mergeJob = false, IPullRequestMerger? merger = null, int runRetries = 0, MemoryAgentRunStore? store = null)
+        public Rig(string corpus = Corpus, bool on = true, IReadOnlySet<string>? projects = null, bool canOpenPulls = true, StageTurnSettings? turns = null, bool scheduled = false, string? schedule = null, ITriagedNoteStore? sorted = null, string? root = null, bool merge = false, TimeProvider? clock = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false, bool mergeJob = false, IPullRequestMerger? merger = null, int runRetries = 0, MemoryAgentRunStore? store = null, OutboundHookTests.Recorder? sender = null)
         {
             owned = root is null;
             Tickets = tickets ?? new MemoryTicketStore();
@@ -50,7 +50,8 @@ public class PipelineTests
             Pool = new RunnerPool(Store, clock);
             var corpora = new CorpusDirectory(root, root);
             var viewer = new ProjectViewer(corpora, new CorpusParser(), new BehaviourResolver(), new TestGenerator(), new ProjectReporter());
-            Pipeline = on ? new Pipeline(corpora, Pool, Store, Models, clock: clock, projects: projects, pulls: canOpenPulls ? Pulls : null, turns: turns, scheduled: scheduled, sorted: Sorted, merger: merger ?? Merges, merge: merge, tickets: Tickets, jobs: Jobs(planJob, buildJob, mergeJob), runRetries: runRetries) : null;
+            Outbound = sender is null ? null : new OutboundHooks(corpora, sender);
+            Pipeline = on ? new Pipeline(corpora, Pool, Store, Models, clock: clock, projects: projects, pulls: canOpenPulls ? Pulls : null, turns: turns, scheduled: scheduled, sorted: Sorted, merger: merger ?? Merges, merge: merge, tickets: Tickets, jobs: Jobs(planJob, buildJob, mergeJob), runRetries: runRetries, hooks: Outbound) : null;
             // One fixed minute: every note shares its date, as notes left in the same minute do, so a ref alone cannot tell them apart.
             Router = new KitRouter(corpora, viewer, new UiBundle(Path.Combine(root, "no-bundle")), null, clock: new Clock(), runStore: Store, runLauncher: Pool, runnerPool: Pool, pipeline: Pipeline);
             Routes = new RunnerPoolRoutes(Pool, Store, PoolToken, TimeSpan.Zero, clock: clock, pipeline: Pipeline);
@@ -71,6 +72,8 @@ public class PipelineTests
         public RunnerPool Pool { get; }
 
         public Pipeline? Pipeline { get; }
+
+        public OutboundHooks? Outbound { get; }
 
         public KitRouter Router { get; }
 
@@ -942,6 +945,39 @@ public class PipelineTests
         Specced(slug, flag) + "Built:\n- BEH-A: ListTests.Sorts_by_date\n- the suite ran 12 tests and passed\n";
 
     // Triage, then spec, of list-sorting; the implement run of it is what is claimed next.
+    [Fact]
+    public async Task BEH_HOOKOUT_1_a_finished_build_calls_the_one_integration_once_with_the_project_and_the_event()
+    {
+        var sender = new OutboundHookTests.Recorder();
+        using var rig = new Rig(corpus: "# kit:hook https://hooks.example.test/kit\n" + Corpus, sender: sender);
+        var build = Specced(rig);
+
+        Assert.Equal(200, rig.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting") }).Status);
+        await rig.Outbound!.Idle();
+
+        var call = Assert.Single(sender.Calls);
+        Assert.Equal("https://hooks.example.test/kit", call.To.ToString());
+        using var sent = JsonDocument.Parse(call.Body);
+        Assert.Equal("demo", sent.RootElement.GetProperty("project").GetString());
+        Assert.Equal(OutboundHooks.BuildFinished, sent.RootElement.GetProperty("event").GetString());
+        Assert.Equal("list-sorting", sent.RootElement.GetProperty("item").GetString());
+    }
+
+    [Fact]
+    public async Task BEH_HOOKOUT_1_with_no_integration_a_finished_build_makes_no_call_and_completes()
+    {
+        var sender = new OutboundHookTests.Recorder();
+        using var rig = new Rig(sender: sender);
+        var build = Specced(rig);
+
+        Assert.Equal(200, rig.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting") }).Status);
+        await rig.Outbound!.Idle();
+
+        Assert.Empty(sender.Calls);
+        var item = ItemOf(rig, "list-sorting");
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, "https://github.com/someone/demo/pull/7"), (item.Stage, item.Status, item.PullRequest));
+    }
+
     private static PoolClaim Specced(Rig rig)
     {
         rig.FinishWith(Triaged(rig), new { slug = "list-sorting", text = Specced("list-sorting") });

@@ -944,6 +944,16 @@
   "BEH-CONFLICT-1": [
     { "file": "backend/Balenthiran.Kit.Tests/UserMemoryTests.cs", "title": "BEH_CONFLICT_1_the_shared_process_says_what_to_do_when_two_specs_conflict" }
   ],
+  "BEH-HOOKOUT-1": [
+    { "file": "backend/Balenthiran.Kit.Tests/OutboundHookTests.cs", "title": "BEH_HOOKOUT_1_an_approved_item_calls_the_one_integration_once_with_the_project_and_the_event" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_HOOKOUT_1_a_finished_build_calls_the_one_integration_once_with_the_project_and_the_event" },
+    { "file": "backend/Balenthiran.Kit.Tests/OutboundHookTests.cs", "title": "BEH_HOOKOUT_1_an_event_in_project_a_never_calls_the_integration_configured_only_for_project_b" },
+    { "file": "backend/Balenthiran.Kit.Tests/OutboundHookTests.cs", "title": "BEH_HOOKOUT_1_with_no_integration_an_approved_item_makes_no_call_and_completes" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_HOOKOUT_1_with_no_integration_a_finished_build_makes_no_call_and_completes" },
+    { "file": "backend/Balenthiran.Kit.Tests/OutboundHookTests.cs", "title": "BEH_HOOKOUT_1_a_refused_or_timed_out_call_still_completes_and_is_recorded_on_the_project" },
+    { "file": "backend/Balenthiran.Kit.Tests/OutboundHookTests.cs", "title": "BEH_HOOKOUT_1_nothing_in_this_change_opens_an_inbound_endpoint_or_accepts_a_call_from_outside" },
+    { "file": "backend/Balenthiran.Kit.Tests/OutboundHookTests.cs", "title": "BEH_HOOKOUT_1_nothing_in_this_change_reads_external_data_such_as_logs" }
+  ],
   "BEH-CONFLICT-2": [
     { "file": "backend/Balenthiran.Kit.Tests/ConflictModeTests.cs", "title": "BEH_CONFLICT_2_ask_and_wait_are_read_into_the_summary_and_build_is_no_key" },
     { "file": "backend/Balenthiran.Kit.Tests/ConflictModeTests.cs", "title": "BEH_CONFLICT_2_only_an_exact_choice_counts_and_anything_else_is_build" },

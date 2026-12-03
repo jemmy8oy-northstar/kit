@@ -24,7 +24,8 @@ namespace Balenthiran.Kit.Services;
 /// <param name="tickets">Where the tickets are kept (BEH-ORCH-11), so a restart does not lose them; null keeps them in memory.</param>
 /// <param name="jobs">The stages a job owns (BEH-ORCH-11, slices 4 and 5: <see cref="PipelineStage.Design"/> with <c>KIT_PIPELINE_JOB_DESIGN=on</c>, <see cref="PipelineStage.Implement"/> with <c>KIT_PIPELINE_JOB_IMPLEMENT=on</c>). An item queued at one of them waits for <see cref="JobTick"/> instead of <see cref="StartReady"/> starting it. Null or empty is none: each job's run spends the owner's subscription, so each is off by default.</param>
 /// <param name="runRetries">BEH-ORCH-19: how many more times a context, design, implement or review run that failed, was lost or changed nothing is tried at the same stage before its ticket is blocked. 0 blocks at once.</param>
-public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRunStore runs, StageModelSettings models, string owner = ISessionStore.Operator, TimeProvider? clock = null, IReadOnlySet<string>? projects = null, IPullRequestOpener? pulls = null, StageTurnSettings? turns = null, bool scheduled = false, ITriagedNoteStore? sorted = null, IPullRequestMerger? merger = null, bool merge = false, ITicketStore? tickets = null, IReadOnlySet<PipelineStage>? jobs = null, int runRetries = 0)
+/// <param name="hooks">BEH-HOOKOUT-1: calls a project's integration when one of its builds finishes. Null calls none.</param>
+public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRunStore runs, StageModelSettings models, string owner = ISessionStore.Operator, TimeProvider? clock = null, IReadOnlySet<string>? projects = null, IPullRequestOpener? pulls = null, StageTurnSettings? turns = null, bool scheduled = false, ITriagedNoteStore? sorted = null, IPullRequestMerger? merger = null, bool merge = false, ITicketStore? tickets = null, IReadOnlySet<PipelineStage>? jobs = null, int runRetries = 0, IOutboundHooks? hooks = null)
 {
     private readonly object gate = new();
 
@@ -968,6 +969,9 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     {
         (int Index, WorkItem Item, ContextBundle Bundle, string RepoAt)? built = null;
 
+        // BEH-HOOKOUT-1: a build that finished on its own run, fired once the lock is out.
+        (string App, string Slug)? finishedBuild = null;
+
         // BEH-ORCH-21: a run that ended on the usage limit did no work and says nothing about it. Runs wait for the reset,
         // whoever started this one (the limit is the account's), and its work item waits to run the same step again.
         var limited = succeeded ? null : UsageLimit.ResetOf(failure);
@@ -1113,6 +1117,11 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             }
             else if (item.Stage != PipelineStage.Triage)
             {
+                if (succeeded && item.Stage == PipelineStage.Implement)
+                {
+                    finishedBuild = (item.Project, item.Slug);
+                }
+
                 Set(run.Index, Ended(item, run.Given!, succeeded, reported, failure));
 
                 // Built, whether straight from its build run or after a review of it: its branch becomes a pull request.
@@ -1168,6 +1177,12 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
         if (built is { } pr)
         {
             _ = OpenPullRequestAsync(pr.Index, pr.Item, pr.Bundle, pr.RepoAt);
+        }
+
+        // BEH-HOOKOUT-1: the integration is called off this path, so a slow one never holds the run's report up.
+        if (finishedBuild is { } fired)
+        {
+            hooks?.Fire(fired.App, OutboundHooks.BuildFinished, fired.Slug);
         }
     }
 

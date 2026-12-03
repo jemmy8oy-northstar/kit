@@ -117,7 +117,8 @@ public static class ServiceRegistration
                 merge: settings.PipelineMerge,
                 tickets: sp.GetRequiredService<ITicketStore>(),
                 jobs: settings.PipelineJobs.ToHashSet(),
-                runRetries: Pipeline.RunRetries));
+                runRetries: Pipeline.RunRetries,
+                hooks: sp.GetService<IOutboundHooks>()));
             services.AddHostedService(sp => new PipelineResume(sp.GetRequiredService<Pipeline>()));
             // BEH-TICKET-10: acts on unanswered defaults once a project's `# kit:silence <hours>` has passed; no line, no action.
             services.AddHostedService(sp => new PipelineSilence(sp.GetRequiredService<Pipeline>()));
@@ -213,6 +214,13 @@ public static class ServiceRegistration
             GitHubClient(sp),
             sp.GetRequiredService<IGitHubTokenSource>(),
             settings.GitRepository));
+        // BEH-HOOKOUT-1: one dispatcher for the whole process. A project names its integration in its own file (# kit:hook),
+        // so nothing is configured here; with no line a project's events make no call.
+        services.TryAddSingleton<IOutboundHooks>(sp => new OutboundHooks(
+            sp.GetRequiredService<ICorpusDirectory>(),
+            new HttpHookSender(HookClient(sp)),
+            timeout: OutboundHooks.DefaultTimeout,
+            clock: sp.GetService<TimeProvider>()));
         services.AddSingleton<IKitRouter>(sp => new KitRouter(
             sp.GetRequiredService<ICorpusDirectory>(),
             sp.GetRequiredService<IProjectViewer>(),
@@ -250,7 +258,8 @@ public static class ServiceRegistration
             agentRunCap: settings.AgentRunCapUsd,
             runnerPool: sp.GetService<RunnerPool>(),
             pipeline: sp.GetService<Pipeline>(),
-            botReadToken: settings.BotReadSecret()));
+            botReadToken: settings.BotReadSecret(),
+            outbound: sp.GetService<IOutboundHooks>()));
         services.AddSingleton<IKitHost>(sp => new KitHost(
             sp.GetRequiredService<IKitRouter>(),
             sp.GetRequiredService<IUrlParser>(),
@@ -276,6 +285,10 @@ public static class ServiceRegistration
 
     /// <summary>The handler the model proxy talks to Anthropic through: it never follows a redirect.</summary>
     public static SocketsHttpHandler AgentHandler() => new() { AllowAutoRedirect = false };
+
+    // A project's integration answers within the timeout or is recorded as failed; no redirect is followed, as for the agent.
+    private static HttpClient HookClient(IServiceProvider sp) =>
+        new(sp.GetService<HttpMessageHandler>() ?? new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = OutboundHooks.DefaultTimeout + TimeSpan.FromSeconds(5) };
 
     private static HttpClient GitHubClient(IServiceProvider sp) =>
         new(sp.GetService<HttpMessageHandler>() ?? new SocketsHttpHandler()) { Timeout = TimeSpan.FromSeconds(20) };
