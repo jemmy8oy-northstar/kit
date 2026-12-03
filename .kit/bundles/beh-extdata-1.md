@@ -1,7 +1,7 @@
 # Kit can read an external data source, such as logs or a log trigger
 Work-item: beh-extdata-1
 Flag: nothing built: the test plan needs a stored-credentials store (BEH-USERS-5) and the integrations page (BEH-PROJCONF-1), both pending with no code, and BEH-USERS-5 says Kit can write a secret but never read it back while the plan has the trigger read its source with those credentials, so where the trigger runs (in Kit or in the cluster) is the owner's call; also BEH-EXTDATA-1 says "when opens page:KitSettings" while BEH-PROJCONF-1 and the other project-feature cards open page:KitProject (level: high)
-Review: agreed — the test plan never names a page and puts credentials on the project integrations page (BEH-PROJCONF-1), so the bundle holds whichever page BEH-EXTDATA-1 opens; the "page:KitSettings" wording is a spec detail for the card to settle when built, not a bundle fault
+Review: escalated — the owner must decide where the log trigger runs: BEH-USERS-5 lets Kit write a secret but never read it back, yet the test plan has the trigger read its source with the stored credentials, so either the trigger runs in the cluster with the secret mounted or BEH-USERS-5 is relaxed for triggers; the card is also blocked until BEH-USERS-5 and BEH-PROJCONF-1 are built, and its "page:KitSettings" wording differs from the project integrations page (page:KitProject) the plan uses. Silence: park the card until BEH-USERS-5 and BEH-PROJCONF-1 land, then build the trigger to run in the cluster with the secret mounted so Kit never reads it back, configured from the integrations page on page:KitProject, recording both as unreviewed assumptions
 Cards:
 - BEH-EXTDATA-1
 Notes:
