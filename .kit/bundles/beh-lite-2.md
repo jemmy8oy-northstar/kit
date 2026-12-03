@@ -1,6 +1,7 @@
 # A lite version can optionally use a test database and test integrations, so data survives pod restarts
 Work-item: beh-lite-2
 Flag: nothing built: the lite pod, its test database, restart persistence and test integrations are not code in this repo (BEH-LITE-1 is pending on the hosting platform, claude-code-bot#58), and the integrations-page option has nowhere to save a choice, since the secrets store is write-only with no vault adapter; the option's storage and whether to build it now are the owner's call (level: high)
+Review: escalated — the flag holds: the lite pod is not in this repo (BEH-LITE-1 waits on claude-code-bot#58) and a test-db/integrations option has no store to save to, so the owner must decide whether to park BEH-LITE-2 until BEH-LITE-1 lands and where the option is stored (e.g. a vault adapter or a non-secret project setting). Silence: park BEH-LITE-2 until BEH-LITE-1 ships on the hosting platform, build nothing for it, and take the next card toward EPIC-KIT-USERS.
 Cards:
 - BEH-LITE-2
 Notes:
