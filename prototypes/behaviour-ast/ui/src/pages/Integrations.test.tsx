@@ -94,4 +94,24 @@ describe('the integrations page (BEH-PROJCONF-1)', () => {
     expect(screen.queryByLabelText('Value')).not.toBeInTheDocument()
     await waitFor(() => expect(s.fn.mock.calls.map((c) => c[0])).not.toContain('/api/projects/kit/integrations'))
   })
+
+  it('BEH-PROJCONF-2: the project\'s integrations page offers no way to turn on production migrations, whether or not a production database is configured', async () => {
+    const withDatabase: IntegrationsView = {
+      app: 'kit',
+      secrets: [{ name: 'production-db', keys: [{ name: 'DATABASE_URL', lastWritten: '2026-12-01T09:30:00Z' }] }],
+    }
+    for (const view of [{ app: 'kit', secrets: [] }, withDatabase] as IntegrationsView[]) {
+      vi.stubGlobal('fetch', server(operator, { kit: view }).fn)
+      const { unmount } = render(page('kit'))
+
+      expect(await screen.findByRole('heading', { name: 'Integrations · kit', level: 1 })).toBeInTheDocument()
+      if (view.secrets.length > 0) expect(await screen.findByRole('heading', { name: 'production-db' })).toBeInTheDocument()
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /migrat/i })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText(/migrat/i)).not.toBeInTheDocument()
+      expect(document.body.textContent ?? '').not.toMatch(/migrat/i)
+      unmount()
+    }
+  })
 })
