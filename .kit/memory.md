@@ -121,3 +121,9 @@
 
 ## C# child processes and the invariant flag
 - `test-suite.sh` sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` on an ICU-less host, but the C# Claimer and Pool tests start their children with a cleared environment. The flag must be on their whitelist (`ClaimerSidecarTests.StartClaimer`, `RunnerScriptTests.PoolCommand`), or 42 csharp cases abort with "Couldn't find a valid ICU package". Each whitelist passes a variable only when it is set, so ICU hosts are unaffected.
+
+## Integrations page and the secrets seam (BEH-PROJCONF-1, bundle beh-projconf-1)
+- `ISecretStore` (Abstractions/Services) is write-only: it has `Write` and `List`, and no read. The default is `UnconfiguredSecretStore`, which refuses both with 503 `no-vault`, so no value is ever kept in memory by accident. No OCI Vault adapter is written; it needs his vault and access rules (BEH-USERS-5).
+- Runner and claimer tests (`RunnerScriptTests`, `ClaimerSidecarTests`) start a child `dotnet` with a scrubbed environment (only HOME, DOTNET_ROOT, PATH and the invariant flag). `LD_LIBRARY_PATH` never reaches them, so in this sandbox they fail with "Couldn't find a valid ICU package" unless `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` is set. With that flag all 151 pass. Do not chase this as a code failure.
+- `kit/work/*` branches are cut from `dev`, not `main`. `origin/main` has about 88 commits `dev` lacks and `dev` about 65 `main` lacks, so `git rebase origin/main` replays dozens of commits and conflicts. Build on the branch as it is, and say so if a bundle asks for a rebase.
+- Stage-0 `check kit-ui` fails on a card that is mapped in `kit-ui.tests.json` but still has a `pending` line. Delete the `pending` line when the card is built.

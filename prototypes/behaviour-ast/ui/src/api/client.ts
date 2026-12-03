@@ -1,6 +1,6 @@
 import type {
   ActivityFeed, AgentRunList, Binding, BindResult, CompletionList, ConflictMode, DepthMode, FeatureSwitches, IdleItem, IdleSetting, NewBehaviour, NoteList, NoteOrigin, NoteResult, NotificationFeed, PipelineItemList, ProjectDetail, ReviewCadence, TicketList, ProjectListBody, WakeSetting,
-  LovableRepoList, PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
+  IntegrationsView, LovableRepoList, PendingView, ProposeResult, PushStatus, SecretWritten, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
 } from './types'
 
 // One fetcher, one rule: a failed request must produce a message, never an
@@ -537,4 +537,20 @@ export function fetchProject(app: string): Promise<ProjectDetail> {
   // found, so it is never joined into a filesystem path — but it still has to
   // survive the URL, e.g. an app named with a `#`.
   return get<ProjectDetail>(`/api/projects/${encodeURIComponent(app)}`)
+}
+
+/**
+ * BEH-PROJCONF-1: a project's secrets and their key names, with no value in them. A Kit with no
+ * vault configured answers 503, which reaches the page as the reason rather than an empty list.
+ */
+export function fetchIntegrations(app: string): Promise<IntegrationsView> {
+  return get<IntegrationsView>(`/api/projects/${encodeURIComponent(app)}/integrations`)
+}
+
+/**
+ * BEH-PROJCONF-1: save one value of a project's secret. The value goes to the vault and is not
+ * kept by the page: the caller clears its box once this resolves.
+ */
+export function saveSecret(app: string, secret: string, key: string, value: string): Promise<SecretWritten> {
+  return post<SecretWritten>(`/api/projects/${encodeURIComponent(app)}/secrets`, { secret, key, value })
 }

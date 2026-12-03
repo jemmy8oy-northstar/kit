@@ -3717,7 +3717,7 @@ behaviour BEH-SPLASH-1 "Production Kit has a splash page with a register-interes
 
 feature FEAT-PROJECT-CONFIG "A project's integrations and secrets are configured in Kit"
   in EPIC-KIT-USERS
-  stage problem
+  stage development
 
 behaviour BEH-PROJCONF-1 "Each project has an integrations page where its user configures secrets and integrations such as a database or API keys"
   in FEAT-PROJECT-CONFIG
@@ -3725,7 +3725,6 @@ behaviour BEH-PROJCONF-1 "Each project has an integrations page where its user c
   source defined kit.notes.md#2026-11-02-2022
   review approved
   priority 4
-  pending
   needs-context "It builds on a user's stored secrets (BEH-USERS-5), which wait on your vault choice."
   actor engineer
   when opens page:KitProject

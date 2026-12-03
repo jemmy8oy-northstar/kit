@@ -16,6 +16,7 @@ import Inbox from './pages/Inbox'
 import Chat from './pages/Chat'
 import Notifications from './pages/Notifications'
 import Settings, { GitHubReturn, ProjectSettings } from './pages/Settings'
+import ProjectIntegrations from './pages/Integrations'
 import ProjectNav from './components/ProjectNav'
 import TopMenu from './components/TopMenu'
 import SignIn from './components/SignIn'
@@ -174,6 +175,7 @@ export default function App() {
               <Route path="/projects/:app/runs" element={<ProjectRuns />} />
               <Route path="/projects/:app/health" element={gated('FEAT-HEALTH', <InProject><ProjectHealth /></InProject>)} />
               <Route path="/projects/:app/settings" element={<ProjectSettings />} />
+              <Route path="/projects/:app/integrations" element={<ProjectIntegrations />} />
               <Route path="/projects/:app/behaviours/:id" element={<InProject><BehaviourPage /></InProject>} />
               <Route path="/projects/:app/features/:id" element={<InProject><FeaturePage /></InProject>} />
               <Route path="/projects/:app/epics/:id" element={<InProject><EpicPage /></InProject>} />
