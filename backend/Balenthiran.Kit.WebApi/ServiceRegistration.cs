@@ -71,6 +71,9 @@ public static class ServiceRegistration
             services.TryAddSingleton<IUserStore>(_ => new PostgresUserStore(settings.ConnectionString()!));
         }
 
+        // BEH-PROJCONF-1 and BEH-USERS-5: secrets go to the vault seam. No vault is configured yet, so the seam refuses (503) rather than keep values in memory.
+        services.TryAddSingleton<ISecretStore>(_ => new UnconfiguredSecretStore());
+
         // BEH-USERS-4: a user's memory is the accounts' database when there is one; without, it dies with the pod.
         services.TryAddSingleton<IUserMemoryStore>(_ => settings.Accounts ? new PostgresUserMemoryStore(settings.ConnectionString()!) : new MemoryUserMemoryStore());
 
@@ -250,7 +253,8 @@ public static class ServiceRegistration
             agentRunCap: settings.AgentRunCapUsd,
             runnerPool: sp.GetService<RunnerPool>(),
             pipeline: sp.GetService<Pipeline>(),
-            botReadToken: settings.BotReadSecret()));
+            botReadToken: settings.BotReadSecret(),
+            secrets: sp.GetRequiredService<ISecretStore>()));
         services.AddSingleton<IKitHost>(sp => new KitHost(
             sp.GetRequiredService<IKitRouter>(),
             sp.GetRequiredService<IUrlParser>(),
