@@ -16,6 +16,8 @@ Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-SPACE
 - my assumption: the extension change is part of this redesign, not done on its own, so the files are renamed once; .kit is his leaning and the default, and the parser, gh-sync and every path that names .beh move with it
 - my assumption: the .kit extension would share its name with the .kit/ directory (BEH-USERS-12, and the BEH-USERS-2 detection rule at kit-ui.beh line 111, "a .kit/ directory holding a .beh file"), giving paths like .kit/kit-ui.kit; that is a question for him in the design talk, not settled here. Default if he says nothing: keep .kit, his stated leaning, and reword the detection rule to "a .kit/ directory holding a .kit file" as part of the rename
 - my assumption: BEH-USERS-12 lands first and moves the .beh files into .kit/ unchanged, and the rename comes after it in this card, so each step can be checked on its own; if he picks a different name for the directory or the extension, the order is worked out again then
+Built:
+- nothing: BEH-SPACE-4 is pending with needs-context "Until you say, it stays on the Backlog and I build nothing", and no answer is in kit.notes.md; the rename would move every spec file, and BEH-USERS-12, which the bundle says lands first, is itself pending on kit#919 with holiday-planning's spec already in its .kit/
 
 Test plan:
 - BEH-SPACE-4: after the rename, a project whose .kit/ directory holds a spec file is listed, and a project holding only a leftover .beh file is not listed as having a spec (the BEH-USERS-2 detection rule)

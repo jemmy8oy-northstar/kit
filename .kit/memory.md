@@ -132,3 +132,7 @@
 - The repo has no migration request, no database target and no preprod/production setting. `TicketMigration` migrates Kit's own tickets, not a user's database. So "a migration aimed at production is refused" and "one aimed at preprod runs" have no code to test. Build them only once a user-database migration runner exists.
 - The integrations page has no migration control. Its guard test (`BEH-PROJCONF-2: ... no way to turn on production migrations`) is in `Integrations.test.tsx`. BEH-PROJCONF-2 stays `pending` and unmapped in `kit-ui.tests.json` because two of its three tests are not built.
 - Backend in this sandbox: `dotnet test` gives 2526/2528 with `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`. The 2 failures are the ICU-ordering tests in `ReportConformanceTests`. Without the flag, 42 `ClaimerSidecarTests`/child-process cases fail because the scrubbed child env has no `LD_LIBRARY_PATH`.
+
+## Spec structure and the .kit extension (BEH-SPACE-4, bundle beh-space-4)
+- BEH-SPACE-4 is a design job parked on his answer (`needs-context`, "I build nothing" until he says). Its bundle's test plan renames every `.beh` to `.kit`, which is a build. Do not build the rename until he answers.
+- The bundle says BEH-USERS-12 lands first, but it is not finished: holiday-planning's spec is already in its own repo's `.kit/` (2026-11-13), and Kit's own move waits on kit#919. Re-check BEH-USERS-12's state before sequencing any rename.
