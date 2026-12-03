@@ -1,5 +1,6 @@
 # An external integration can trigger Kit
 Work-item: beh-hookin-1
+Flag: BEH-HOOKIN-1 still says "needs your go before it is built" (needs-context) and is "review unreviewed", and no go is recorded, so I built nothing; the default if you stay silent is to build nothing. It is a public endpoint that takes a credential and starts actions, which is your decision (level: high).
 Cards:
 - BEH-HOOKIN-1
 Notes:
@@ -9,6 +10,8 @@ Context:
 Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-HOOKIN-1. Its contracts:
 - "and even some way that external integrations can trigger kit"
 - my assumption: this is the inbound half, an outside system starting something in Kit with a credential the user issues in Settings; what it may start is for him to decide, and it is a public-facing surface so it needs his review before it is built
+Built:
+- nothing: BEH-HOOKIN-1 needs the owner's go before it is built (public auth endpoint), and no go is recorded, so no tests or code were written.
 
 Test plan:
 - BEH-HOOKIN-1: opening the KitSettings page shows the KitMain region (the card's when/then, the only observable the card states).
