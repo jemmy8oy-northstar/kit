@@ -4032,6 +4032,16 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_to_name_each_failing_test_not_count_it()
+    {
+        // claude-code-bot#151: beh-projconf-1's run counted 2 failures as ICU; they were its own BEH-STAGE-10/EPIC-5 breaks.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.NameFailures, task);
+        Assert.Contains("name each failing test in the Built line", task);
+        Assert.Contains("a test your change broke is yours to fix", task);
+    }
+
+    [Fact]
     public void BEH_ORCH_2_Design_implement_and_review_are_told_a_cited_note_may_not_be_on_their_branch_yet()
     {
         // claude-code-bot#151: his notes live on kit/hosted until he commits them, so a design run that looked for one on
