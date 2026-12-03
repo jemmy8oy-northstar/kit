@@ -1,6 +1,7 @@
 # Kit can read an external data source, such as logs or a log trigger
 Work-item: beh-extdata-1
 Flag: BEH-EXTDATA-1 says "when opens page:KitSettings", but its integrations page (BEH-PROJCONF-1) and the other project-feature cards open page:KitProject; the page it opens may be wrong (level: low)
+Review: agreed — the test plan never names a page and puts credentials on the project integrations page (BEH-PROJCONF-1), so the bundle holds whichever page BEH-EXTDATA-1 opens; the "page:KitSettings" wording is a spec detail for the card to settle when built, not a bundle fault
 Cards:
 - BEH-EXTDATA-1
 Notes:
