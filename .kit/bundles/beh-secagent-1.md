@@ -1,6 +1,7 @@
 # A security agent is switched on or off in Settings, audits a project's code and files tickets for what it finds
 Work-item: beh-secagent-1
 Flag: Partly built: only the switch. The Settings row, the POST route and the `# kit:security on` line are built and tested. The audit and the filing of findings (test plan lines 3 to 5) are NOT built: nothing in the repo can return a run's findings to the server (the pool's finished report carries no text), a server-side audit would need a file listing of other projects' repos that Kit does not have, and test line 4 forbids writing findings to the repo. The card stays pending, and its tests are not mapped in kit-ui.tests.json because the gate refuses a mapped test on a pending card. Default I act on: the switch records the choice and starts no audit until he says how findings reach the board (level: high)
+Review: escalated — the switch is built and tested, but the audit and filing (test plan lines 3 to 5) need a person to choose how findings reach the board: a new route the agent posts findings to, findings carried in the pool's finished report, or a server-side audit. The card rightly stays pending with its tests unmapped. Silence: keep the switch as built, start no audit, leave BEH-SECAGENT-1 pending, and take the next card in the Queue.
 Cards:
 - BEH-SECAGENT-1
 Notes:
