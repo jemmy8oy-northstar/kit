@@ -1,0 +1,17 @@
+# A lite version can optionally use a test database and test integrations, so data survives pod restarts
+Work-item: beh-lite-2
+Cards:
+- BEH-LITE-2
+Notes:
+- kit.notes.md#2026-11-02-2022
+Files:
+Context:
+Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-LITE-2. Its contracts:
+- "Maybe they can have the option to setup a test db and test integrations so that they get more accurate ux for testing and also data persistence between pod restarts."
+- my assumption: the test database and integrations are set up on the project's integrations page (BEH-PROJCONF-1), separate from anything production
+Test plan:
+- BEH-LITE-2: the project's integrations page offers a test database and test integrations as an option, and the lite pod is not offered it unless the user sets it up
+- BEH-LITE-2: a test database configured on the integrations page is used by the lite pod, and its connection settings never point at the user's production database
+- BEH-LITE-2: data written to the test database survives a lite pod restart
+- BEH-LITE-2: without a test database, the lite pod still uses the in-memory seeded database and a restart loses what was entered (BEH-LITE-1 behaviour kept)
+- BEH-LITE-2: test integrations are used in place of real external calls, and a test integration's secrets are shown once and never read back
