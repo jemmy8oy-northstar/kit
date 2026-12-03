@@ -352,6 +352,14 @@ export function setReviewCadence(project: string, cadence: ReviewCadence): Promi
 }
 
 /**
+ * Switch the security agent on or off for this project (BEH-SECAGENT-1): `on` writes the `# kit:security on`
+ * line in the project's own corpus; off, the default, removes it. Operator only.
+ */
+export function setSecurityAgent(project: string, on: boolean): Promise<WriteResult> {
+  return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/security`, { on })
+}
+
+/**
  * Choose what the agent does when this project's specs conflict (BEH-CONFLICT-2): named, not
  * toggled. `ask` and `wait` write the `# kit:conflicts` line in the project's own corpus; `build`,
  * the default, removes it. Operator only.

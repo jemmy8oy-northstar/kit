@@ -133,6 +133,8 @@ public sealed partial class KitRouter(
     private static readonly Regex ConflictsRoute = new(@"^/api/projects/([^/]+)/conflicts\z", RegexOptions.Compiled);
     private static readonly Regex DepthRoute = new(@"^/api/projects/([^/]+)/depth\z", RegexOptions.Compiled);
     private static readonly Regex ReviewRoute = new(@"^/api/projects/([^/]+)/review\z", RegexOptions.Compiled);
+
+    private static readonly Regex SecurityRoute = new(@"^/api/projects/([^/]+)/security\z", RegexOptions.Compiled);
     // BEH-ARCH-1 slice B1: a decision is adjudicated exactly as a behaviour is, at its own address.
     private static readonly Regex DecisionReview = new(@"^/api/projects/([^/]+)/decisions/([^/]+)/review\z", RegexOptions.Compiled);
     private static readonly Regex Behaviours =new(@"^/api/projects/([^/]+)/behaviours(?:/([^/]+)/(steps|review|remove|title|paused|priority)(?:/([^/]+))?)?\z", RegexOptions.Compiled);
@@ -596,7 +598,8 @@ public sealed partial class KitRouter(
         var xm = DepthRoute.Match(pathname);
         var wm = PipelineRoute.Match(pathname);
         var rm = ReviewRoute.Match(pathname);
-        var m = rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : Behaviours.Match(pathname);
+        var secm = SecurityRoute.Match(pathname);
+        var m = secm.Success ? secm : rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : Behaviours.Match(pathname);
         if (!m.Success)
         {
             return Json(404, new ApiError { Error = "no-such-route", Reason = $"nothing accepts a POST at {pathname}" });
@@ -648,6 +651,7 @@ public sealed partial class KitRouter(
                 : gm.Success ? SetGoal(app, b)
                 : km.Success ? SetConflictMode(app, b)
                 : xm.Success ? SetDepth(app, b)
+                : secm.Success ? SetSecurity(app, b)
                 : rm.Success ? SetReviewCadence(app, b)
                 : dm.Success ? ReviewDecision(app, dm.Groups[2].Value, b)
                 : Edit(app, m, b);
@@ -1266,6 +1270,44 @@ public sealed partial class KitRouter(
 
         corpora.WriteText(app, result.Text!);
         return Json(200, GitOutcome(corpora.FullPath(app), $"set how often a stronger model reviews {app}'s pipeline to {chosen}", app, new WriteOutcome { App = app, File = corpora.RelativePath(app), Note = NotCommitted }));
+    }
+
+    /// <summary>
+    /// BEH-SECAGENT-1: switch the security agent on or off for this project — the <c># kit:security</c> line in the
+    /// project's primary file, committed like any edit; off, the default, is no line. Same shape and refusals as
+    /// <see cref="SetReviewCadence"/>.
+    /// </summary>
+    private KitResponse SetSecurity(string app, JsonElement body)
+    {
+        if (Field(body, "on") is not { ValueKind: JsonValueKind.True or JsonValueKind.False } on)
+        {
+            return Json(400, new ApiError { Error = "bad-request", Reason = "on must be true or false" });
+        }
+
+        string project;
+        try
+        {
+            project = viewer.View(app).Project;
+        }
+        catch (ProjectionFailedException e)
+        {
+            return Json(500, new ApiError { Error = "projection-failed", Reason = e.Message });
+        }
+
+        if (project != app)
+        {
+            return Json(409, new ApiError { Error = "not-primary", Reason = $"{app} is part of project {project}; the choice lives in {project}'s own file, so set it there" });
+        }
+
+        var turnOn = on.ValueKind == JsonValueKind.True;
+        var result = writer.SetSecurity(corpora.ReadText(app), turnOn);
+        if (!result.Ok)
+        {
+            return Json(409, new ApiError { Error = result.Error!, Reason = result.Reason! });
+        }
+
+        corpora.WriteText(app, result.Text!);
+        return Json(200, GitOutcome(corpora.FullPath(app), $"set the security agent for {app} {(turnOn ? "on" : "off")}", app, new WriteOutcome { App = app, File = corpora.RelativePath(app), Note = NotCommitted }));
     }
 
     /// <summary>

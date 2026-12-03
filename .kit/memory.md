@@ -121,3 +121,7 @@
 
 ## C# child processes and the invariant flag
 - `test-suite.sh` sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` on an ICU-less host, but the C# Claimer and Pool tests start their children with a cleared environment. The flag must be on their whitelist (`ClaimerSidecarTests.StartClaimer`, `RunnerScriptTests.PoolCommand`), or 42 csharp cases abort with "Couldn't find a valid ICU package". Each whitelist passes a variable only when it is set, so ICU hosts are unaffected.
+
+## Partly built cards and the Stage-0 gate (BEH-SECAGENT-1, 2026-12-03)
+- `check kit-ui` fails a mapped test on a `pending` card ("delete the pending line"). A card whose switch is built but whose audit is not stays pending, so its tests stay unmapped in `kit-ui.tests.json` until the card is built.
+- Both ICU-locale tests (`Report_reproduces_Node_on_the_branches_the_goldens_miss`, `Globalization_is_ICU_so_locale_order_is_reachable`) pass with ICU loaded and no invariant flag; run them with `--filter` if the sandbox has ICU.

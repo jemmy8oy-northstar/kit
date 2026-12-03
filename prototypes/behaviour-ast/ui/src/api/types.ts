@@ -151,6 +151,8 @@ export interface ProjectSummary {
   onConflict?: 'ask' | 'wait'
   /** BEH-ORCH-13: how often a stronger model reviews this project's pipeline; absent when off. */
   reviewCadence?: 'daily' | 'every-two-days' | 'weekly'
+  /** BEH-SECAGENT-1: true when its primary file carries `# kit:security on`; absent when off (the default). */
+  securityAudit?: boolean
   /**
    * `"goals"` or `"architecture"` when the project says how involved its user is (BEH-ARCH-3): its
    * primary file carries `# kit:depth goals|architecture`. Absent, never null, for the default, behaviours.

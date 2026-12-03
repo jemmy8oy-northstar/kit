@@ -342,6 +342,43 @@ describe('Scheduled review (BEH-ORCH-13)', () => {
   })
 })
 
+describe('Security agent (BEH-SECAGENT-1)', () => {
+  const james = { required: true, signedIn: true, accounts: true, user: 'james', operator: true }
+  const projects = [
+    { app: 'kit', project: 'kit', securityAudit: true },
+    { app: 'snip-it', project: 'snip-it' },
+  ]
+
+  it('BEH-SECAGENT-1: the security agent is off by default, so a fresh project\'s settings show it switched off and post nothing on opening', async () => {
+    const s = server([james], undefined, projects)
+    vi.stubGlobal('fetch', s.fn)
+    render(<SignIn>{projectPage}</SignIn>)
+    const row = await screen.findByRole('switch', { name: 'snip-it: security agent' })
+    expect(row).not.toBeChecked()
+    expect(screen.queryByRole('switch', { name: 'kit: security agent' })).not.toBeInTheDocument()
+    expect(s.posted).toEqual([])
+  })
+
+  it('BEH-SECAGENT-1: switching the security agent on posts it for that project and says so', async () => {
+    const s = server([james], { status: 200, body: { app: 'snip-it' } }, projects)
+    vi.stubGlobal('fetch', s.fn)
+    render(<SignIn>{projectPage}</SignIn>)
+    fireEvent.click(await screen.findByRole('switch', { name: 'snip-it: security agent' }))
+    expect(await screen.findByText('The security agent is now on for snip-it.')).toBeInTheDocument()
+    expect(s.posted).toEqual([{ path: '/api/projects/snip-it/security', body: { on: true } }])
+  })
+
+  it('BEH-SECAGENT-1: switching the security agent off again posts it off for that project and says so', async () => {
+    const s = server([james], { status: 200, body: { app: 'snip-it' } }, [{ app: 'kit', project: 'kit' }, { app: 'snip-it', project: 'snip-it', securityAudit: true }])
+    vi.stubGlobal('fetch', s.fn)
+    render(<SignIn>{projectPage}</SignIn>)
+    expect(await screen.findByRole('switch', { name: 'snip-it: security agent' })).toBeChecked()
+    fireEvent.click(screen.getByRole('switch', { name: 'snip-it: security agent' }))
+    expect(await screen.findByText('The security agent is now off for snip-it.')).toBeInTheDocument()
+    expect(s.posted).toEqual([{ path: '/api/projects/snip-it/security', body: { on: false } }])
+  })
+})
+
 describe('When specs conflict (BEH-CONFLICT-2)', () => {
   const james = { required: true, signedIn: true, accounts: true, user: 'james', operator: true }
   const projects = [
