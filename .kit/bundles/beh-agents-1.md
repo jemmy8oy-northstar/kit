@@ -1,6 +1,7 @@
 # Custom agents, such as a Kit health agent or a QA agent, run with objectives and goals the user configures
 Work-item: beh-agents-1
 Flag: BEH-AGENTS-1 is blocked: its needs-context waits on the owner's spend cap, and its switch and ticket filing come from BEH-SECAGENT-1 and its runs from BEH-USERS-9, none built; building it here would mean building those cards too (level: high)
+Review: escalated — the block is real: BEH-AGENTS-1 cannot run before the owner sets a spend cap (money is his call), and it reuses BEH-SECAGENT-1's switch and ticket filing and BEH-USERS-9's runs, none built; he needs to set the spend cap and say whether BEH-SECAGENT-1 and BEH-USERS-9 go ahead of this card in the Queue. Silence: leave BEH-AGENTS-1 parked with nothing built, and take the next Queue item toward EPIC-KIT-USERS.
 Cards:
 - BEH-AGENTS-1
 Notes:
