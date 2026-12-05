@@ -16,6 +16,7 @@ feature FEAT-IDEA-SHENGJI "Sheng ji: a polished, playable app"
 feature FEAT-IDEA-PHLOG "Phlog: a photo blog, where the words lead and the photos sit in tiles"
 feature FEAT-IDEA-COACH "A personal training monitor: records activities and gives feedback on training"
 feature FEAT-IDEA-POKER "A poker trainer: when you play a hand wrong, an AI explains why"
+feature FEAT-IDEA-SPLIT "A bill splitter: photograph the bill, tap who had what, and the bill and tip are split"
 
 behaviour BEH-IDEA-MAHJONG-1 "Each tile can be named in English or in pinyin, the player's choice"
   in FEAT-IDEA-MAHJONG
@@ -124,3 +125,34 @@ behaviour BEH-IDEA-POKER-2 "The solver and the explaining AI run open source and
   actor player
   contract "Using open source solves to begin with and on device ai to begin with to keep costs low."
   contract my assumption: solving a whole hand is too slow for a phone, so common spots are solved ahead of time and the device looks them up; the on-device model only writes the explanation
+
+behaviour BEH-IDEA-SPLIT-1 "A photo of a bill is read into its line items and their prices"
+  in FEAT-IDEA-SPLIT
+  source defined claude-code-bot#163
+  priority 5
+  pending
+  needs-context "Should the bill splitter become a project? If yes, create a repo and tell me its name; I cannot create one. Until then it stays an idea."
+  actor diner
+  contract "Take a photo of the bill"
+  contract my assumption: every item and price read from the photo can be corrected by hand before splitting
+
+behaviour BEH-IDEA-SPLIT-2 "Each item is easily marked as whose it is, and a shared item can belong to several people"
+  in FEAT-IDEA-SPLIT
+  source defined claude-code-bot#163
+  priority 5
+  review unreviewed
+  pending
+  needs-context "Waits on BEH-IDEA-SPLIT-1's question, whether the bill splitter becomes a project. Until then it stays an idea."
+  actor diner
+  contract "can easily select who's is whose"
+
+behaviour BEH-IDEA-SPLIT-3 "Each person's share of the bill and the tip is shown"
+  in FEAT-IDEA-SPLIT
+  source defined claude-code-bot#163
+  priority 5
+  review unreviewed
+  pending
+  needs-context "Waits on BEH-IDEA-SPLIT-1's question, whether the bill splitter becomes a project. Until then it stays an idea."
+  actor diner
+  contract "split the bill and the tip"
+  contract my assumption: the tip is split in proportion to what each person had, not equally
