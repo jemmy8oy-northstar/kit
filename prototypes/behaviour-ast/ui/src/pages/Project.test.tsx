@@ -164,7 +164,7 @@ describe('the project bar and its tabs', () => {
     renderIn(snipIt, 'snip-it')
 
     const nav = await screen.findByRole('navigation', { name: 'This project' })
-    expect(barNames(nav)).toEqual(['Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Runs', 'Health', 'Notes', 'Schedule', 'Integrations', 'Settings'])
+    expect(barNames(nav)).toEqual(['Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Tickets', 'Runs', 'Health', 'Notes', 'Schedule', 'Integrations', 'Settings'])
   })
 
   it('BEH-SPACE-6: Health leaves the bar while FEAT-HEALTH is off, and the rest stay', async () => {

@@ -63,7 +63,10 @@ function ReplyForm({ app, slug, onSent }: { app: string; slug: string; onSent: (
  * Kit asks its questions. With more than one project, each ticket says whose it is. The operator's only: anyone else
  * is refused, and sees nothing. A blocked ticket takes his reply under its thread (slice 3).
  */
-export default function Tickets({ apps }: { apps: string[] }) {
+export default function Tickets({ apps, tab = false }: { apps: string[]; tab?: boolean }) {
+  // BEH-NAV-7: a project's Tickets tab sits under the project's own heading, so its headings are h4 and add no h2 or h3.
+  const Heading = tab ? 'h4' : 'h2'
+  const CardTitle = tab ? 'h4' : 'h3'
   const key = apps.join(',')
   const { resource, reload } = useReloadableResource(() => loadProjectTickets(apps), [key])
   // BEH-TICKET-7: the features a ticket touches come from each project's specs, read once for the board.
@@ -79,9 +82,9 @@ export default function Tickets({ apps }: { apps: string[] }) {
         const columns = ticketColumns(tickets)
         return (
           <section aria-labelledby="board-tickets" className="tickets">
-            <h2 id="board-tickets">
+            <Heading id="board-tickets">
               Tickets <span className="board-count">{open.length}</span>
-            </h2>
+            </Heading>
             {open.length === 0 && <p className="muted">No open tickets.</p>}
             {/* BEH-UI-6: the state columns sit side by side in the spec board's .board row, each headed with its count. */}
             <div className="board">
@@ -94,9 +97,9 @@ export default function Tickets({ apps }: { apps: string[] }) {
                     {column.tickets.map((t) => (
                       <li key={`${t.app}/${t.slug}`} data-ticket={t.slug}>
                         <Card className={many ? `board-card hue-${hueOf(t.app)}` : 'board-card'}>
-                          <h3>
+                          <CardTitle>
                             {t.title} <span className="muted id">{t.slug}</span>
-                          </h3>
+                          </CardTitle>
                           {t.blockedBecause && <p data-testid="blocked-because">👤 {t.blockedBecause}</p>}
                           {t.waitingOn && t.waitingOn.length > 0 && (
                             <p data-testid="waiting-on">Waits on {t.waitingOn.join(', ')}</p>
