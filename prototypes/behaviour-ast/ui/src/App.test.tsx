@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { noNotes } from './test/noNotes'
+import { openMenu } from './test/menu'
 import projectsFixture from './test/fixtures/projects.json'
 import snipIt from './test/fixtures/project-snip-it.json'
 
@@ -412,12 +413,6 @@ function stubSignedIn(session: object) {
         : { ok: false, status: 404, statusText: 'Not Found', json: async () => ({ error: 'no-such-route' }) }
     }),
   )
-}
-
-/** BEH-NAV-4: opens the top bar's menu and returns its list of pages. */
-async function openMenu(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }))
-  return screen.getByRole('list', { name: 'Global pages' })
 }
 
 describe('BEH-NAV-5: Notifications is a menu entry for him alone', () => {
