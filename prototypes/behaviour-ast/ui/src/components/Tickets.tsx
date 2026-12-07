@@ -101,8 +101,12 @@ export default function Tickets({ apps, tab = false }: { apps: string[]; tab?: b
                             {t.title} <span className="muted id">{t.slug}</span>
                           </CardTitle>
                           {t.blockedBecause && <p data-testid="blocked-because">👤 {t.blockedBecause}</p>}
+                          {t.waitingOn && t.waitingOn.length > 0 && (
+                            <p data-testid="waiting-on">Waits on {t.waitingOn.join(', ')}</p>
+                          )}
                           <div className="badges">
                             {t.blockedBecause && <Badge tone="warning">🚧 blocked</Badge>}
+                            {t.waitingOn && t.waitingOn.length > 0 && <Badge tone="neutral">⏳ waiting</Badge>}
                             <Badge tone="neutral">{t.state}</Badge>
                             <Badge tone={t.priority === 1 ? 'danger' : 'neutral'}>P{t.priority}</Badge>
                           </div>

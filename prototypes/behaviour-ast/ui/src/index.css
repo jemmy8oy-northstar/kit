@@ -459,23 +459,21 @@ pre {
  */
 @media (max-width: 40rem) {
   .app > header {
-    flex-wrap: wrap;
-    row-gap: var(--space-3);
+    flex-wrap: nowrap;
   }
 
   .app > header > .muted {
     display: none;
   }
 
+  /* BEH-NAV-4: the Inbox and the menu button stay on the title's line, at its right. */
   .app > header > .nav {
-    order: 1;
-    flex: 1 0 100%;
+    flex: 0 0 auto;
     flex-wrap: nowrap;
-    overflow-x: auto;
+    margin-left: auto;
     white-space: nowrap;
-    margin-left: 0;
-    scrollbar-width: none;
   }
+
 }
 
 .nav a:hover,
@@ -485,6 +483,71 @@ pre {
 
 .nav a[aria-current='page'] {
   font-weight: 700;
+}
+
+/* BEH-NAV-4: the menu button sits in the top bar as the links do. Its wrapper is the anchor for the dropdown. */
+.top-menu-wrap {
+  position: relative;
+}
+
+.top-menu-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.top-menu-button:hover,
+.top-menu-button[aria-expanded='true'] {
+  color: var(--color-text);
+}
+
+/* BEH-NAV-4: on a wide screen the menu is a dropdown from its button. */
+.top-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 20;
+  min-width: 12rem;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) 0;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.top-menu a {
+  display: block;
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.top-menu a:hover,
+.top-menu a[aria-current='page'] {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+}
+
+.top-menu a[aria-current='page'] {
+  font-weight: 700;
+}
+
+/* BEH-NAV-4: on a phone the menu is a full panel under the header, not a dropdown. */
+@media (max-width: 40rem) {
+  .top-menu {
+    position: fixed;
+    inset: 0;
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-6) var(--space-4);
+    border-radius: 0;
+    overflow-y: auto;
+  }
 }
 
 /* The project page's two tabs (BEH-FEAT-6): an underline on the selected one, like the nav's bold. */
@@ -949,3 +1012,47 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* BEH-UI-11: the project home's timeline. One column per pipeline stage, left to right; one dot per open ticket,
+   coloured by its stage. Every dot is the same size, so a crowded stage is not drawn heavier than a single ticket. */
+.stage-timeline {
+  display: flex;
+  gap: var(--space-3);
+  overflow-x: auto;
+  padding: var(--space-2) 0;
+}
+
+.stage-column {
+  display: flex;
+  flex: 1 0 var(--space-16);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.stage-label {
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  padding: var(--space-1) var(--space-3);
+  font-weight: 600;
+}
+
+.stage-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.stage-dot {
+  display: inline-block;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-full);
+}
+
+.stage-new { background: var(--color-text-muted); }
+.stage-ready { background: var(--color-primary); }
+.stage-planned { background: var(--color-secondary); }
+.stage-built { background: var(--color-warning); }
+.stage-stopped { background: var(--color-danger); }
+.stage-other { background: var(--color-border-strong); }

@@ -14,10 +14,24 @@ public static class ImplementStage
     public const string BuiltHeading = "Built:";
 
     /// <summary>
+    /// claude-code-bot#151: the run that rightly built nothing (beh-users-13, 2026-12-02: the card waits on work not in the
+    /// repo) flagged it but wrote no Built line, so Kit stopped it as "left no list of what was built" instead of sending
+    /// its flag to review. The heading is how Kit tells a run that finished from one that did not, so it is always written.
+    /// </summary>
+    public const string BuiltNothing = "Write the Built line even if you built nothing: then the one line under it is \"- nothing: <one-line reason>\", and step 6's Flag says why.";
+
+    /// <summary>
     /// BEH-ORCH-6, 2026-12-01: code only its own test calls is not built. kit#948 met the test plan line "the wake logic
     /// names the weakest stage" with a function nothing in Kit called, because the wake it named is the bot's, not Kit's.
     /// </summary>
-    public const string Reachable = "Code counts as built only when something a user or a job reaches calls it (a route, a job, a page). A function that only its test calls is not built: wire it in, or, when what the card asks for is not code in this repo, add a Flag saying so and write no code for it.";
+    /// <summary>
+    /// claude-code-bot#151, 2026-12-03: beh-projconf-1's run wrote "2528 ran, 2526 passed" and put the two failures down to
+    /// the runner's missing ICU. They were BEH-STAGE-10 and BEH-EPIC-5, broken by its own card (its feature stayed at
+    /// stage problem), and only the test stage caught them. A count hides which tests failed; a name shows it.
+    /// </summary>
+    public const string NameFailures = "If any test in the suite fails, name each failing test in the Built line. Do not count failures or put them down to the environment unless you have named them and run each one again: a test your change broke is yours to fix.";
+
+    public const string Reachable ="Code counts as built only when something a user or a job reaches calls it (a route, a job, a page). A function that only its test calls is not built: wire it in, or, when what the card asks for is not code in this repo, add a Flag saying so and write no code for it.";
 
     /// <summary>
     /// The task for an implement run of <paramref name="bundle"/> in <paramref name="project"/>. The bundle is carried
@@ -41,7 +55,8 @@ public static class ImplementStage
         sb.Append("3. Write the tests under \"").Append(DesignStage.TestPlanHeading).Append("\" first, each naming its card id the way the tests around it do. Run them and see them fail.\n");
         sb.Append("4. Write the code until those tests pass, then run ").Append(TestStage.WholeSuite).Append(", and make it pass. Change nothing the cards do not ask for. ").Append(Reachable).Append('\n');
         sb.Append("5. In ").Append(path).Append(", at the end of Context add a line \"").Append(BuiltHeading)
-            .Append("\" and under it one \"- \" line per test you wrote, then one line saying how many tests the whole suite ran and that it passed.\n");
+            .Append("\" and under it one \"- \" line per test you wrote, then one line saying how many tests the whole suite ran and that it passed. ")
+            .Append(NameFailures).Append(' ').Append(BuiltNothing).Append('\n');
         sb.Append("6. If you are unsure of what you built and the bundle has no Flag line, add one line \"Flag: <one-line reason>\" straight after the Work-item line, so a stronger model reviews it. ").Append(FlagLevels.Guidance).Append(' ').Append(FlagLevels.NotesNotYetOnBranch).Append('\n');
         sb.Append("7. Commit and push the branch to origin, then STOP. Do not open a pull request: Kit opens it.\n\n");
         var rendered = bundle.Render();

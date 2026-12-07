@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { noNotes } from './test/noNotes'
 import projectsFixture from './test/fixtures/projects.json'
@@ -109,7 +109,7 @@ describe('BEH-NAV-1: every page carries the navbar', () => {
     ['a behaviour', `/projects/snip-it/behaviours/${snipIt.behaviours[0].id}`],
   ]
 
-  it.each(pages)('%s renders the navbar, with the board and the projects in it', async (_name, path) => {
+  it.each(pages)('%s renders the navbar, with the Inbox and the menu in it, and the board and the projects in the menu', async (_name, path) => {
     window.history.pushState({}, '', path)
     vi.stubGlobal(
       'fetch',
@@ -132,8 +132,10 @@ describe('BEH-NAV-1: every page carries the navbar', () => {
     render(<App />)
 
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'Tickets' })).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: 'Projects' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Inbox' })).toBeInTheDocument()
+    const menu = await openMenu()
+    expect(within(menu).getByRole('link', { name: 'All Tickets' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Projects' })).toBeInTheDocument()
   })
 })
 
@@ -161,16 +163,16 @@ function stubKitServer(detail: object = snipIt) {
 }
 
 describe('BEH-TICKET-6: the navbar and the boards show only the epic board and the ticket board', () => {
-  it('the global top bar links to the epic board and the ticket board, and neither the feature board nor the spec board is linked from it (BEH-TICKET-6)', async () => {
+  it('the global menu links to the epic board and the ticket board, and neither the feature board nor the spec board is in it (BEH-TICKET-6)', async () => {
     window.history.pushState({}, '', '/board')
     stubKitServer()
     render(<App />)
-    const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'Epics' })).toHaveAttribute('href', '/epics')
-    expect(within(nav).getByRole('link', { name: 'Tickets' })).toHaveAttribute('href', '/board')
-    expect(within(nav).queryByRole('link', { name: 'Features' })).not.toBeInTheDocument()
-    expect(within(nav).queryByRole('link', { name: 'Stages' })).not.toBeInTheDocument()
-    expect(within(nav).queryByRole('link', { name: 'Board' })).not.toBeInTheDocument()
+    const menu = await openMenu()
+    expect(within(menu).getByRole('link', { name: 'Epics' })).toHaveAttribute('href', '/epics')
+    expect(within(menu).getByRole('link', { name: 'All Tickets' })).toHaveAttribute('href', '/board')
+    expect(within(menu).queryByRole('link', { name: 'Features' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'Stages' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'Board' })).not.toBeInTheDocument()
   })
 
   it('the board switch offers the epic board and the ticket board and no feature or spec view (BEH-TICKET-6)', async () => {
@@ -189,10 +191,7 @@ describe('BEH-TICKET-6: the navbar and the boards show only the epic board and t
     expect(await screen.findByRole('region', { name: 'Epics' })).toBeInTheDocument()
     const views = screen.getByRole('navigation', { name: 'Board view' })
     expect(within(views).getByRole('link', { name: 'Epics' })).toHaveAttribute('aria-current', 'page')
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Epics' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    expect(within(await openMenu()).getByRole('link', { name: 'Epics' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('a spec a ticket names still has its page, opened by its id (BEH-TICKET-6)', async () => {
@@ -252,19 +251,21 @@ describe('BEH-SPACE-5: the main navigation keeps only the global places above pr
     )
   }
 
-  it('BEH-SPACE-5 keeps Projects and Settings in the main navigation, and not the Inbox or Runs', async () => {
+  it('BEH-SPACE-5 keeps Projects and Settings in the menu, the Inbox in the top bar (BEH-NAV-4), and no Runs link (BEH-NAV-4)', async () => {
     window.history.pushState({}, '', '/')
     stubAll()
     render(<App />)
 
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/')
-    expect(within(nav).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
-    expect(within(nav).queryByRole('link', { name: 'Inbox' })).not.toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Inbox' })).toHaveAttribute('href', '/inbox')
+    const menu = await openMenu()
+    expect(within(menu).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/')
+    expect(within(menu).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
     expect(within(nav).queryByRole('link', { name: 'Runs' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'Runs' })).not.toBeInTheDocument()
   })
 
-  it('BEH-SPACE-5 reaches the all-projects Inbox from the entry page, not from the main navigation', async () => {
+  it('BEH-SPACE-5 reaches the all-projects Inbox from the entry page as well as the top bar (BEH-NAV-4)', async () => {
     window.history.pushState({}, '', '/')
     stubAll()
     render(<App />)
@@ -294,13 +295,51 @@ describe('BEH-SPACE-5: the main navigation keeps only the global places above pr
   it('BEH-SPACE-6 the project settings page carries the project tab bar, with that page current', () => expectTabBar('settings', 'Settings'))
 })
 
-describe('BEH-NAV-4: the global top bar holds only global links, and a project has its own tab row', () => {
-  it('the global top bar on the epic board page holds only the epic board, the ticket board, the projects list and Settings, with no project views in it (BEH-NAV-4)', async () => {
-    window.history.pushState({}, '', '/epics')
+describe('BEH-NAV-4: the top bar holds the Inbox and a menu, and a project has its own tab row', () => {
+  it('on the board, the top bar holds only the Inbox and a menu button, with no Epics, Tickets, Projects or Settings button in it (BEH-NAV-4)', async () => {
+    window.history.pushState({}, '', '/board')
     stubKitServer()
     render(<App />)
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Epics', 'Tickets', 'Projects', 'Settings'])
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Inbox'])
+    expect(within(nav).getByRole('button', { name: 'Menu' })).toBeInTheDocument()
+    for (const name of ['Epics', 'Tickets', 'Projects', 'Settings']) {
+      expect(within(nav).queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it('the menu button opens the menu, and the menu lists Epics, All Tickets, Projects, Settings, Ideas, Principles, Activity, Health and Chat, each linking to its own page (BEH-NAV-4)', async () => {
+    window.history.pushState({}, '', '/epics')
+    stubKitServer()
+    render(<App />)
+    const button = await screen.findByRole('button', { name: 'Menu' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    const menu = await openMenu()
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    const pages: [string, string][] = [
+      ['Epics', '/epics'],
+      ['All Tickets', '/board'],
+      ['Projects', '/'],
+      ['Settings', '/settings'],
+      ['Ideas', '/projects/ideas'],
+      ['Principles', '/principles'],
+      ['Activity', '/activity'],
+      ['Health', '/health'],
+      ['Chat', '/chat'],
+    ]
+    for (const [name, href] of pages) expect(within(menu).getByRole('link', { name })).toHaveAttribute('href', href)
+  })
+
+  it('under a project the project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) is unchanged and sits beneath the top bar, and the menu does not replace it (BEH-NAV-4)', async () => {
+    window.history.pushState({}, '', '/projects/snip-it')
+    stubKitServer()
+    render(<App />)
+    const tabs = await screen.findByRole('navigation', { name: 'This project' })
+    for (const name of ['Overview', 'Chat', 'Inbox', 'Board', 'Runs', 'Health', 'Notes', 'Settings']) {
+      expect(within(tabs).getByRole('link', { name })).toBeInTheDocument()
+    }
+    expect(document.querySelector('header')!.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Menu' })).toBeInTheDocument()
   })
 
   it('opening a project shows its views as a tab row beneath the top bar, and the tab for the current page is marked active (BEH-NAV-4)', async () => {
@@ -345,13 +384,139 @@ describe('BEH-NAV-4: the global top bar holds only global links, and a project h
   })
 })
 
+/** BEH-NAV-5: the operator, and a signed-in user who is not. The server answers the feed by who asks (BEH-USERS-8). */
+const OPERATOR_MESSAGE = 'Woke to build the top bar'
+const james = { required: true, signedIn: true, accounts: true, user: 'james', operator: true }
+const ann = { required: true, signedIn: true, accounts: true, user: 'ann' }
+
+function stubSignedIn(session: object) {
+  const operator = 'operator' in session
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const notes = noNotes(url, init)
+      if (notes) return notes
+      const body = url.endsWith('/api/session')
+        ? session
+        : url.endsWith('/api/projects')
+          ? projectsFixture
+          : url.endsWith('/api/notifications')
+            ? {
+                entries: operator ? [{ at: '2026-12-01T23:00:00Z', kind: 'wake', text: OPERATOR_MESSAGE }] : [],
+                skipped: 0,
+                reason: null,
+              }
+            : null
+      return body
+        ? { ok: true, status: 200, statusText: 'OK', json: async () => body }
+        : { ok: false, status: 404, statusText: 'Not Found', json: async () => ({ error: 'no-such-route' }) }
+    }),
+  )
+}
+
+/** BEH-NAV-4: opens the top bar's menu and returns its list of pages. */
+async function openMenu(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }))
+  return screen.getByRole('list', { name: 'Global pages' })
+}
+
+describe('BEH-NAV-5: Notifications is a menu entry for him alone', () => {
+  it('the operator sees a Notifications entry in the menu, and it opens the notifications page (BEH-NAV-5)', async () => {
+    window.history.pushState({}, '', '/')
+    stubSignedIn(james)
+    render(<App />)
+    const menu = await openMenu()
+    const entry = within(menu).getByRole('link', { name: 'Notifications' })
+    expect(entry).toHaveAttribute('href', '/notifications')
+    fireEvent.click(entry)
+    expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+    expect(await screen.findByText(OPERATOR_MESSAGE)).toBeInTheDocument()
+  })
+
+  it('a signed-in user who is not the operator sees no Notifications entry in the menu, and opening /notifications directly shows an empty feed and never the messages of the operator (BEH-NAV-5)', async () => {
+    window.history.pushState({}, '', '/')
+    stubSignedIn(ann)
+    const { unmount } = render(<App />)
+    const menu = await openMenu()
+    expect(within(menu).queryByRole('link', { name: 'Notifications' })).not.toBeInTheDocument()
+    unmount()
+
+    window.history.pushState({}, '', '/notifications')
+    stubSignedIn(ann)
+    render(<App />)
+    expect(await screen.findByText('The agent has not said anything yet.')).toBeInTheDocument()
+    expect(screen.queryByText(OPERATOR_MESSAGE)).not.toBeInTheDocument()
+  })
+
+  it('Notifications is not a button in the top bar for any user (BEH-NAV-5)', async () => {
+    for (const session of [james, ann]) {
+      window.history.pushState({}, '', '/')
+      stubSignedIn(session)
+      const { unmount } = render(<App />)
+      const nav = await screen.findByRole('navigation', { name: 'Main' })
+      expect(within(nav).queryByRole('button', { name: 'Notifications' })).not.toBeInTheDocument()
+      expect(within(nav).queryByRole('link', { name: 'Notifications' })).not.toBeInTheDocument()
+      unmount()
+    }
+    })
+  })
+
+describe('BEH-NAV-1: Kit opens on the projects page', () => {
+  // The project list, the session and the flags answer; every other read is a 404, so the page under test is the only one filled.
+  function stubSite() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const notes = noNotes(url, init)
+        if (notes) return notes
+        const body = url.endsWith('/api/session')
+          ? { required: false, signedIn: true }
+          : url.endsWith('/api/projects')
+            ? projectsFixture
+            : url.endsWith('/api/projects/snip-it')
+              ? snipIt
+              : null
+        return body
+          ? { ok: true, status: 200, statusText: 'OK', json: async () => body }
+          : { ok: false, status: 404, statusText: 'Not Found', json: async () => ({ error: 'no-such-route' }) }
+      }),
+    )
+  }
+
+  it('BEH-NAV-1: at / shows the projects page with the navbar, and marks Projects as the view you are on', async () => {
+    window.history.pushState({}, '', '/')
+    stubSite()
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Projects', level: 1 })).toBeInTheDocument()
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('button', { name: 'Menu' })).toBeInTheDocument()
+    const menu = await openMenu()
+    expect(within(menu).getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page')
+    expect(within(menu).getByRole('link', { name: 'All Tickets' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('BEH-NAV-1: the navbar board link opens the board from the projects page', async () => {
+    window.history.pushState({}, '', '/')
+    stubSite()
+    render(<App />)
+
+    await screen.findByRole('heading', { name: 'Projects', level: 1 })
+    const menu = await openMenu()
+    fireEvent.click(within(menu).getByRole('link', { name: 'All Tickets' }))
+    expect(await screen.findByRole('heading', { name: /^Board/, level: 1 })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/board')
+  })
+})
+
 describe('BEH-NAV-6: the project name shares the tab row line, and the top bar stays global', () => {
-  it('the top bar still holds only Epics, Tickets, Projects and Settings, and none of them moves into the project header line (BEH-NAV-6)', async () => {
+  it('the top bar still holds only the Inbox and the menu, and no global page moves into the project header line (BEH-NAV-6)', async () => {
     window.history.pushState({}, '', '/projects/snip-it/inbox')
     stubKitServer()
     render(<App />)
     const bar = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual(['Epics', 'Tickets', 'Projects', 'Settings'])
+    expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual(['Inbox'])
+    expect(within(bar).getByRole('button', { name: 'Menu' })).toBeInTheDocument()
     const head = (await screen.findByRole('navigation', { name: 'This project' })).closest('.project-head') as HTMLElement
     expect(head).not.toBeNull()
     // The header line holds the project's own tabs; the global Settings is not one of them, the project's is.

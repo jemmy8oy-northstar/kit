@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Card } from '@jemmy8oy-northstar/design-system'
-import { fetchGitHubHealth, fetchLovableRepos, fetchProjects } from '../api/client'
+import { fetchGitHubHealth, fetchLovableRepos, fetchProject, fetchProjects } from '../api/client'
 import { useResource } from '../hooks/useResource'
-import type { GitHubProject, ProjectDetail, ProjectSummary, SessionState } from '../api/types'
+import type { GitHubProject, ProjectSummary, SessionState } from '../api/types'
 import CoverageBadge from '../components/CoverageBadge'
 import Count from '../components/Count'
 import WorkingTowards from '../components/WorkingTowards'
-import { filesOf } from '../projectFiles'
-import { goalOf } from '../goal'
 import ResourceView from '../components/Resource'
 import { useSession } from '../components/session'
 import { useFlags } from '../components/flags'
@@ -293,7 +291,7 @@ function ProjectGroup({ project, files }: { project: string; files: ProjectSumma
         <h2>
           <Link to={`/projects/${encodeURIComponent(project)}`}>{project}</Link>
         </h2>
-        <ProjectGoal app={project} />
+        <RowGoal apps={files.filter((f) => !f.error).map((f) => f.app)} />
       </div>
       <div className="badges">
         <Count n={sum((f) => f.behaviours)} one="behaviour" tone="primary" />
@@ -311,21 +309,15 @@ function ProjectGroup({ project, files }: { project: string; files: ProjectSumma
 }
 
 /**
- * BEH-NAV-8, BEH-NARR-1: a project's goal beside its name in the list, as its project page says it. The project's files are
- * read for this row alone, so a project that cannot be read shows no goal rather than failing the list.
+ * BEH-NARR-1 (kit.notes.md#2026-11-24-2246Z): on the projects page each project leads with what it is
+ * working towards, the same line its project page shows (WorkingTowards, from the same goalOf). Read per
+ * row, as GitHubHealth is, so one slow project never holds the list. A read that fails shows nothing
+ * here; the row keeps its counts.
  */
-function ProjectGoal({ app }: { app: string }) {
-  const files = useResource(readGoalFiles(app), [app])
+function RowGoal({ apps }: { apps: string[] }) {
+  const key = apps.join('\n')
+  const files = useResource(() => Promise.all(apps.map((app) => fetchProject(app))), [key])
   return files.state === 'ready' ? <WorkingTowards files={files.value} /> : null
-}
-
-/** The files of one project, read through goalOf so that a file which will not read fails this row alone. */
-function readGoalFiles(app: string): () => Promise<ProjectDetail[]> {
-  return async () => {
-    const files = await filesOf(app)
-    goalOf(files)
-    return files
-  }
 }
 
 function ProjectRow({ project }: { project: ProjectSummary }) {
@@ -350,7 +342,7 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
         <h2>
           <Link to={`/projects/${encodeURIComponent(project.app)}`}>{project.app}</Link>
         </h2>
-        <ProjectGoal app={project.app} />
+        <RowGoal apps={[project.app]} />
       </div>
       <p className="muted">{project.corpus}</p>
       <div className="badges">

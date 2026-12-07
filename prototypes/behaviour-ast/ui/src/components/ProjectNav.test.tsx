@@ -96,7 +96,7 @@ describe('BEH-NAV-4: the project tab row keeps its tabs and their order when the
     const { container } = renderNav('/projects/snip-it/inbox', operator)
     const tabs = within(container.querySelector('nav')!).getAllByRole('link')
     expect(tabs.map((a) => a.textContent)).toEqual([
-      'Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Tickets', 'Runs', 'Health', 'Notes', 'Schedule', 'Settings',
+      'Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Tickets', 'Runs', 'Health', 'Notes', 'Schedule', 'Integrations', 'Settings',
     ])
     expect(within(container).getByRole('link', { name: 'Inbox' })).toHaveAttribute('aria-current', 'page')
     expect(within(container).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
@@ -106,7 +106,7 @@ describe('BEH-NAV-4: the project tab row keeps its tabs and their order when the
     const member: SessionState = { required: true, signedIn: true, accounts: true, user: 'b' }
     const { container } = renderNav('/projects/snip-it', member)
     const names = within(container.querySelector('nav')!).getAllByRole('link').map((a) => a.textContent)
-    expect(names).toEqual(['Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Tickets', 'Health', 'Notes', 'Schedule', 'Settings'])
+    expect(names).toEqual(['Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Tickets', 'Health', 'Notes', 'Schedule', 'Integrations', 'Settings'])
     expect(within(container).queryByRole('link', { name: 'Runs' })).toBeNull()
   })
 })
@@ -145,7 +145,7 @@ describe('BEH-NAV-6: the project name sits on the same line as its tabs', () => 
     fireEvent.click(menu)
     const listed = within(head).getByRole('navigation', { name: 'This project' })
     expect(within(listed).getAllByRole('link').map((a) => a.textContent)).toEqual([
-      'Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Tickets', 'Runs', 'Health', 'Notes', 'Schedule', 'Settings',
+      'Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Tickets', 'Runs', 'Health', 'Notes', 'Schedule', 'Integrations', 'Settings',
     ])
     expect(within(listed).getByRole('link', { name: 'Inbox' })).toHaveAttribute('aria-current', 'page')
   })
