@@ -133,6 +133,8 @@ public sealed partial class KitRouter
             Cards = t.Ticket.Cards,
             PullRequest = t.Ticket.PullRequest,
             BlockedBecause = t.Ticket.BlockedBecause,
+            DependsOn = t.Ticket.DependsOn ?? [],
+            WaitingOn = pipeline?.UnmetDependencies(project, t.Ticket) ?? [],
             Comments = t.Comments.Select(c => (ITicketCommentView)new TicketCommentView
             {
                 Author = c.Author,

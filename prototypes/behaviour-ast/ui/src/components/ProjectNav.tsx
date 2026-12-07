@@ -73,6 +73,8 @@ export default function ProjectNav({ app, open }: { app: string; open?: number |
     { label: 'Schedule', ...page('schedule') },
     ...(principles ? [{ label: 'Principles', ...page('principles') }] : []),
     ...(decisions ? [{ label: 'Architecture', ...page('architecture') }] : []),
+    // BEH-PROJCONF-1: each project's integrations page, where its secrets are configured.
+    { label: 'Integrations', to: `${base}/integrations`, current: pathname === `${base}/integrations` },
     { label: 'Settings', to: `${base}/settings`, current: pathname === `${base}/settings` },
   ]
 

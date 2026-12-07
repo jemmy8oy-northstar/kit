@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@jemmy8oy-northstar/design-system'
-import { chatTurn, dismissNote, fetchNotes, fetchTriage, leaveNote, setReview } from '../api/client'
+import { chatTurn, dismissNote, fetchNotes, fetchRuns, fetchTriage, leaveNote, setReview } from '../api/client'
+import { agendaOf, isEmpty, markAgendaSeen, openingMessage, readAgendaSeen } from '../agenda'
 import type { ReviewState, TriageAction, TriageStatus } from '../api/types'
 import { MAX_TEXT, named, splitIds, toMessages, untold, type Line } from '../chat'
 import { useResource } from '../hooks/useResource'
@@ -21,7 +22,7 @@ import { keyOf, mine, ordered, readSeen, type InboxCard } from '../inbox'
  * its "Talk it through" stay as they are; this is the same agent, key and daily allowance on a page of
  * its own. The history stays across a project change, and the first message after one says which it is.
  */
-export default function Chat() {
+export default function Chat({ v2 = false }: { v2?: boolean }) {
   const entries = useResource(loadBoard, [])
   // undefined while asking; null when the server could not say (signed out, or an older server).
   const [status, setStatus] = useState<TriageStatus | null | undefined>(undefined)
@@ -36,15 +37,15 @@ export default function Chat() {
 
   return status === undefined ? null : !status?.configured ? (
     <>
-      <h1>Chat</h1>
+      <h1>{v2 ? 'Chat v2' : 'Chat'}</h1>
       <p data-testid="chat-off">The spec agent is not switched on here, so there is no one to chat with yet.</p>
     </>
   ) : (
-    <ResourceView resource={entries}>{(all) => <Conversation entries={all} status={status} />}</ResourceView>
+    <ResourceView resource={entries}>{(all) => <Conversation entries={all} status={status} v2={v2} />}</ResourceView>
   )
 }
 
-function Conversation({ entries, status }: { entries: Entry[]; status: TriageStatus }) {
+function Conversation({ entries, status, v2 }: { entries: Entry[]; status: TriageStatus; v2: boolean }) {
   // The projects he can talk about: what the board shows as work, so ideas and trials are left out.
   const apps = entries
     .filter((e) => !e.error && !isIdea(e.summary) && !isTrial(e.summary))
@@ -135,6 +136,38 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
     design(asked)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // BEH-CHATV2-3 (kit#1003): Chat v2 speaks first, from Kit's agenda for the project it opens on.
+  useEffect(() => {
+    if (!v2 || started.current || first === '') return
+    started.current = true
+    void openAgenda(first)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /**
+   * BEH-CHATV2-2/3: the agenda is built here from Kit's runs and his waiting items, with no model call. An
+   * empty one gets Kit's fixed line and spends nothing; otherwise one turn asks the agent to open from it.
+   * The project counts as seen only once the opening has landed, so a failed one loses nothing.
+   */
+  async function openAgenda(p: string) {
+    const since = readAgendaSeen(p)
+    const at = new Date().toISOString()
+    // Runs are the operator's to read; a session that may not read them opens on what is waiting alone.
+    const runs = await fetchRuns().then((r) => (Array.isArray(r?.runs) ? r.runs : []), () => [])
+    const ofProject = apps.filter((a) => a.project === p).map((a) => a.app)
+    const waitingHere = queue.filter((c) => projectOfApp(c.app) === p).map((c) => ({ id: c.b.id, title: c.b.title }))
+    // BEH-CHATV2-4: notes answered since, which is how background work started in the chat comes back.
+    // A project whose notes cannot be read opens without them rather than not at all.
+    const notes = (await Promise.all(ofProject.map((a) => fetchNotes(a).then((r) => (Array.isArray(r?.notes) ? r.notes : []), () => [])))).flat()
+    const agenda = agendaOf(ofProject, runs, since, waitingHere, notes)
+    if (isEmpty(agenda)) {
+      markAgendaSeen(p, at)
+      setLines((ls) => [...ls, { from: 'kit', text: `Nothing new on ${label(p)} since we last talked, and nothing is waiting on you here. What's on your mind?`, tell: '' }])
+      return
+    }
+    if (await send(openingMessage(p, agenda, since), undefined, true)) markAgendaSeen(p, at)
+  }
 
   if (apps.length === 0) return <p>There are no projects to talk about yet.</p>
 
@@ -331,19 +364,22 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
     void send(`Let's design ${label(p)} from the start. Please lead, one topic at a time.`, p)
   }
 
-  /** `said` is a message Kit's own buttons send for him; his draft stays in the box. `designed` starts design mode. */
-  async function send(said?: string, designed?: string) {
+  /**
+   * `said` is a message Kit's own buttons send for him; his draft stays in the box. `designed` starts design mode.
+   * `hidden` is Chat v2's opening request, which the agent sees and the page does not. True once a reply landed.
+   */
+  async function send(said?: string, designed?: string, hidden?: boolean): Promise<boolean> {
     const text = (said ?? draft).trim()
-    if (text === '' || busy) return
+    if (text === '' || busy) return false
     // His 19:28Z note: help is answered here, with no model call and no reply spent.
-    if (asksHelp(text)) {
+    if (!hidden && asksHelp(text)) {
       setLines((ls) => [...ls, { from: 'user', text, sent: text, app, item: null, local: true }, helpLine()])
       if (said === undefined) setDraft('')
-      return
+      return false
     }
     // Naming another project moves the chat there before the message goes, so it goes with that project.
-    // Naming another app of this project is not a move (BEH-CHAT-11).
-    const hit = named(text, apps, app)
+    // Naming another app of this project is not a move (BEH-CHAT-11). Kit's own opening names no project to move to.
+    const hit = hidden ? null : named(text, apps, app)
     const to = hit !== null && projectOfApp(hit) !== project ? projectOfApp(hit) : null
     const tell = announce || to !== null
     let before = lines
@@ -359,14 +395,14 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
     const heads = [...(tell ? [`[Now talking about ${to ?? project}]`] : []), ...untold(before)]
     // His words always go whole; what goes ahead of them is cut to fit the server's limit.
     const sent = heads.length > 0 ? `${heads.join(' ').slice(0, MAX_TEXT - text.length - 1)} ${text}` : text
-    const after: Line[] = [...before, { from: 'user', text, sent, app: about, item: item?.b.id ?? null }]
+    const after: Line[] = [...before, { from: 'user', text, sent, app: about, item: item?.b.id ?? null, ...(hidden ? { hidden } : {}) }]
     setLines(after)
     if (said === undefined) setDraft('')
     setBusy(true)
     setError(null)
     // The project is fixed while a reply is awaited: the project picker is disabled.
     try {
-      const answer = await chatTurn(about, item?.b.id ?? null, toMessages(after.slice(forgotten)), (to ?? project) === (designed ?? designing))
+      const answer = await chatTurn(about, item?.b.id ?? null, toMessages(after.slice(forgotten), v2), (to ?? project) === (designed ?? designing), v2)
       // The chat takes turns, so a reply that only acted still has a line of its own. Appended, not set:
       // anything Kit said while the reply was on its way stays.
       setLines((ls) => [
@@ -378,6 +414,7 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
       setAnnounce(false)
       setRemaining(answer.remaining)
       if (answer.action) await act(answer.action, item, about)
+      return true
     } catch (e) {
       // His message goes back in the box, so a failed turn costs him nothing to retry. A switch he made by
       // naming a project stays: that was what he said, whether or not the agent answered.
@@ -385,6 +422,7 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
       if (said === undefined) setDraft(text)
       if (to !== null) setAnnounce(true)
       setError(e instanceof Error ? e.message : String(e))
+      return false
     } finally {
       setBusy(false)
     }
@@ -393,7 +431,7 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
   return (
     <section aria-label="Chat" data-testid="chat" className="chat">
       <header className="chat-head">
-        <h1>Chat</h1>
+        <h1>{v2 ? 'Chat v2' : 'Chat'}</h1>
         <label className="chat-project">
           <span className="muted">Talking about</span>
           <select aria-label="Project" value={project} onChange={(e) => pick(e.target.value)} disabled={busy}>
@@ -424,7 +462,7 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
 
       <ol className="chat-thread" aria-label="Messages">
         {lines.map((l, i) =>
-          l.from === 'switch' ? (
+          l.from === 'user' && l.hidden ? null : l.from === 'switch' ? (
             <li key={i} className="chat-switch muted" data-from="switch">
               Now talking about {label(l.app)}
               {l.named ? ', as you named it' : ''}.
@@ -541,16 +579,18 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
         <p className="chat-foot muted">
           Name another project in a message to talk about it instead.
           {remaining !== null && ` ${remaining} replies left today.`}{' '}
-          {/* His 19:04Z note: Kit decides what is worth noting; this only asks it to. */}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => void send(`Please add what we have agreed in this chat as a note on ${label(project)}.`)}
-            disabled={busy || !lines.some((l) => l.from === 'user' && !l.local)}
-          >
-            Ask Kit to note this chat
-          </Button>{' '}
+          {/* His 19:04Z note: Kit decides what is worth noting; this only asks it to. On v2 it notes by itself (BEH-CHATV2-5). */}
+          {!v2 && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => void send(`Please add what we have agreed in this chat as a note on ${label(project)}.`)}
+              disabled={busy || !lines.some((l) => l.from === 'user' && !l.local)}
+            >
+              Ask Kit to note this chat
+            </Button>
+          )}{' '}
           {canForget && (
             <Button type="button" size="sm" variant="ghost" onClick={forget} disabled={busy}>
               Forget the chat before {label(project)}

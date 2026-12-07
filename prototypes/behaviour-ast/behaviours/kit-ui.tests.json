@@ -58,7 +58,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Stages.test.tsx", "title": "is Done only with behaviours beneath it, every one done on the behaviour board (BEH-STAGE-12)" }
   ],
   "BEH-STAGE-8": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the top bar link for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the menu entry for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
   ],
   "BEH-BOARD-10": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "takes each project in turn within one priority, so equal scores never read as a block of one project (BEH-BOARD-10)" }
@@ -218,7 +218,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "keeps every card when a history cannot be read, says so, and puts them after the dated ones" }
   ],
   "BEH-IDEA-1": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "Ideas leaves the top bar, and the Ideas project still opens at its URL (BEH-IDEA-1, BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "Ideas is in the menu and not the top bar, and the Ideas project still opens at its URL (BEH-IDEA-1, BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "keeps the Ideas file off the board, even when trials are shown (BEH-IDEA-1)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "leaves the Ideas file off the project list: ideas are not projects yet (BEH-IDEA-1)" }
   ],
@@ -283,7 +283,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links a card to its behaviour page and names its project" }
   ],
   "BEH-NAV-1": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links the board and the projects and marks the current view" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links the board and the projects from the menu and marks the current view" }
   ],
   "BEH-BOARD-1": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "puts each behaviour in the column for where it stands" },
@@ -334,7 +334,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "shows an epic its tagged features, linked, and their behaviours built out of total at any depth (BEH-EPIC-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "lists a feature tagged three levels down, and not the untagged parents above it (BEH-EPIC-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "lists a feature tagged into an epic with no behaviours, and reads 0 of 0 built (BEH-EPIC-4)" },
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the top bar link for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the menu entry for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
   ],
   "BEH-EPIC-8": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/EpicPage.test.tsx", "title": "shows the epic its title, id and project, its behaviours built out of total, and its features linked (BEH-EPIC-8)" },
@@ -550,10 +550,10 @@
     { "file": "prototypes/behaviour-ast/ui/src/components/OpeningPage.test.tsx", "title": "lets a GitHub connect return to the root go on to Settings" }
   ],
   "BEH-NAV-2": [
-    { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "puts the links on their own scrolling line on a phone, and hides the tagline (BEH-NAV-2)" }
+    { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "keeps the Inbox and the menu button on the header line on a phone, and hides the tagline (BEH-NAV-2)" }
   ],
   "BEH-NAV-3": [
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the global top bar on the epic board page holds only the epic board, the ticket board, the projects list and Settings, with no project views in it (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "on the board, the top bar holds only the Inbox and a menu button, with no Epics, Tickets, Projects or Settings button in it (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "opening a project shows its views as a tab row beneath the top bar, and the tab for the current page is marked active (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the tab row appears on every page under a project (spec, notes, chat, runs, health, settings), and every tab stays inside that project (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links a card to its behaviour page and names its project" },
@@ -686,6 +686,7 @@
     { "file": "backend/Balenthiran.Kit.Tests/FlagsTests.cs", "title": "BEH_FLAGS_2_a_tester_is_served_what_is_off_for_testers_and_not_the_table" },
     { "file": "backend/Balenthiran.Kit.Tests/FlagsTests.cs", "title": "BEH_FLAGS_2_a_caller_with_no_session_on_a_locked_kit_is_refused" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 leaves the navigation entry of a feature that is off for testers out of their bar" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 leaves the Inbox out of the top bar when it is off for testers (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 shows the same feature in his bar when it is on for him" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 answers a direct visit to a switched-off page with a short message, not the page" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 hides a board view that is off and leaves the epic board in the top bar" },
@@ -871,6 +872,39 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "links the id in a card the agent shows with show_note" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "splits text around the known ids only" }
   ],
+  "BEH-CHATV2-1": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "sends one opening turn carrying the agenda, shows only the reply, and remembers the open" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the Chat itself still sends nothing on open" }
+  ],
+  "BEH-CHATV2-2": [
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "keeps each work item's newest ended run in the project since he last talked, newest first" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "takes every ended run when he has never opened it, and lists waiting items in order" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists at most AGENDA_MAX of each kind and counts the rest, so the opening stays small" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on what is waiting alone when runs cannot be read" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "does not count the open as seen when the opening turn fails" }
+  ],
+  "BEH-CHATV2-3": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "sends one opening turn carrying the agenda, shows only the reply, and remembers the open" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
+  ],
+  "BEH-CHATV2-4": [
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists notes whose newest answer came since he last talked, newest first, and leaves the rest out" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "cuts a long note to AGENDA_NOTE_CHARS and names the answers in the opening, so show_note can fetch them" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-4: a note answered in the background since he last talked opens the chat, with nothing else new" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_v2_instructions_explore_an_unprepared_topic_and_start_background_work_without_blocking" }
+  ],
+  "BEH-CHATV2-6": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a long v2 chat folds what no longer fits into one turn of his, carrying its agenda and its notes" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a fold that cannot hold every note keeps the newest, within the server's limit" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first" }
+  ],
+  "BEH-CHATV2-5": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no \"Ask Kit to note this chat\"" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: the Chat itself never asks for auto-notes" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_v2_turn_adds_the_v2_instructions_and_a_plain_turn_does_not" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_v2_flag_that_is_not_a_boolean_is_refused_and_reaches_no_model" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_v2_instructions_save_a_closed_topic_without_asking_and_only_once" }
+  ],
   "BEH-CHAT-19": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with an item in hand, the chat-in-hand block shows its board column as text next to its id" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "each column is labelled as the board names it" },
@@ -985,8 +1019,8 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx", "title": "BEH-SPACE-6: ?tab=architecture opens the decisions, and its bar entry is the current one" }
   ],
   "BEH-SPACE-5": [
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 keeps Projects and Settings in the main navigation, and not the Inbox or Runs" },
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 reaches the all-projects Inbox from the entry page, not from the main navigation" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 keeps Projects and Settings in the menu, the Inbox in the top bar (BEH-NAV-4), and no Runs link (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 reaches the all-projects Inbox from the entry page as well as the top bar (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx", "title": "has an Inbox, Runs and Settings tab beside its chat and board, each on its own project page" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx", "title": "does not render the global Settings or Notifications on a project page" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx", "title": "lists only that project's cards, and another project's waiting card is not in it" },
@@ -1367,5 +1401,17 @@
     { "file": "backend/Balenthiran.Kit.Tests/RunVisibilityTests.cs", "title": "BEH_VIS_2_a_finished_run_lists_the_reviews_it_requested_with_the_stage_and_agent" },
     { "file": "backend/Balenthiran.Kit.Tests/AgentRunTests.cs", "title": "BEH_VIS_2_with_no_session_cost_record_every_stage_cost_is_unknown_and_the_page_still_renders" },
     { "file": "backend/Balenthiran.Kit.Tests/RunVisibilityTests.cs", "title": "BEH_VIS_2_the_page_only_reads_the_cost_record_and_writes_none" }
+  ],
+  "BEH-PROJCONF-1": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: opening a project's integrations page (KitIntegrations) shows its secrets in KitMain, with each key name and when it was written" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: a saved value is posted to this project's secret and never appears on the page again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: a project's secrets are listed on its own page and not on another project's" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: a signed-in non-operator is told only the operator changes integrations, and is shown no form or secret (BEH-USERS-8)" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_opening_the_integrations_read_lists_each_secret_by_name_key_names_and_time_never_a_value" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_saved_value_goes_through_the_seam_and_is_never_read_back" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_one_projects_secrets_are_not_shown_on_another_projects_integrations_page" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_signed_in_non_operator_is_refused_every_write_with_403_and_a_signed_out_request_gets_401" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_bad_name_an_empty_or_oversized_value_is_refused_and_stores_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_with_no_vault_configured_a_secret_is_neither_saved_nor_listed" }
   ]
 }

@@ -16,7 +16,9 @@ import Inbox from './pages/Inbox'
 import Chat from './pages/Chat'
 import Notifications from './pages/Notifications'
 import Settings, { GitHubReturn, ProjectSettings } from './pages/Settings'
+import ProjectIntegrations from './pages/Integrations'
 import ProjectNav from './components/ProjectNav'
+import TopMenu from './components/TopMenu'
 import SignIn from './components/SignIn'
 import NoteFab from './components/NoteFab'
 import PullToRefresh from './components/PullToRefresh'
@@ -30,15 +32,15 @@ function gated(feature: string, page: React.ReactNode) {
 }
 
 /**
- * BEH-NAV-4 / BEH-TICKET-6: the global top bar's two boards, the epic board and the ticket board. Each is left out
- * when its feature is off for this group (BEH-FLAGS-2).
+ * BEH-NAV-4: the global top bar holds the Inbox and the menu, which lists every other global page (TopMenu).
+ * The Inbox is left out when its feature is off for this group (BEH-FLAGS-2).
  */
-function BoardLinks() {
+function TopBarLinks() {
   const { isOn } = useFlags()
   return (
     <>
-      {isOn('FEAT-EPICS') ? <NavLink to="/epics">Epics</NavLink> : null}
-      {isOn('FEAT-BOARD') ? <NavLink to="/board">Tickets</NavLink> : null}
+      {isOn('FEAT-INBOX') ? <NavLink to="/inbox">Inbox</NavLink> : null}
+      <TopMenu />
     </>
   )
 }
@@ -141,16 +143,10 @@ export default function App() {
             */}
             <span className="muted">writes the corpus file</span>
             {/* NavLink sets aria-current="page" on the active link itself.
-                `end` on Projects, or "/" would match every route.
-                BEH-NAV-4: the top bar holds only global links, as GitHub's does. Project views live in the project's
-                tab row (ProjectNav), and the other global pages keep their URLs with no link here. */}
+                BEH-NAV-4: the top bar holds the Inbox and a menu, as GitHub's holds few links. The menu lists the
+                other global pages, each at its own URL; project views live in the project's tab row (ProjectNav). */}
             <nav aria-label="Main" className="nav">
-              <BoardLinks />
-              <NavLink to="/" end>
-                Projects
-              </NavLink>
-              {/* BEH-SETTINGS-1: the account area, GitHub and config, on a page of its own. */}
-              <NavLink to="/settings">Settings</NavLink>
+              <TopBarLinks />
             </nav>
             {/* A GitHub connect return lands on Kit's root; this sends it on to Settings. */}
             <GitHubReturn />
@@ -168,7 +164,9 @@ export default function App() {
               <Route path="/principles" element={<Principles />} />
               <Route path="/health" element={gated('FEAT-HEALTH', <Health />)} />
               <Route path="/inbox" element={gated('FEAT-INBOX', <Inbox />)} />
-              <Route path="/chat" element={gated('FEAT-CHAT', <ProjectTabsFromQuery><Chat /></ProjectTabsFromQuery>)} />
+              <Route path="/chat" element={gated('FEAT-CHAT', <ProjectTabsFromQuery><Chat key="v1" /></ProjectTabsFromQuery>)} />
+              {/* BEH-CHATV2-1 (kit#1003): Chat v2 beside the Chat, behind its own switch; keyed so moving between them starts afresh. */}
+              <Route path="/chat2" element={gated('FEAT-CHAT-V2', <ProjectTabsFromQuery><Chat key="v2" v2 /></ProjectTabsFromQuery>)} />
               <Route path="/activity" element={gated('FEAT-ACTIVITY', <Activity />)} />
               <Route path="/runs" element={<Runs />} />
               <Route path="/runs/:id" element={<RunDetails />} />
@@ -179,6 +177,7 @@ export default function App() {
               <Route path="/projects/:app/runs" element={<ProjectRuns />} />
               <Route path="/projects/:app/health" element={gated('FEAT-HEALTH', <InProject><ProjectHealth /></InProject>)} />
               <Route path="/projects/:app/settings" element={<ProjectSettings />} />
+              <Route path="/projects/:app/integrations" element={<ProjectIntegrations />} />
               <Route path="/projects/:app/behaviours/:id" element={<InProject><BehaviourPage /></InProject>} />
               <Route path="/projects/:app/features/:id" element={<InProject><FeaturePage /></InProject>} />
               <Route path="/projects/:app/epics/:id" element={<InProject><EpicPage /></InProject>} />

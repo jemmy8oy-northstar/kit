@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import Chat from './Chat'
 import { named, splitIds, toMessages, type Line } from '../chat'
-import type { Behaviour } from '../api/types'
+import type { AgentRun, Behaviour } from '../api/types'
 import { columnOf, COLUMN_TITLE } from '../board'
 
 function beh(id: string, over: Partial<Behaviour> = {}): Behaviour {
@@ -41,6 +41,8 @@ let notesNow: { at: string; kind: string; behaviour: string | null; resolves: nu
 let posts: [string, { behaviour?: string; messages?: { from: string; text: string }[]; text?: string; from?: string }][] = []
 // A POST to a path this matches is refused 403, as a write the server will not make.
 let refuse: RegExp | null = null
+// What GET /api/runs answers (BEH-CHATV2-2); null is refused, as for a session that may not read runs.
+let runsNow: Partial<AgentRun>[] | null = []
 
 function mockApi(
   triage: unknown = { configured: true, model: 'claude-haiku-5-5', remaining: 9 },
@@ -52,6 +54,7 @@ function mockApi(
   posts = []
   refuse = null
   notesNow = []
+  runsNow = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init?: { method?: string; body?: string }) => {
@@ -66,6 +69,7 @@ function mockApi(
         return { ...ok, json: async () => ({ ok: true }) }
       }
       if (path.endsWith('/api/triage')) return { ...ok, json: async () => triage }
+      if (path.endsWith('/api/runs')) return runsNow === null ? { ok: false, status: 403, statusText: 'Forbidden', json: async () => ({}) } : { ...ok, json: async () => ({ capUsd: 1, runs: runsNow }) }
       const rest = decodeURIComponent(path.split('/api/projects/')[1] ?? '')
       if (path.endsWith('/api/session')) return { ...ok, json: async () => ({ required: false, signedIn: true }) }
       if (rest.endsWith('/history')) return { ...ok, json: async () => ({ history: 'none', reason: 'no git', completed: [], added: [] }) }
@@ -76,10 +80,10 @@ function mockApi(
   )
 }
 
-async function open() {
+async function open(v2 = false) {
   render(
     <MemoryRouter>
-      <Chat />
+      <Chat v2={v2} />
     </MemoryRouter>,
   )
   await screen.findByTestId('chat')
@@ -209,6 +213,51 @@ describe('BEH-CHAT-1: a Chat page talks about one project at a time', () => {
     expect(sent[0].from).toBe('user')
     expect(sent.at(-1)).toEqual({ from: 'user', text: 'last' })
     expect(Math.max(...sent.map((m) => m.text.length))).toBe(4000)
+  })
+
+  it('BEH-CHATV2-6: a long v2 chat folds what no longer fits into one turn of his, carrying its agenda and its notes', () => {
+    const undone = { from: 'kit' as const, text: 'x', tell: '[Kit saved a note: taken back]', undone: true }
+    const lines: Line[] = [
+      { from: 'user', text: '', sent: '[He opened Chat v2 on alpha. Kit\'s agenda: A-ASK]', app: 'alpha', item: null, hidden: true },
+      { from: 'agent', text: 'hello', app: 'alpha', item: null },
+      { from: 'kit', text: 'x', tell: '[Kit saved a note: dots for runs]' },
+      undone,
+      { from: 'kit', text: 'x', tell: '[Kit asked the coding agent: what do others charge?]' },
+      { from: 'kit', text: 'x', tell: '[He approved A-ASK]' },
+    ]
+    for (let i = 0; i < 30; i++)
+      lines.push({ from: 'user', text: `q${i}`, sent: `q${i}`, app: 'alpha', item: null }, { from: 'agent', text: `a${i}`, app: 'alpha', item: null })
+    lines.push({ from: 'user', text: 'last', sent: 'last', app: 'alpha', item: null })
+
+    const sent = toMessages(lines, true)
+    expect(sent).toHaveLength(39)
+    expect(sent.map((m) => m.from)).toEqual(sent.map((_, i) => (i % 2 ? 'agent' : 'user')))
+    expect(sent.at(-1)).toEqual({ from: 'user', text: 'last' })
+    const fold = sent[0].text
+    expect(fold).toMatch(/^\[25 earlier turns of this chat are folded away/)
+    expect(fold).toMatch(/Kit's agenda: A-ASK/)
+    expect(fold).toMatch(/\[Kit saved a note: dots for runs\]/)
+    expect(fold).toMatch(/\[Kit asked the coding agent: what do others charge\?\]/)
+    expect(fold).not.toMatch(/taken back|He approved/)
+    expect(fold.length).toBeLessThanOrEqual(4000)
+
+    // Short, or not v2: nothing is folded, and v1 keeps its plain window.
+    expect(toMessages(lines.slice(0, 9), true)[0].text).toMatch(/^\[He opened Chat v2/)
+    expect(toMessages(lines)[0]).toEqual({ from: 'user', text: 'q11' })
+  })
+
+  it('BEH-CHATV2-6: a fold that cannot hold every note keeps the newest, within the server\'s limit', () => {
+    const lines: Line[] = []
+    for (let i = 0; i < 60; i++) {
+      lines.push({ from: 'kit', text: 'x', tell: `[Kit saved a note: n${i} ${'y'.repeat(100)}]` })
+      lines.push({ from: 'user', text: `q${i}`, sent: `q${i}`, app: 'alpha', item: null }, { from: 'agent', text: `a${i}`, app: 'alpha', item: null })
+    }
+    lines.push({ from: 'user', text: 'last', sent: 'last', app: 'alpha', item: null })
+    const fold = toMessages(lines, true)[0].text
+    expect(fold.length).toBeLessThanOrEqual(4000)
+    expect(fold).toMatch(/n59 /)
+    expect(fold).not.toMatch(/n0 /)
+    expect(fold).toMatch(/Saved and started in this chat so far:/)
   })
 
   it('the project cannot change while a reply is awaited', async () => {
@@ -1102,5 +1151,101 @@ describe('BEH-CHAT-19: the chat shows the state of the item it is showing him', 
     expect(label.textContent).toBe('Review requested')
     expect(label.closest('[aria-hidden="true"]')).toBeNull()
     expect(label.closest('.sr-only')).toBeNull()
+  })
+})
+
+describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s agenda', () => {
+  afterEach(() => localStorage.clear())
+  const run = (over: Partial<AgentRun>): Partial<AgentRun> => ({ project: 'alpha', status: 'succeeded', started: '2026-12-07T10:00:00Z', ended: '2026-12-07T10:05:00Z', workItem: 'w1', stage: 'build', ...over })
+
+  it('sends one opening turn carrying the agenda, shows only the reply, and remembers the open', async () => {
+    mockApi()
+    runsNow = [run({ workItem: 'chat-agenda' }), run({ project: 'beta', workItem: 'not-here' })]
+    await open(true)
+    expect(screen.getByRole('heading', { name: 'Chat v2' })).toBeTruthy()
+    await screen.findByText('reply 1')
+    expect(chats()).toHaveLength(1)
+    const sent = chats()[0][1].messages!.at(-1)!.text
+    expect(sent).toMatch(/\[He opened Chat v2 on alpha/)
+    expect(sent).toMatch(/chat-agenda: build succeeded/)
+    expect(sent).not.toMatch(/not-here/)
+    expect(sent).toMatch(/A-ASK “title of A-ASK”/)
+    expect(screen.queryByText(/He opened Chat v2/)).toBeNull()
+    expect(JSON.parse(localStorage.getItem('kit.chatV2Seen')!).alpha).toMatch(/^\d{4}-/)
+  })
+
+  it('opens on what is waiting alone when runs cannot be read', async () => {
+    mockApi()
+    runsNow = null
+    await open(true)
+    await screen.findByText('reply 1')
+    const sent = chats()[0][1].messages!.at(-1)!.text
+    expect(sent).toMatch(/Kit has run nothing here since/)
+    expect(sent).toMatch(/A-ASK/)
+  })
+
+  it('with nothing on the agenda, says so in Kit\'s own line and spends nothing', async () => {
+    mockApi(undefined, undefined, { beta: [beh('B-DONE')] })
+    await open(true)
+    await kitLine(/Nothing new on beta since we last talked/)
+    expect(chats()).toEqual([])
+  })
+
+  it('does not count the open as seen when the opening turn fails', async () => {
+    mockApi(undefined, () => ({ ok: false, status: 500, body: { error: 'x' } }))
+    await open(true)
+    await waitFor(() => expect(chats()).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByText(/replying/)).toBeNull())
+    expect(localStorage.getItem('kit.chatV2Seen')).toBeNull()
+  })
+
+  it('BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no "Ask Kit to note this chat"', async () => {
+    let n = 0
+    mockApi(undefined, () => ({ ok: true, status: 200, body: ++n === 1 ? { reply: 'reply 1', remaining: 8 } : { reply: 'Saved that.', remaining: 7, action: { kind: 'note', text: 'Runs show as coloured dots.' } } }))
+    runsNow = []
+    await open(true)
+    await screen.findByText('reply 1')
+    expect(screen.queryByRole('button', { name: 'Ask Kit to note this chat' })).toBeNull()
+    await say('agreed, dots it is', 'Saved that.')
+    expect(chats().map(([, b]) => (b as { v2?: boolean }).v2)).toEqual([true, true])
+    const kit = await screen.findByText('Saved as a note on alpha: “Runs show as coloured dots.”')
+    expect(within(kit.closest('li')!).getByRole('button', { name: 'Undo' })).toBeTruthy()
+  })
+
+  it('BEH-CHATV2-4: a note answered in the background since he last talked opens the chat, with nothing else new', async () => {
+    mockApi(undefined, undefined, { beta: [beh('B-DONE')] })
+    notesNow = [{ at: '2026-12-06 10:00Z', kind: 'note', behaviour: null, resolves: null, text: 'Question for the coding agent: what do others charge?', from: 'chat', thread: [{ kind: 'answer', at: '2026-12-07 09:00Z', text: 'About £5.' }] }]
+    await open(true)
+    await screen.findByText('reply 1')
+    const sent = chats()[0][1].messages!.at(-1)!.text
+    expect(sent).toMatch(/Answered in the background/)
+    expect(sent).toMatch(/note 2026-12-06 10:00Z: answered “Question for the coding agent: what do others charge\?”/)
+  })
+
+  it('BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first', async () => {
+    mockApi()
+    runsNow = []
+    await open(true)
+    await screen.findByText('reply 1')
+    for (let i = 2; i <= 21; i++) await say(`m${i}`, `reply ${i}`)
+    const sent = chats().at(-1)![1].messages!
+    expect(sent).toHaveLength(39)
+    expect(sent[0].text).toMatch(/^\[3 earlier turns of this chat are folded away/)
+    expect(sent[0].text).toMatch(/He opened Chat v2 on alpha/)
+  }, 20000)
+
+  it('BEH-CHATV2-5: the Chat itself never asks for auto-notes', async () => {
+    mockApi()
+    await open()
+    await say('hello', 'reply 1')
+    expect(chats()[0][1]).not.toHaveProperty('v2')
+  })
+
+  it('the Chat itself still sends nothing on open', async () => {
+    mockApi()
+    runsNow = [run({})]
+    await open()
+    await screen.findByTestId('chat')
+    expect(chats()).toEqual([])
   })
 })

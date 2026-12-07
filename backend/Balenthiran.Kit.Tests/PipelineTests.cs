@@ -76,6 +76,8 @@ public class PipelineTests
 
         public RunnerPoolRoutes Routes { get; }
 
+        public string NotesFile => Path.Combine(root, "demo.notes.md");
+
         public void Note(string text, string kind = "note", string? behaviour = null)
         {
             var r = Router.Route("POST", "/api/projects/demo/notes", body: behaviour is null ? Json(new { text, kind }) : Json(new { text, kind, behaviour }));
@@ -2761,7 +2763,7 @@ public class PipelineTests
             .ToList();
 
         var section = TriageStage.TicketSection(tickets);
-        var task = TriageStage.BuildTask("demo", [("demo.notes.md#x", new string('n', 6000))], [("BEH-A", "A card")], tickets);
+        var task = TriageStage.BuildTask("demo", [("demo.notes.md#x", new string('n', 1000))], [("BEH-A", "A card")], tickets);
 
         Assert.InRange(section.Length, 1, TriageStage.MaxTicketChars + 120);
         Assert.Contains("more open tickets not listed", section);
@@ -4030,6 +4032,16 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_to_name_each_failing_test_not_count_it()
+    {
+        // claude-code-bot#151: beh-projconf-1's run counted 2 failures as ICU; they were its own BEH-STAGE-10/EPIC-5 breaks.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.NameFailures, task);
+        Assert.Contains("name each failing test in the Built line", task);
+        Assert.Contains("a test your change broke is yours to fix", task);
+    }
+
+    [Fact]
     public void BEH_ORCH_2_Design_implement_and_review_are_told_a_cited_note_may_not_be_on_their_branch_yet()
     {
         // claude-code-bot#151: his notes live on kit/hosted until he commits them, so a design run that looked for one on
@@ -4903,7 +4915,7 @@ public class PipelineTests
         var ticket = Assert.Single(list.Tickets);
         Assert.Equal(("ready", "the design run failed"), (ticket.State, ticket.BlockedBecause));
         Assert.Equal(["Blocked: the design run failed"], ticket.Comments.Select(c => c.Body));
-        Assert.Equal(new[] { "Slug", "Title", "State", "Priority", "Cards", "PullRequest", "BlockedBecause", "Comments" }, typeof(ITicketView).GetProperties().Select(p => p.Name));
+        Assert.Equal(new[] { "Slug", "Title", "State", "Priority", "Cards", "PullRequest", "BlockedBecause", "DependsOn", "WaitingOn", "Comments" }, typeof(ITicketView).GetProperties().Select(p => p.Name));
         var json = JsonSerializer.Serialize(list);
         Assert.DoesNotContain("src/List.cs", json);
         Assert.DoesNotContain("sort by date", json);
@@ -4933,6 +4945,89 @@ public class PipelineTests
         Assert.Equal(["list-export", "list-sorting"], tickets.Select(t => t.Slug).OrderBy(s => s, StringComparer.Ordinal));
         Assert.Equal(2, tickets.Select(t => TriageStage.Branch(t.Slug)).Distinct().Count());
         Assert.Equal(["kit/work/list-export", "kit/work/list-sorting"], tickets.Select(t => TriageStage.Branch(t.Slug)).OrderBy(s => s, StringComparer.Ordinal));
+    }
+
+    // ---- a note triage has taken shows a triage tag (BEH-TICKET-12) ---------------------------------
+
+    // The Notes page's read of the project's notes, as the route serves it.
+    private static List<JsonElement> NotesOf(Rig rig) =>
+        JsonSerializer.SerializeToElement(rig.Router.Route("GET", "/api/projects/demo/notes").Body, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            .GetProperty("notes").EnumerateArray().ToList();
+
+    private static bool TriagedTag(JsonElement note) => note.TryGetProperty("triaged", out var t) && t.GetBoolean();
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_has_not_reached_shows_no_triage_tag_and_keeps_its_source_tag()
+    {
+        using var rig = new Rig();
+        rig.Router.Route("POST", "/api/projects/demo/notes", body: Json(new { text = "the list should sort by date", from = "chat" }));
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.False(TriagedTag(note));
+        Assert.Equal("chat", note.GetProperty("from").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_turned_into_a_bundle_shows_the_triage_tag_beside_its_source_tag()
+    {
+        using var rig = new Rig();
+        rig.Router.Route("POST", "/api/projects/demo/notes", body: Json(new { text = "the list should sort by date", from = "chat" }));
+
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.True(TriagedTag(note));
+        Assert.Equal("chat", note.GetProperty("from").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_set_aside_shows_the_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("test");
+
+        Assert.Null(rig.Claim());
+        Assert.True(TriagedTag(Assert.Single(NotesOf(rig))));
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_put_in_the_backlog_shows_the_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("it would be nice to export the list as csv someday");
+
+        rig.FinishWith(Assert.IsType<PoolClaim>(rig.Claim()), new { slug = TriageStage.Backlog, text = BundleText(TriageStage.Backlog, "an idea for later") });
+
+        Assert.True(TriagedTag(Assert.Single(NotesOf(rig))));
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_the_triage_mark_is_stored_beside_the_note_and_the_note_text_is_byte_identical()
+    {
+        using var rig = new Rig();
+        rig.Note("the list should sort by date");
+        var bytesBefore = File.ReadAllBytes(rig.NotesFile);
+        var textBefore = NotesOf(rig)[0].GetProperty("text").GetString();
+
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
+
+        // The mark lives in the triaged-notes store, keyed by the note; the notes file is not edited.
+        Assert.Equal(bytesBefore, File.ReadAllBytes(rig.NotesFile));
+        Assert.Single(rig.Sorted.Read("demo"));
+        var note = Assert.Single(NotesOf(rig));
+        Assert.True(TriagedTag(note));
+        Assert.Equal(textBefore, note.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_the_user_writes_with_the_word_Triaged_in_its_text_shows_no_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("Triaged: the list should sort by date");
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.False(TriagedTag(note));
+        Assert.Equal("Triaged: the list should sort by date", note.GetProperty("text").GetString());
     }
 
     [Fact]
@@ -5568,5 +5663,210 @@ public class PipelineTests
         Assert.Equal("kit", fix.Author);
         Assert.Contains("It was: its bundle is malformed: line 4 is not a \"- item\" in Cards", fix.Body);
         Assert.Null(Ticket(rig).BlockedBecause);
+    }
+
+    // ---- BEH-TICKET-2, BEH-TICKET-14, BEH-TICKET-13 and BEH-ROUTE-2: a backlog ticket can depend on other tickets ----------
+
+    // A ticket with a dependency mark. Its slug is the ticket id a dependency names.
+    private static PipelineTicket Dependent(string slug, TicketState state, string[] dependsOn, string? blocked = null) =>
+        new("demo", slug, slug, state, 2, ["BEH-A"], "bundle", null, null, false, blocked, dependsOn);
+
+    private static PipelineTicket Named(string slug, TicketState state, string? stopped = null, string? blocked = null) =>
+        new("demo", slug, slug, state, 2, [], null, null, stopped, false, blocked);
+
+    private static MemoryTicketStore Tickets(params PipelineTicket[] tickets)
+    {
+        var store = new MemoryTicketStore();
+        foreach (var ticket in tickets)
+        {
+            store.Save(ticket);
+        }
+
+        return store;
+    }
+
+    // Triage's bundle for a dependent ticket, as the pipeline reads it.
+    private static string DependentBundle(string slug, params string[] dependsOn) =>
+        new ContextBundle("Sort the list", slug, ["BEH-A"], [], [], "sort by date", DependsOn: dependsOn).Render();
+
+    [Fact]
+    public void BEH_TICKET_2_triage_adds_a_backlog_ticket_marked_as_depending_on_the_tickets_it_names()
+    {
+        using var rig = new Rig(tickets: Tickets(Named("ticket-x", TicketState.Ready)));
+        rig.Note("sort the list once the import is in");
+
+        rig.FinishWith(rig.Claim()!, new { slug = "dependent", text = DependentBundle("dependent", "ticket-x") });
+
+        var ticket = Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "dependent");
+        Assert.Equal(["ticket-x"], ticket.DependsOn);
+        Assert.Null(ticket.BlockedBecause);
+        Assert.DoesNotContain(rig.Pipeline!.Items(), i => i.Stage == PipelineStage.Design);
+    }
+
+    [Fact]
+    public void BEH_TICKET_2_a_dependency_naming_no_ticket_is_a_question_on_the_dependent_ticket_and_is_not_added_silently()
+    {
+        using var rig = new Rig();
+        rig.Note("sort the list once the import is in");
+
+        rig.FinishWith(rig.Claim()!, new { slug = "dependent", text = DependentBundle("dependent", "no-such-ticket") });
+
+        var ticket = Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "dependent");
+        Assert.Contains("no-such-ticket", ticket.BlockedBecause);
+        Assert.Equal(["no-such-ticket"], ticket.DependsOn);
+        Assert.Contains(rig.Tickets.Comments("demo", "dependent"), c => c.Author == "kit" && c.Body.Contains("no-such-ticket"));
+    }
+
+    [Fact]
+    public void BEH_TICKET_14_the_mark_is_kept_on_the_ticket_not_in_the_spec_and_the_board_shows_what_it_waits_on()
+    {
+        using var rig = new Rig(tickets: Tickets(Named("ticket-x", TicketState.Ready)));
+        rig.Note("sort the list once the import is in");
+
+        rig.FinishWith(rig.Claim()!, new { slug = "dependent", text = DependentBundle("dependent", "ticket-x") });
+
+        Assert.Equal(Corpus, File.ReadAllText(Path.Combine(rig.Root, "demo.beh")));
+        var list = Assert.IsType<TicketList>(rig.Router.Route("GET", "/api/projects/demo/tickets").Body);
+        var ticket = Assert.Single(list.Tickets, t => t.Slug == "dependent");
+        Assert.Equal(["ticket-x"], ticket.DependsOn);
+        Assert.Equal(["ticket-x"], ticket.WaitingOn);
+    }
+
+    [Theory]
+    [InlineData(TicketState.Merged, new string[] { })]
+    [InlineData(TicketState.Stopped, new[] { "ticket-x" })]
+    [InlineData(TicketState.Ready, new[] { "ticket-x" })]
+    public void BEH_TICKET_14_a_dependency_reaching_merged_is_met_and_a_denied_or_unfinished_one_stays_unmet(TicketState state, string[] waits)
+    {
+        using var rig = new Rig(tickets: Tickets(
+            Named("ticket-x", state, stopped: state == TicketState.Stopped ? "denied by him" : null),
+            Dependent("dependent", TicketState.Ready, ["ticket-x"])));
+
+        var list = Assert.IsType<TicketList>(rig.Router.Route("GET", "/api/projects/demo/tickets").Body);
+        Assert.Equal(waits, Assert.Single(list.Tickets, t => t.Slug == "dependent").WaitingOn);
+    }
+
+    [Fact]
+    public void BEH_ROUTE_2_a_backlog_item_with_an_unmet_dependency_does_not_wake_the_pipeline()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Ready),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+    }
+
+    [Fact]
+    public void BEH_ROUTE_2_the_same_item_with_every_dependency_met_wakes_the_pipeline()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Merged),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items());
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_a_dependent_ticket_is_skipped_by_the_wake_and_reported_as_waiting_not_as_blocked()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Ready),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+        Assert.Empty(rig.Pipeline.Items().Where(i => i.Status == WorkItemStatus.Stopped));
+        var list = Assert.IsType<TicketList>(rig.Router.Route("GET", "/api/projects/demo/tickets").Body);
+        var ticket = Assert.Single(list.Tickets, t => t.Slug == "beh-a");
+        Assert.Null(ticket.BlockedBecause);
+        Assert.Equal(["ticket-x"], ticket.WaitingOn);
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_once_the_last_dependency_is_met_the_dependent_ticket_is_eligible_and_wakes_under_BEH_ROUTE_2_with_no_note()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Merged),
+            Named("ticket-y", TicketState.Ready),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x", "ticket-y"])));
+        rig.Pipeline!.ScheduleChanged("demo");
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+
+        rig.Tickets.Save(Named("ticket-y", TicketState.Merged));
+        rig.Pipeline.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items());
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_a_ticket_triage_made_with_a_dependency_waits_as_triaged_and_goes_to_spec_once_the_dependency_is_met_and_it_is_scheduled()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(Named("ticket-x", TicketState.Ready)));
+        rig.Note("sort the list once the import is in");
+        rig.FinishWith(rig.Claim()!, new { slug = "beh-a", text = DependentBundle("beh-a", "ticket-x") });
+        Assert.DoesNotContain(rig.Pipeline!.Items(), i => i.Stage == PipelineStage.Design);
+
+        rig.Tickets.Save(Named("ticket-x", TicketState.Merged));
+        rig.Pipeline.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+        Assert.Equal(("beh-a", WorkItemStatus.Running), (item.Slug, item.Status));
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_the_driver_skips_a_waiting_ticket_and_takes_the_next_card_by_priority_with_no_unmet_dependency()
+    {
+        using var rig = new Rig(DriveCorpus, tickets: Tickets(
+            Named("ticket-x", TicketState.Ready),
+            Dependent("dependent", TicketState.Ready, ["ticket-x"])));
+
+        Assert.Equal([("demo", "BEH-B")], rig.Pipeline!.DriveTick());
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_a_dependency_on_a_blocked_ticket_is_unmet_so_the_dependent_keeps_waiting_and_the_blocked_ticket_keeps_its_own_block()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Ready, blocked: "a question for him"),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+        Assert.Equal("a question for him", Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "ticket-x").BlockedBecause);
+        Assert.Null(Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "beh-a").BlockedBecause);
+    }
+
+    [Fact]
+    public void BEH_TICKET_2_the_triage_task_tells_triage_how_to_name_the_tickets_a_new_one_depends_on()
+    {
+        using var rig = new Rig();
+        rig.Note("sort the list once the import is in");
+
+        var task = Assert.IsType<PoolClaim>(rig.Claim()).Task;
+
+        Assert.Contains("add \"Depends-on: <ticket-slug>, ...\" before Cards", task);
+        Assert.Contains("To wait for tickets to merge, add \"Depends-on: <ticket-slug>, ...\" before Cards", task);
+        Assert.Contains("a name that matches none stops the item with a question", task);
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_regression_a_ticket_with_no_dependency_mark_is_woken_exactly_as_before()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            new PipelineTicket("demo", "beh-a", "beh-a", TicketState.Ready, 2, ["BEH-A"], "bundle", null, null, false, null)));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items());
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+        Assert.Empty(Assert.Single(rig.Tickets.Read("demo")).DependsOn ?? []);
     }
 }

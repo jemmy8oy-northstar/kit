@@ -573,6 +573,8 @@ export type NoteOrigin = 'chat' | 'note-button' | 'agent'
 export interface Note {
   /** Where it came from (BEH-NOTE-15); absent or null when it did not say, which shows no tag. */
   from?: NoteOrigin | null
+  /** BEH-TICKET-12: triage has taken this note (a bundle, a set-aside or a backlog item); absent when it has not. */
+  triaged?: boolean
   /** UTC, to the minute: `2026-10-10 20:41Z`. */
   at: string
   /**
@@ -804,6 +806,10 @@ export interface Ticket {
   pullRequest?: string | null
   /** The blocked tag's reason; null when the ticket is not blocked. */
   blockedBecause?: string | null
+  /** The ticket ids this one depends on (BEH-TICKET-14); empty when none. */
+  dependsOn?: string[]
+  /** The dependencies not yet merged (BEH-TICKET-13): the ticket waits on these, and is not blocked by them. */
+  waitingOn?: string[]
   /** Oldest first. */
   comments: TicketComment[]
 }
@@ -996,4 +1002,30 @@ export interface ProposeResult {
   alreadyOpen: boolean
   number: number | null
   url: string | null
+}
+
+/** BEH-PROJCONF-1: one key of a secret, and when it was last written. There is no value field: Kit never reads one back. */
+export interface StoredKey {
+  name: string
+  lastWritten: string
+}
+
+/** BEH-PROJCONF-1: one named secret of a project, with its key names. */
+export interface StoredSecret {
+  name: string
+  keys: StoredKey[]
+}
+
+/** BEH-PROJCONF-1: a project's integrations page, read from GET /api/projects/:app/integrations. */
+export interface IntegrationsView {
+  app: string
+  secrets: StoredSecret[]
+}
+
+/** BEH-PROJCONF-1: the answer to a saved value. It names the secret and key, never the value. */
+export interface SecretWritten {
+  app: string
+  secret: string
+  key: string
+  written: true
 }
