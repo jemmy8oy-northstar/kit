@@ -402,7 +402,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     setError(null)
     // The project is fixed while a reply is awaited: the project picker is disabled.
     try {
-      const answer = await chatTurn(about, item?.b.id ?? null, toMessages(after.slice(forgotten)), (to ?? project) === (designed ?? designing), v2)
+      const answer = await chatTurn(about, item?.b.id ?? null, toMessages(after.slice(forgotten), v2), (to ?? project) === (designed ?? designing), v2)
       // The chat takes turns, so a reply that only acted still has a line of its own. Appended, not set:
       // anything Kit said while the reply was on its way stays.
       setLines((ls) => [
