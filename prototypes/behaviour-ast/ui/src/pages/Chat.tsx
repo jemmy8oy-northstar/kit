@@ -576,20 +576,18 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
         <p className="chat-foot muted">
           Name another project in a message to talk about it instead.
           {remaining !== null && ` ${remaining} replies left today.`}{' '}
-          {/* His 19:04Z note: Kit decides what is worth noting; this only asks it to. BEH-CHATV2-5: Chat v2 saves by itself, so it has none. */}
+          {/* His 19:04Z note: Kit decides what is worth noting; this only asks it to. On v2 it notes by itself (BEH-CHATV2-5). */}
           {!v2 && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => void send(`Please add what we have agreed in this chat as a note on ${label(project)}.`)}
-                disabled={busy || !lines.some((l) => l.from === 'user' && !l.local)}
-              >
-                Ask Kit to note this chat
-              </Button>{' '}
-            </>
-          )}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => void send(`Please add what we have agreed in this chat as a note on ${label(project)}.`)}
+              disabled={busy || !lines.some((l) => l.from === 'user' && !l.local)}
+            >
+              Ask Kit to note this chat
+            </Button>
+          )}{' '}
           {canForget && (
             <Button type="button" size="sm" variant="ghost" onClick={forget} disabled={busy}>
               Forget the chat before {label(project)}

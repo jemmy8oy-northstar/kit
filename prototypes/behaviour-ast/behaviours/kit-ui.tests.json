@@ -897,7 +897,12 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "an automatically saved note is posted to the same project notes as one saved on request, so Undo finds it the same way" },
     { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_chat_v2_turn_adds_the_auto_note_instructions_and_an_ordinary_turn_does_not" },
     { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "An_auto_note_flag_that_is_not_a_boolean_is_refused_and_reaches_no_model" },
-    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_auto_note_instructions_save_what_is_agreed_without_asking_and_save_nothing_while_a_topic_is_open" }
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_auto_note_instructions_save_what_is_agreed_without_asking_and_save_nothing_while_a_topic_is_open" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no \"Ask Kit to note this chat\"" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: the Chat itself never asks for auto-notes" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_v2_turn_adds_the_v2_instructions_and_a_plain_turn_does_not" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_v2_flag_that_is_not_a_boolean_is_refused_and_reaches_no_model" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_v2_instructions_save_a_closed_topic_without_asking_and_only_once" }
   ],
   "BEH-CHAT-19": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with an item in hand, the chat-in-hand block shows its board column as text next to its id" },

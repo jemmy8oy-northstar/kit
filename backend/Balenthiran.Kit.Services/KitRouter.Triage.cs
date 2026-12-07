@@ -170,17 +170,12 @@ public sealed partial class KitRouter
             });
         }
 
-        // BEH-SPECAGENT-1: "design": true asks the agent to lead the project's first design. Anything but a
-        // boolean is refused, so a typo is not silently the ordinary chat.
-        var design = false;
-        if (Field(b, "design") is { } d && d.ValueKind != JsonValueKind.Null)
+        // BEH-SPECAGENT-1: "design": true asks the agent to lead the project's first design. BEH-CHATV2-5:
+        // "v2": true is Chat v2, where the agent saves what a topic settled without being asked. Anything but
+        // a boolean is refused, so a typo is not silently the ordinary chat.
+        if (!Flag(b, "design", out var design) || !Flag(b, "v2", out var v2))
         {
-            if (d.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-            {
-                return Json(400, new ApiError { Error = "bad-request", Reason = "design, when given, must be true or false" });
-            }
-
-            design = d.ValueKind == JsonValueKind.True;
+            return Json(400, new ApiError { Error = "bad-request", Reason = "design and v2, when given, must be true or false" });
         }
 
         // BEH-CHATV2-5: "autoNote": true is Chat v2, whose agent saves what is agreed by itself. Anything but a
@@ -202,10 +197,20 @@ public sealed partial class KitRouter
             return Json(404, new ApiError { Error = "no-such-behaviour", Reason = $"'{app}' has no behaviour {id}" });
         }
 
-        var instructions = design ? TriageContext.ChatInstructions + " " + TriageContext.DesignInstructions : TriageContext.ChatInstructions;
+        var instructions = TriageContext.ChatInstructions;
+        if (v2)
+        {
+            instructions += " " + TriageContext.V2Instructions;
+        }
+
         if (autoNote)
         {
             instructions += " " + TriageContext.AutoNoteInstructions;
+        }
+
+        if (design)
+        {
+            instructions += " " + TriageContext.DesignInstructions;
         }
 
         // BEH-ARCH-3: how involved the user chose to be, from the project's primary file (group members share it).
@@ -215,6 +220,19 @@ public sealed partial class KitRouter
         }
 
         return Ask(context, turns, instructions, chat: true, item: id, read: ids => TriageContext.Read(spec, ids));
+    }
+
+    /// <summary>An optional boolean field of <paramref name="body"/>: false when absent or null; false overall when it is anything but a boolean.</summary>
+    private static bool Flag(JsonElement body, string name, out bool value)
+    {
+        value = false;
+        if (Field(body, name) is not { } f || f.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        value = f.ValueKind == JsonValueKind.True;
+        return f.ValueKind is JsonValueKind.True or JsonValueKind.False;
     }
 
     /// <summary>The depth chosen by the primary file of <paramref name="app"/>'s project; the default when it cannot be read.</summary>
