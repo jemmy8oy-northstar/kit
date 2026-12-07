@@ -215,6 +215,51 @@ describe('BEH-CHAT-1: a Chat page talks about one project at a time', () => {
     expect(Math.max(...sent.map((m) => m.text.length))).toBe(4000)
   })
 
+  it('BEH-CHATV2-6: a long v2 chat folds what no longer fits into one turn of his, carrying its agenda and its notes', () => {
+    const undone = { from: 'kit' as const, text: 'x', tell: '[Kit saved a note: taken back]', undone: true }
+    const lines: Line[] = [
+      { from: 'user', text: '', sent: '[He opened Chat v2 on alpha. Kit\'s agenda: A-ASK]', app: 'alpha', item: null, hidden: true },
+      { from: 'agent', text: 'hello', app: 'alpha', item: null },
+      { from: 'kit', text: 'x', tell: '[Kit saved a note: dots for runs]' },
+      undone,
+      { from: 'kit', text: 'x', tell: '[Kit asked the coding agent: what do others charge?]' },
+      { from: 'kit', text: 'x', tell: '[He approved A-ASK]' },
+    ]
+    for (let i = 0; i < 30; i++)
+      lines.push({ from: 'user', text: `q${i}`, sent: `q${i}`, app: 'alpha', item: null }, { from: 'agent', text: `a${i}`, app: 'alpha', item: null })
+    lines.push({ from: 'user', text: 'last', sent: 'last', app: 'alpha', item: null })
+
+    const sent = toMessages(lines, true)
+    expect(sent).toHaveLength(39)
+    expect(sent.map((m) => m.from)).toEqual(sent.map((_, i) => (i % 2 ? 'agent' : 'user')))
+    expect(sent.at(-1)).toEqual({ from: 'user', text: 'last' })
+    const fold = sent[0].text
+    expect(fold).toMatch(/^\[25 earlier turns of this chat are folded away/)
+    expect(fold).toMatch(/Kit's agenda: A-ASK/)
+    expect(fold).toMatch(/\[Kit saved a note: dots for runs\]/)
+    expect(fold).toMatch(/\[Kit asked the coding agent: what do others charge\?\]/)
+    expect(fold).not.toMatch(/taken back|He approved/)
+    expect(fold.length).toBeLessThanOrEqual(4000)
+
+    // Short, or not v2: nothing is folded, and v1 keeps its plain window.
+    expect(toMessages(lines.slice(0, 9), true)[0].text).toMatch(/^\[He opened Chat v2/)
+    expect(toMessages(lines)[0]).toEqual({ from: 'user', text: 'q11' })
+  })
+
+  it('BEH-CHATV2-6: a fold that cannot hold every note keeps the newest, within the server\'s limit', () => {
+    const lines: Line[] = []
+    for (let i = 0; i < 60; i++) {
+      lines.push({ from: 'kit', text: 'x', tell: `[Kit saved a note: n${i} ${'y'.repeat(100)}]` })
+      lines.push({ from: 'user', text: `q${i}`, sent: `q${i}`, app: 'alpha', item: null }, { from: 'agent', text: `a${i}`, app: 'alpha', item: null })
+    }
+    lines.push({ from: 'user', text: 'last', sent: 'last', app: 'alpha', item: null })
+    const fold = toMessages(lines, true)[0].text
+    expect(fold.length).toBeLessThanOrEqual(4000)
+    expect(fold).toMatch(/n59 /)
+    expect(fold).not.toMatch(/n0 /)
+    expect(fold).toMatch(/Saved and started in this chat so far:/)
+  })
+
   it('the project cannot change while a reply is awaited', async () => {
     let answer: (r: { ok: boolean; status: number; body: unknown }) => void = () => {}
     mockApi(undefined, () => new Promise((r) => (answer = r)))
@@ -1176,6 +1221,18 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     expect(sent).toMatch(/Answered in the background/)
     expect(sent).toMatch(/note 2026-12-06 10:00Z: answered “Question for the coding agent: what do others charge\?”/)
   })
+
+  it('BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first', async () => {
+    mockApi()
+    runsNow = []
+    await open(true)
+    await screen.findByText('reply 1')
+    for (let i = 2; i <= 21; i++) await say(`m${i}`, `reply ${i}`)
+    const sent = chats().at(-1)![1].messages!
+    expect(sent).toHaveLength(39)
+    expect(sent[0].text).toMatch(/^\[3 earlier turns of this chat are folded away/)
+    expect(sent[0].text).toMatch(/He opened Chat v2 on alpha/)
+  }, 20000)
 
   it('BEH-CHATV2-5: the Chat itself never asks for auto-notes', async () => {
     mockApi()
