@@ -3508,7 +3508,7 @@ behaviour BEH-CONFLICT-4 "The spec is indexed, so a behaviour like a new one is 
 
 feature FEAT-CHAT-V2 "Chat v2: Kit opens the conversation from its own agenda and turns discussion into background work"
   in EPIC-KIT-USERS
-  stage problem
+  stage development
 
 behaviour BEH-CHATV2-1 "Chat v2 is a page of its own beside the Chat, with its own switch, and the Chat is unchanged"
   in FEAT-CHAT-V2
@@ -3516,13 +3516,13 @@ behaviour BEH-CHATV2-1 "Chat v2 is a page of its own beside the Chat, with its o
   source defined kit#1003
   review unreviewed
   priority 2
-  pending
   actor engineer
   when opens page:KitChat
   then sees region:KitMain
   contract "Can you engineer this? Get us to a v2.0.0? Let's keep v1 about for now and have v2 enabled alongside it."
   contract my assumption: v2 is a second page in the navigation behind its own feature switch (BEH-FLAGS-2), on the same spec agent, key and daily allowance as the Chat; nothing on the Chat page changes
   contract my assumption: "v2.0.0" names the chat's version, not Kit's; Kit's own major version is a release call and stays his
+  contract built: Chat v2 is at /chat2, "Chat v2" in the menu, behind FEAT-CHAT-V2 (off for testers by default). It is the Chat page with a different opening, so every Chat behaviour holds on it; moving between the two starts each afresh
 
 behaviour BEH-CHATV2-2 "Kit keeps an agenda for each project: what it has worked on since he last talked, its questions, and what it suggests next"
   in FEAT-CHAT-V2
@@ -3530,7 +3530,6 @@ behaviour BEH-CHATV2-2 "Kit keeps an agenda for each project: what it has worked
   source defined kit#1003
   review unreviewed
   priority 2
-  pending
   actor engineer
   when opens page:KitChat
   then sees region:KitMain
@@ -3538,6 +3537,8 @@ behaviour BEH-CHATV2-2 "Kit keeps an agenda for each project: what it has worked
   contract "And it has knowledge filed on pending, open and maybe even closed items which can be brought into contact so that discussion can be detailed and fruitful."
   contract my assumption: the agenda is built from what Kit already records: runs finished or stopped since his last chat in that project, items waiting on him, notes still being worked, and background work that has come back (BEH-CHATV2-4). Building it calls no model, so keeping it costs nothing
   contract my assumption: each agenda entry carries an id and one line; the detail is read on demand (BEH-CHAT-8), so the agenda stays small however much Kit did
+  contract built (slice 1): the agenda is built in the page when he opens Chat v2. It lists each work item Kit ran a stage for in the project since he last opened v2 there, with its newest stage and outcome, and then the items waiting on him in the Inbox's order. At most 5 of each are listed and the rest are counted. Notes in progress and returned background work come with BEH-CHATV2-4
+  contract my assumption: "since he last talked" is kept per project in his browser and counts only once Kit's opening has landed, so a failed opening loses nothing; a session that may not read runs gets an agenda of waiting items alone
 
 behaviour BEH-CHATV2-3 "The chat speaks first: what Kit has been working on, what it wants to ask, and what it suggests next, or whatever he has in mind"
   in FEAT-CHAT-V2
@@ -3545,13 +3546,13 @@ behaviour BEH-CHATV2-3 "The chat speaks first: what Kit has been working on, wha
   source defined kit#1003
   review unreviewed
   priority 2
-  pending
   actor engineer
   when opens page:KitChat
   then sees region:KitMain
   contract "Then when we open the chat instead of the user initiating the chat begins with something like. “I have been working on xyz, I had some questions on an and was thinking we can then move on to discuss b otherwise we can get on with whatever topic you had in mind.”"
   contract "But yh starting to act like a real team member rather than just an assistant. Almost like a technical product manager. Or even a product aware engineer."
   contract my assumption: the opening is written by the agent from the agenda in one turn, when he opens the page; with an empty agenda it says so in a fixed line and spends nothing
+  contract built: on open, Kit sends the agenda as one message he does not see, asking the agent to open as a teammate: what Kit worked on, its first question, what to discuss next, or his topic instead, and to act on nothing until he answers. Its reply is the first line in the chat. With nothing on the agenda Kit says "Nothing new on <project> since we last talked…" and sends nothing
   contract my assumption: it takes the agenda one entry at a time, and he can jump to any other topic at any point; the agenda entry in hand is marked done only by what he decides, never by the agent moving on
 
 behaviour BEH-CHATV2-4 "A topic with nothing prepared is explored in the chat, and Kit says when it starts research or design on it in the background"
