@@ -887,6 +887,13 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "sends one opening turn carrying the agenda, shows only the reply, and remembers the open" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
   ],
+  "BEH-CHATV2-5": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no \"Ask Kit to note this chat\"" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: the Chat itself never asks for auto-notes" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_v2_turn_adds_the_v2_instructions_and_a_plain_turn_does_not" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_v2_flag_that_is_not_a_boolean_is_refused_and_reaches_no_model" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_v2_instructions_save_a_closed_topic_without_asking_and_only_once" }
+  ],
   "BEH-CHAT-19": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with an item in hand, the chat-in-hand block shows its board column as text next to its id" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "each column is labelled as the board names it" },

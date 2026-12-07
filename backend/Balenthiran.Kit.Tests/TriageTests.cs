@@ -251,6 +251,52 @@ public class TriageTests
         Assert.Empty(model.Calls);
     }
 
+    // ---- Chat v2 saves what a discussion settles by itself (BEH-CHATV2-5) -----------------------
+
+    [Fact]
+    public void A_v2_turn_adds_the_v2_instructions_and_a_plain_turn_does_not()
+    {
+        var model = new FakeModel("Saved.");
+        var router = Router(model);
+        var turn = new[] { new { from = "user", text = "Agreed, next topic." } };
+
+        Assert.Equal(200, router.Route("POST", "/api/projects/kit/chat", body: JsonSerializer.SerializeToElement(new { v2 = true, messages = turn })).Status);
+        Assert.Equal(200, router.Route("POST", "/api/projects/kit/chat", body: JsonSerializer.SerializeToElement(new { v2 = false, messages = turn })).Status);
+        Assert.Equal(200, router.Route("POST", "/api/projects/kit/chat", body: JsonSerializer.SerializeToElement(new { v2 = true, design = true, messages = turn })).Status);
+
+        Assert.Equal(
+            [
+                TriageContext.ChatInstructions + " " + TriageContext.V2Instructions,
+                TriageContext.ChatInstructions,
+                TriageContext.ChatInstructions + " " + TriageContext.V2Instructions + " " + TriageContext.DesignInstructions,
+            ],
+            model.Instructions);
+    }
+
+    [Fact]
+    public void A_v2_flag_that_is_not_a_boolean_is_refused_and_reaches_no_model()
+    {
+        var model = new FakeModel("unreachable");
+        var body = JsonDocument.Parse("""{"v2":1,"messages":[{"from":"user","text":"hi"}]}""").RootElement;
+
+        Assert.Equal(400, Router(model).Route("POST", "/api/projects/kit/chat", body: body).Status);
+        Assert.Empty(model.Calls);
+    }
+
+    [Fact]
+    public void The_v2_instructions_save_a_closed_topic_without_asking_and_only_once()
+    {
+        var v2 = TriageContext.V2Instructions;
+        Assert.Contains("call save_note yourself", v2, StringComparison.Ordinal);
+        Assert.Contains("instead of offering to save new spec and waiting for a yes", v2, StringComparison.Ordinal);
+        Assert.Contains("Save each topic once, when it closes", v2, StringComparison.Ordinal);
+        Assert.Contains("never save what is still open", v2, StringComparison.Ordinal);
+        Assert.Contains("the page shows the note with an Undo", v2, StringComparison.Ordinal);
+
+        // v1 still offers and waits: the auto-save is v2's alone.
+        Assert.DoesNotContain("save_note yourself", TriageContext.ChatInstructions, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_design_instructions_cover_his_topics_and_save_each_as_a_note()
     {
