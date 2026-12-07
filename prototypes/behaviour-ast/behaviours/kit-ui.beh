@@ -3575,7 +3575,6 @@ behaviour BEH-CHATV2-5 "What a discussion decides goes back into the spec by its
   source defined kit#1003
   review unreviewed
   priority 2
-  pending
   actor engineer
   when opens page:KitChat
   then sees region:KitMain
