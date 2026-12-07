@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import Chat from './Chat'
 import { named, splitIds, toMessages, type Line } from '../chat'
-import type { Behaviour } from '../api/types'
+import type { AgentRun, Behaviour } from '../api/types'
 import { columnOf, COLUMN_TITLE } from '../board'
 
 function beh(id: string, over: Partial<Behaviour> = {}): Behaviour {
@@ -41,6 +41,8 @@ let notesNow: { at: string; kind: string; behaviour: string | null; resolves: nu
 let posts: [string, { behaviour?: string; messages?: { from: string; text: string }[]; text?: string; from?: string }][] = []
 // A POST to a path this matches is refused 403, as a write the server will not make.
 let refuse: RegExp | null = null
+// What GET /api/runs answers (BEH-CHATV2-2); null is refused, as for a session that may not read runs.
+let runsNow: Partial<AgentRun>[] | null = []
 
 function mockApi(
   triage: unknown = { configured: true, model: 'claude-haiku-5-5', remaining: 9 },
@@ -52,6 +54,7 @@ function mockApi(
   posts = []
   refuse = null
   notesNow = []
+  runsNow = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init?: { method?: string; body?: string }) => {
@@ -66,6 +69,7 @@ function mockApi(
         return { ...ok, json: async () => ({ ok: true }) }
       }
       if (path.endsWith('/api/triage')) return { ...ok, json: async () => triage }
+      if (path.endsWith('/api/runs')) return runsNow === null ? { ok: false, status: 403, statusText: 'Forbidden', json: async () => ({}) } : { ...ok, json: async () => ({ capUsd: 1, runs: runsNow }) }
       const rest = decodeURIComponent(path.split('/api/projects/')[1] ?? '')
       if (path.endsWith('/api/session')) return { ...ok, json: async () => ({ required: false, signedIn: true }) }
       if (rest.endsWith('/history')) return { ...ok, json: async () => ({ history: 'none', reason: 'no git', completed: [], added: [] }) }
@@ -76,10 +80,10 @@ function mockApi(
   )
 }
 
-async function open() {
+async function open(v2 = false) {
   render(
     <MemoryRouter>
-      <Chat />
+      <Chat v2={v2} />
     </MemoryRouter>,
   )
   await screen.findByTestId('chat')
@@ -1102,5 +1106,59 @@ describe('BEH-CHAT-19: the chat shows the state of the item it is showing him', 
     expect(label.textContent).toBe('Review requested')
     expect(label.closest('[aria-hidden="true"]')).toBeNull()
     expect(label.closest('.sr-only')).toBeNull()
+  })
+})
+
+describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s agenda', () => {
+  afterEach(() => localStorage.clear())
+  const run = (over: Partial<AgentRun>): Partial<AgentRun> => ({ project: 'alpha', status: 'succeeded', started: '2026-12-07T10:00:00Z', ended: '2026-12-07T10:05:00Z', workItem: 'w1', stage: 'build', ...over })
+
+  it('sends one opening turn carrying the agenda, shows only the reply, and remembers the open', async () => {
+    mockApi()
+    runsNow = [run({ workItem: 'chat-agenda' }), run({ project: 'beta', workItem: 'not-here' })]
+    await open(true)
+    expect(screen.getByRole('heading', { name: 'Chat v2' })).toBeTruthy()
+    await screen.findByText('reply 1')
+    expect(chats()).toHaveLength(1)
+    const sent = chats()[0][1].messages!.at(-1)!.text
+    expect(sent).toMatch(/\[He opened Chat v2 on alpha/)
+    expect(sent).toMatch(/chat-agenda: build succeeded/)
+    expect(sent).not.toMatch(/not-here/)
+    expect(sent).toMatch(/A-ASK “title of A-ASK”/)
+    expect(screen.queryByText(/He opened Chat v2/)).toBeNull()
+    expect(JSON.parse(localStorage.getItem('kit.chatV2Seen')!).alpha).toMatch(/^\d{4}-/)
+  })
+
+  it('opens on what is waiting alone when runs cannot be read', async () => {
+    mockApi()
+    runsNow = null
+    await open(true)
+    await screen.findByText('reply 1')
+    const sent = chats()[0][1].messages!.at(-1)!.text
+    expect(sent).toMatch(/Kit has run nothing here since/)
+    expect(sent).toMatch(/A-ASK/)
+  })
+
+  it('with nothing on the agenda, says so in Kit\'s own line and spends nothing', async () => {
+    mockApi(undefined, undefined, { beta: [beh('B-DONE')] })
+    await open(true)
+    await kitLine(/Nothing new on beta since we last talked/)
+    expect(chats()).toEqual([])
+  })
+
+  it('does not count the open as seen when the opening turn fails', async () => {
+    mockApi(undefined, () => ({ ok: false, status: 500, body: { error: 'x' } }))
+    await open(true)
+    await waitFor(() => expect(chats()).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByText(/replying/)).toBeNull())
+    expect(localStorage.getItem('kit.chatV2Seen')).toBeNull()
+  })
+
+  it('the Chat itself still sends nothing on open', async () => {
+    mockApi()
+    runsNow = [run({})]
+    await open()
+    await screen.findByTestId('chat')
+    expect(chats()).toEqual([])
   })
 })

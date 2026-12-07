@@ -872,6 +872,21 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "links the id in a card the agent shows with show_note" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "splits text around the known ids only" }
   ],
+  "BEH-CHATV2-1": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "sends one opening turn carrying the agenda, shows only the reply, and remembers the open" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the Chat itself still sends nothing on open" }
+  ],
+  "BEH-CHATV2-2": [
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "keeps each work item's newest ended run in the project since he last talked, newest first" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "takes every ended run when he has never opened it, and lists waiting items in order" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists at most AGENDA_MAX of each kind and counts the rest, so the opening stays small" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on what is waiting alone when runs cannot be read" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "does not count the open as seen when the opening turn fails" }
+  ],
+  "BEH-CHATV2-3": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "sends one opening turn carrying the agenda, shows only the reply, and remembers the open" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
+  ],
   "BEH-CHAT-19": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with an item in hand, the chat-in-hand block shows its board column as text next to its id" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "each column is labelled as the board names it" },
