@@ -3561,13 +3561,13 @@ behaviour BEH-CHATV2-4 "A topic with nothing prepared is explored in the chat, a
   source defined kit#1003
   review unreviewed
   priority 3
-  pending
   actor engineer
   when opens page:KitChat
   then sees region:KitMain
   contract "When there is a topic which there is not prepared material it can be discussed in an explorational manner and research and design can begin in the background. The chat can be transparent about this process. Thinking we can begin asynchronous work and don't have to block discussion."
   contract my assumption: background work is a note Kit's pipeline already takes up, tagged as research or design (BEH-NOTE-15); the chat shows Kit's line saying what was started, with an Undo, and the result comes back as an agenda entry
   contract my assumption: research runs only within the spend cap Kit already has; a topic that would need more says so instead of starting
+  contract my assumption: as built, the background ask is ask_coding_agent's question note (BEH-SPECAGENT-3), shown with an Undo; the agenda lists each note answered since he last opened v2, by its time, so show_note can read it
 
 behaviour BEH-CHATV2-5 "What a discussion decides goes back into the spec by itself, as notes he can see and undo"
   in FEAT-CHAT-V2
