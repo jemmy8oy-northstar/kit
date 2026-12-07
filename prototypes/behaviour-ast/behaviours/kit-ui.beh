@@ -3587,12 +3587,12 @@ behaviour BEH-CHATV2-6 "A long discussion never outgrows the model: older turns 
   source defined kit#1003
   review unreviewed
   priority 3
-  pending
   actor engineer
   when opens page:KitChat
   then sees region:KitMain
   contract "Any challenges foresee? Any difficulties with context length?"
   contract my assumption: each turn sends the agenda, a running summary of closed topics and only the turns of the topic in hand; what was agreed is already in notes (BEH-CHATV2-5), so the summary can stay short
+  contract my assumption: as built, with no extra model call: until the 40-turn window fills nothing changes; past it, the turns that do not fit become one turn holding the opening agenda and every note saved or question started in the chat (newest kept when cut), and the agent reads detail with show_note or read_spec
 
 behaviour BEH-CHATV2-7 "The discussion can later be a quick voice call, not only a chat"
   in FEAT-CHAT-V2
