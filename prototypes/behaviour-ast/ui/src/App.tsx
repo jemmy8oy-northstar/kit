@@ -164,7 +164,9 @@ export default function App() {
               <Route path="/principles" element={<Principles />} />
               <Route path="/health" element={gated('FEAT-HEALTH', <Health />)} />
               <Route path="/inbox" element={gated('FEAT-INBOX', <Inbox />)} />
-              <Route path="/chat" element={gated('FEAT-CHAT', <ProjectTabsFromQuery><Chat /></ProjectTabsFromQuery>)} />
+              <Route path="/chat" element={gated('FEAT-CHAT', <ProjectTabsFromQuery><Chat key="v1" /></ProjectTabsFromQuery>)} />
+              {/* BEH-CHATV2-1 (kit#1003): Chat v2 beside the Chat, behind its own switch; keyed so moving between them starts afresh. */}
+              <Route path="/chat2" element={gated('FEAT-CHAT-V2', <ProjectTabsFromQuery><Chat key="v2" v2 /></ProjectTabsFromQuery>)} />
               <Route path="/activity" element={gated('FEAT-ACTIVITY', <Activity />)} />
               <Route path="/runs" element={<Runs />} />
               <Route path="/runs/:id" element={<RunDetails />} />

@@ -10,7 +10,8 @@ import type { Note, TriageMessage } from './api/types'
  * note) is answered by the page alone: the agent never sees it, and it is not his last message to it.
  */
 export type Line =
-  | { from: 'user'; text: string; sent: string; app: string; item: string | null; local?: boolean }
+  // `hidden` (BEH-CHATV2-3): a message Kit sent for him on open, carrying its agenda; the agent sees it, the page does not.
+  | { from: 'user'; text: string; sent: string; app: string; item: string | null; local?: boolean; hidden?: boolean }
   | { from: 'agent'; text: string; app: string; item: string | null; options?: string[] }
   | { from: 'switch'; app: string; named?: boolean }
   | { from: 'item'; app: string; id: string; title: string; ask: string | null; tell: string }
