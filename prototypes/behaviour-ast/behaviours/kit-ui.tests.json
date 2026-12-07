@@ -1237,6 +1237,10 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-10 shows a Merged line under the pull request link once Kit merged it" }
   ],
   "BEH-ORCH-11": [
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_build_whose_cards_were_built_on_the_base_meanwhile_stops_as_superseded_and_starts_no_run" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_build_whose_cards_are_still_pending_on_the_base_goes_on_to_its_test" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_build_of_a_card_that_was_already_built_is_a_refinement_and_is_never_superseded" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_superseded_check_never_stops_a_pull_request_that_merged" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_branch_behind_its_base_is_updated_and_waited_on_before_its_checks_are_read" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_branch_not_behind_goes_on_to_the_checks_and_the_merge_as_before" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_branch_github_cannot_update_has_a_conflict_and_is_refused" },
