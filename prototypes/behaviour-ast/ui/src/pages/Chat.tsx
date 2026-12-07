@@ -157,7 +157,10 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     const runs = await fetchRuns().then((r) => (Array.isArray(r?.runs) ? r.runs : []), () => [])
     const ofProject = apps.filter((a) => a.project === p).map((a) => a.app)
     const waitingHere = queue.filter((c) => projectOfApp(c.app) === p).map((c) => ({ id: c.b.id, title: c.b.title }))
-    const agenda = agendaOf(ofProject, runs, since, waitingHere)
+    // BEH-CHATV2-4: notes answered since, which is how background work started in the chat comes back.
+    // A project whose notes cannot be read opens without them rather than not at all.
+    const notes = (await Promise.all(ofProject.map((a) => fetchNotes(a).then((r) => (Array.isArray(r?.notes) ? r.notes : []), () => [])))).flat()
+    const agenda = agendaOf(ofProject, runs, since, waitingHere, notes)
     if (isEmpty(agenda)) {
       markAgendaSeen(p, at)
       setLines((ls) => [...ls, { from: 'kit', text: `Nothing new on ${label(p)} since we last talked, and nothing is waiting on you here. What's on your mind?`, tell: '' }])

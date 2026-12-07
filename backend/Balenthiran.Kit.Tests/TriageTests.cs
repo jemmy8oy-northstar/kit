@@ -298,6 +298,21 @@ public class TriageTests
     }
 
     [Fact]
+    public void The_v2_instructions_explore_an_unprepared_topic_and_start_background_work_without_blocking()
+    {
+        // BEH-CHATV2-4: explore with nothing prepared; research or design goes to the coding agent in the background.
+        var v2 = TriageContext.V2Instructions;
+        Assert.Contains("has nothing prepared for it", v2, StringComparison.Ordinal);
+        Assert.Contains("do not stop the discussion for want of material", v2, StringComparison.Ordinal);
+        Assert.Contains("call ask_coding_agent with that research or design ask", v2, StringComparison.Ordinal);
+        Assert.Contains("say in one sentence what you started and that the answer comes back on their agenda", v2, StringComparison.Ordinal);
+        Assert.Contains("carry on the discussion", v2, StringComparison.Ordinal);
+        Assert.Contains("Start it once per topic", v2, StringComparison.Ordinal);
+        Assert.Contains("spend money or need a new paid service, say so and ask first", v2, StringComparison.Ordinal);
+        Assert.DoesNotContain("do not stop the discussion", TriageContext.ChatInstructions, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_design_instructions_cover_his_topics_and_save_each_as_a_note()
     {
         // His 2026-10-31 16:43Z note: vision, data dependencies, a database, a login, then classes of users and their workflows.
