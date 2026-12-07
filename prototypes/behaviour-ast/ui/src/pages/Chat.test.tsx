@@ -1169,7 +1169,7 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
 
   it('BEH-CHATV2-4: a note answered in the background since he last talked opens the chat, with nothing else new', async () => {
     mockApi(undefined, undefined, { beta: [beh('B-DONE')] })
-    notesNow = [{ at: '2026-12-06 10:00Z', kind: 'note', behaviour: null, resolves: null, text: 'Question for the coding agent: what do others charge?', from: 'chat', thread: [{ kind: 'answer', at: '2026-12-07 09:00Z', text: 'About £5.' }], questions: [] }]
+    notesNow = [{ at: '2026-12-06 10:00Z', kind: 'note', behaviour: null, resolves: null, text: 'Question for the coding agent: what do others charge?', from: 'chat', thread: [{ kind: 'answer', at: '2026-12-07 09:00Z', text: 'About £5.' }] }]
     await open(true)
     await screen.findByText('reply 1')
     const sent = chats()[0][1].messages!.at(-1)!.text
