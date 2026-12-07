@@ -136,6 +136,11 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     // Each work item's bundle, as its triage reported it: what the stages after triage start from.
     private readonly Dictionary<(string App, string Slug), ContextBundle> bundles = [];
 
+    // claude-code-bot#151, kit#1005: the bundle's cards that were still pending in the spec when its build started. When every one
+    // of them has lost its pending line on the base before the pull request merged, another change built them, and the run is
+    // superseded. Kept in memory only, so a restart drops the check for items already built (they merge or conflict as before).
+    private readonly Dictionary<(string App, string Slug), IReadOnlyList<string>> pendingAtBuild = [];
+
     /// <summary>BEH-ORCH-8: how long after a failed triage the next try is made.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
 
@@ -1537,6 +1542,21 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             }
         }
 
+        // kit#1005: a pull request still to be tested, resolved or waited on whose cards were all built on the base meanwhile
+        // duplicates that work: it stops here, before a test, resolve or fix run is spent on it, and is never merged.
+        if (result is { Merged: false } and ({ Waiting: true } or { Conflict: true } or { NeedsTest: true }))
+        {
+            lock (gate)
+            {
+                var index = items.IndexOf(item);
+                if (index >= 0 && items[index] == item && Superseded(item) is { } why)
+                {
+                    Set(index, Stop(item, why));
+                    return;
+                }
+            }
+        }
+
         if (result is { Merged: false, Waiting: true })
         {
             // BEH-ORCH-10: not stopped, but the Runs page should say what it still waits for, not look idle.
@@ -1681,6 +1701,28 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
                 ? item with { Merged = true, MergeNote = null }
                 : Stop(item, $"its pull request was not merged: {reason ?? result?.Reason ?? "GitHub gave no reason"}"));
         }
+    }
+
+    /// <summary>The start of the stop of an item whose cards another change built first (kit#1005). Not retryable: there is nothing left to build.</summary>
+    public const string SupersededStop = "superseded: another change built ";
+
+    /// <summary>
+    /// kit#1005: why <paramref name="item"/> is superseded, or null. It is when its build started with at least one of its cards
+    /// pending and none of those is pending in the spec now (its own pull request is not merged, so it did not remove them).
+    /// A card that is gone from the spec is not counted as built. Null when the spec cannot be read. Called with the gate held.
+    /// </summary>
+    private string? Superseded(WorkItem item)
+    {
+        if (!pendingAtBuild.TryGetValue((item.Project, item.Slug), out var pending) || pending.Count == 0
+            || CorpusCards(item.Project) is not { } cards)
+        {
+            return null;
+        }
+
+        var now = cards.ToDictionary(c => c.Id, c => c.Pending, StringComparer.Ordinal);
+        return pending.All(id => now.TryGetValue(id, out var still) && !still)
+            ? $"{SupersededStop}{string.Join(", ", pending)} while this ran, so its pull request is not merged; close it, or reopen the ticket if something is left to build"
+            : null;
     }
 
     /// <summary>What a look that is still waiting says when GitHub gave no reason (BEH-ORCH-10): checks running, none yet, or mergeability unknown.</summary>
@@ -2476,6 +2518,14 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
             if (bundles.GetValueOrDefault((item.Project, item.Slug)) is not { } bundle)
             {
                 return Stop(item, "its bundle is gone");
+            }
+
+            // kit#1005: the first build of an item notes which of its cards are still to be built, so a merge look can tell
+            // when another change built them all first. A later build (a retry) keeps the first note.
+            if (item.Stage == PipelineStage.Implement && !pendingAtBuild.ContainsKey((item.Project, item.Slug))
+                && CorpusCards(item.Project) is { } cards)
+            {
+                pendingAtBuild[(item.Project, item.Slug)] = cards.Where(c => c.Pending && bundle.Cards.Contains(c.Id)).Select(c => c.Id).ToList();
             }
 
             string text;

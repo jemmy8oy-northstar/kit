@@ -3731,6 +3731,9 @@ public class PipelineTests
         Assert.Contains("do not pick one: push nothing and say the run failed, naming that behaviour", task);
         Assert.Contains("A .tests.json map: keep every key from both sides", task);
         Assert.Contains("it must find nothing", task);
+        // kit#1005: a branch that dev already built another way is a duplicate, not something to keep both of.
+        Assert.Contains("If dev has already built what the branch builds", task);
+        Assert.Contains("do not keep both versions or add code to honour both", task);
         Assert.True(task.Length <= KitRouter.MaxTask);
     }
 
@@ -3830,6 +3833,97 @@ public class PipelineTests
 
         Assert.Equal([PullOf(1)], rig.Merges.Asked);
         Assert.Null(rig.Claim());
+    }
+
+    // ---- kit#1005: a build whose cards another change built first is superseded, not tested or merged ----------
+
+    private const string PendingA = "# kit:repo someone/demo@dev\n\nbehaviour BEH-A \"A user sees the list\"\n  actor engineer\n  pending\n";
+
+    private const string BuiltA = "# kit:repo someone/demo@dev\n\nbehaviour BEH-A \"A user sees the list\"\n  actor engineer\n";
+
+    // A planned ticket for BEH-A, built with BEH-A pending: the build run ends and its pull request is open.
+    private static Rig BuiltWhilePending()
+    {
+        var store = new MemoryTicketStore();
+        store.Save(PlannedSeed("p1"));
+        var rig = new Rig(mergeJob: true, buildJob: true, tickets: store);
+        rig.SetCorpus(PendingA);
+        rig.Pipeline!.Resume();
+        rig.Pipeline.JobTick(PipelineStage.Implement);
+        var build = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("implement", build.Stage);
+        Assert.Equal(200, rig.FinishWith(build, new { slug = "p1", text = Built("p1") }).Status);
+        Assert.NotNull(ItemOf(rig, "p1").PullRequest);
+        return rig;
+    }
+
+    [Theory]
+    [InlineData("needs-test")]
+    [InlineData("conflict")]
+    [InlineData("waiting")]
+    public async Task BEH_ORCH_11_a_build_whose_cards_were_built_on_the_base_meanwhile_stops_as_superseded_and_starts_no_run(string answer)
+    {
+        using var rig = BuiltWhilePending();
+        rig.SetCorpus(BuiltA); // another change built BEH-A on dev while this one ran
+        rig.Merges.Answer = answer switch
+        {
+            "needs-test" => NeedsTest(HeadA),
+            "conflict" => new PullRequestMerge { Conflict = true, HeadSha = HeadA },
+            _ => new PullRequestMerge { Waiting = true },
+        };
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        var item = ItemOf(rig, "p1");
+        Assert.Equal((WorkItemStatus.Stopped, false), (item.Status, item.Merged));
+        Assert.StartsWith(Pipeline.SupersededStop + "BEH-A", item.StoppedBecause);
+        Assert.False(Pipeline.Retryable(item.StoppedBecause));
+        Assert.Null(rig.Claim());
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_build_whose_cards_are_still_pending_on_the_base_goes_on_to_its_test()
+    {
+        // The other side of the seam: the base did not move, so the merge look tests the pull request as before.
+        using var rig = BuiltWhilePending();
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        Assert.Equal("test", Assert.IsType<PoolClaim>(rig.Claim()).Stage);
+        Assert.Equal(WorkItemStatus.Running, ItemOf(rig, "p1").Status);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_build_of_a_card_that_was_already_built_is_a_refinement_and_is_never_superseded()
+    {
+        // A ticket refining a built card started with nothing pending, so a base without the pending line proves nothing.
+        var store = new MemoryTicketStore();
+        store.Save(PlannedSeed("p1"));
+        using var rig = new Rig(mergeJob: true, buildJob: true, tickets: store);
+        rig.SetCorpus(BuiltA);
+        rig.Pipeline!.Resume();
+        rig.Pipeline.JobTick(PipelineStage.Implement);
+        Assert.Equal(200, rig.FinishWith(Assert.IsType<PoolClaim>(rig.Claim()), new { slug = "p1", text = Built("p1") }).Status);
+        Assert.NotNull(ItemOf(rig, "p1").PullRequest);
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        Assert.Equal("test", Assert.IsType<PoolClaim>(rig.Claim()).Stage);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_superseded_check_never_stops_a_pull_request_that_merged()
+    {
+        using var rig = BuiltWhilePending();
+        rig.SetCorpus(BuiltA); // its own merge is what removed the pending line
+        rig.Merges.Answer = new PullRequestMerge { Merged = true };
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        Assert.True(ItemOf(rig, "p1").Merged);
+        Assert.Null(ItemOf(rig, "p1").StoppedBecause);
     }
 
     [Fact]
