@@ -175,10 +175,12 @@ export function triageTurn(app: string, behaviour: string, messages: TriageMessa
  * The Chat page's next reply (BEH-CHAT-1): about `app`, and the item in hand when there is one. It writes nothing.
  * With `design` the agent leads the project's first design (BEH-SPECAGENT-1).
  */
-export function chatTurn(app: string, behaviour: string | null, messages: TriageMessage[], design = false): Promise<TriageAnswer> {
+export function chatTurn(app: string, behaviour: string | null, messages: TriageMessage[], design = false, v2 = false): Promise<TriageAnswer> {
   return post<TriageAnswer>(`/api/projects/${encodeURIComponent(app)}/chat`, {
     ...(behaviour ? { behaviour } : {}),
     ...(design ? { design: true } : {}),
+    // BEH-CHATV2-5: on Chat v2 the agent saves what a topic settled without being asked.
+    ...(v2 ? { v2: true } : {}),
     messages,
   })
 }

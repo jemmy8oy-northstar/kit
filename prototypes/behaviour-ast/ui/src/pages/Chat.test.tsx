@@ -1154,6 +1154,26 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     expect(localStorage.getItem('kit.chatV2Seen')).toBeNull()
   })
 
+  it('BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no "Ask Kit to note this chat"', async () => {
+    let n = 0
+    mockApi(undefined, () => ({ ok: true, status: 200, body: ++n === 1 ? { reply: 'reply 1', remaining: 8 } : { reply: 'Saved that.', remaining: 7, action: { kind: 'note', text: 'Runs show as coloured dots.' } } }))
+    runsNow = []
+    await open(true)
+    await screen.findByText('reply 1')
+    expect(screen.queryByRole('button', { name: 'Ask Kit to note this chat' })).toBeNull()
+    await say('agreed, dots it is', 'Saved that.')
+    expect(chats().map(([, b]) => (b as { v2?: boolean }).v2)).toEqual([true, true])
+    const kit = await screen.findByText('Saved as a note on alpha: “Runs show as coloured dots.”')
+    expect(within(kit.closest('li')!).getByRole('button', { name: 'Undo' })).toBeTruthy()
+  })
+
+  it('BEH-CHATV2-5: the Chat itself never asks for auto-notes', async () => {
+    mockApi()
+    await open()
+    await say('hello', 'reply 1')
+    expect(chats()[0][1]).not.toHaveProperty('v2')
+  })
+
   it('the Chat itself still sends nothing on open', async () => {
     mockApi()
     runsNow = [run({})]
