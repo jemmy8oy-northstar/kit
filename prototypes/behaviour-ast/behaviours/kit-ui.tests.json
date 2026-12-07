@@ -887,6 +887,18 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "sends one opening turn carrying the agenda, shows only the reply, and remembers the open" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
   ],
+  "BEH-CHATV2-5": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "when he confirms what the agent states as agreed, the note is saved with no button press, in his words" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "while a topic is still open, the chat saves nothing and calls no save_note" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the saved note shows in the thread as Kit's line with its full text and an Undo button" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "Undo on that line dismisses exactly that note, Kit says \"Undone: …\", and the agent is told" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a save the server refuses shows \"That did not go through, so nothing was done\" and no note is shown as saved" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the Chat v2 page shows no \"Ask Kit to note this chat\" button, and the Chat keeps its button and sends no auto flag" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "an automatically saved note is posted to the same project notes as one saved on request, so Undo finds it the same way" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_chat_v2_turn_adds_the_auto_note_instructions_and_an_ordinary_turn_does_not" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "An_auto_note_flag_that_is_not_a_boolean_is_refused_and_reaches_no_model" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_auto_note_instructions_save_what_is_agreed_without_asking_and_save_nothing_while_a_topic_is_open" }
+  ],
   "BEH-CHAT-19": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with an item in hand, the chat-in-hand block shows its board column as text next to its id" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "each column is labelled as the board names it" },

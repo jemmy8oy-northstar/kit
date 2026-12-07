@@ -136,3 +136,8 @@
 ## Spec structure and the .kit extension (BEH-SPACE-4, bundle beh-space-4)
 - BEH-SPACE-4 is a design job parked on his answer (`needs-context`, "I build nothing" until he says). Its bundle's test plan renames every `.beh` to `.kit`, which is a build. Do not build the rename until he answers.
 - The bundle says BEH-USERS-12 lands first, but it is not finished: holiday-planning's spec is already in its own repo's `.kit/` (2026-11-13), and Kit's own move waits on kit#919. Re-check BEH-USERS-12's state before sequencing any rename.
+
+## Backend tests in the sandbox: ICU does not reach child processes (2026-12-07)
+- With ICU unpacked into `/tmp/localpkgs/root` and `LD_LIBRARY_PATH` set on the test run, the parent test host runs, but 40 tests that spawn `dotnet` children (`RunnerScriptTests`, `ClaimerSidecarTests`) fail with "Couldn't find a valid ICU package". Those helpers clear the child environment and copy only HOME, DOTNET_ROOT and the invariant flag.
+- Working run: `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 dotnet test ./backend --no-build --configuration Release` (2530 of 2532 pass; the 2 failures are `ReportConformanceTests` ICU ordering). Then `dotnet test ./backend/Balenthiran.Kit.Tests --no-build --configuration Release --filter "FullyQualifiedName~ReportConformanceTests"` without the flag: 14 pass.
+- Also needed on PATH: a `kill` shim and a `dotnet` wrapper that sets `LD_LIBRARY_PATH`, in a directory outside the repo.

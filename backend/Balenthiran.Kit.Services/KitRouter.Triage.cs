@@ -183,6 +183,19 @@ public sealed partial class KitRouter
             design = d.ValueKind == JsonValueKind.True;
         }
 
+        // BEH-CHATV2-5: "autoNote": true is Chat v2, whose agent saves what is agreed by itself. Anything but a
+        // boolean is refused, so a typo is not silently the ordinary chat.
+        var autoNote = false;
+        if (Field(b, "autoNote") is { } an && an.ValueKind != JsonValueKind.Null)
+        {
+            if (an.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                return Json(400, new ApiError { Error = "bad-request", Reason = "autoNote, when given, must be true or false" });
+            }
+
+            autoNote = an.ValueKind == JsonValueKind.True;
+        }
+
         var spec = corpora.ReadText(app);
         if (TriageContext.BuildChat(app, id, spec, corpora.Corpora()) is not { } context)
         {
@@ -190,6 +203,10 @@ public sealed partial class KitRouter
         }
 
         var instructions = design ? TriageContext.ChatInstructions + " " + TriageContext.DesignInstructions : TriageContext.ChatInstructions;
+        if (autoNote)
+        {
+            instructions += " " + TriageContext.AutoNoteInstructions;
+        }
 
         // BEH-ARCH-3: how involved the user chose to be, from the project's primary file (group members share it).
         if (DepthDirective.Instruction(DepthOf(app)) is { Length: > 0 } depth)

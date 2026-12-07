@@ -72,6 +72,18 @@ public static class TriageContext
         + "Save as you go, one topic per note, rather than everything at the end. "
         + "When all six are covered, list what was saved and ask whether anything is missing.";
 
+    /// <summary>
+    /// BEH-CHATV2-5 (kit#1003): added to <see cref="ChatInstructions"/> on Chat v2 (<c>autoNote</c>). The agent
+    /// saves what a discussion settles by itself, so the owner need not ask: it states what it takes as agreed,
+    /// and when he confirms it or moves on, it saves that as a note and says "Noting:" with it. Undo takes it back.
+    /// It overrides the offer-first rule above on this page only; the Chat is unchanged.
+    /// </summary>
+    public const string AutoNoteInstructions =
+        "Chat v2: you save notes yourself, without asking. Do not offer to save. When a topic's decisions are clear, state in one sentence what you take as agreed. "
+        + "When the owner confirms it, or moves on to another subject without objecting, call save_note with what was agreed, in their words, as one note, "
+        + "and say \"Noting:\" and the note in one sentence. A topic is still open until then: while it is still open (nothing confirmed, and no move to another subject), "
+        + "save nothing and call no save_note. Save each agreed topic once, and never save the same one again.";
+
     /// <summary>The card and its project's outline, or null when <paramref name="id"/> is not a behaviour in <paramref name="corpus"/>.</summary>
     public static string? Build(string app, string id, string corpus)
     {

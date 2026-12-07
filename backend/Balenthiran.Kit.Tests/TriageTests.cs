@@ -265,6 +265,44 @@ public class TriageTests
         Assert.Contains("one topic per note", TriageContext.DesignInstructions, StringComparison.Ordinal);
     }
 
+    // ---- Chat v2 saves what is agreed by itself (BEH-CHATV2-5) -----------------------------------
+
+    [Fact]
+    public void A_chat_v2_turn_adds_the_auto_note_instructions_and_an_ordinary_turn_does_not()
+    {
+        var model = new FakeModel("Noting it.");
+        var router = Router(model);
+        var v2 = JsonSerializer.SerializeToElement(new { autoNote = true, messages = new[] { new { from = "user", text = "agreed" } } });
+        var plain = JsonSerializer.SerializeToElement(new { messages = new[] { new { from = "user", text = "hi" } } });
+
+        Assert.Equal(200, router.Route("POST", "/api/projects/kit/chat", body: v2).Status);
+        Assert.Equal(200, router.Route("POST", "/api/projects/kit/chat", body: plain).Status);
+
+        Assert.Equal([TriageContext.ChatInstructions + " " + TriageContext.AutoNoteInstructions, TriageContext.ChatInstructions], model.Instructions);
+        Assert.All(model.Offered, Assert.True);
+    }
+
+    [Fact]
+    public void An_auto_note_flag_that_is_not_a_boolean_is_refused_and_reaches_no_model()
+    {
+        var model = new FakeModel("unreachable");
+        var body = JsonDocument.Parse("""{"autoNote":"yes","messages":[{"from":"user","text":"hi"}]}""").RootElement;
+
+        Assert.Equal(400, Router(model).Route("POST", "/api/projects/kit/chat", body: body).Status);
+        Assert.Empty(model.Calls);
+    }
+
+    [Fact]
+    public void The_auto_note_instructions_save_what_is_agreed_without_asking_and_save_nothing_while_a_topic_is_open()
+    {
+        Assert.Contains("without asking", TriageContext.AutoNoteInstructions, StringComparison.Ordinal);
+        Assert.Contains("call save_note", TriageContext.AutoNoteInstructions, StringComparison.Ordinal);
+        Assert.Contains("Noting:", TriageContext.AutoNoteInstructions, StringComparison.Ordinal);
+        // A topic is open until he confirms what was agreed or moves on; until then nothing is saved.
+        Assert.Contains("is still open", TriageContext.AutoNoteInstructions, StringComparison.Ordinal);
+        Assert.Contains("call no save_note", TriageContext.AutoNoteInstructions, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_chat_naming_an_unknown_or_malformed_item_is_refused_and_reaches_no_model()
     {

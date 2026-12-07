@@ -38,7 +38,7 @@ const details: Record<string, Behaviour[]> = {
 let notesNow: { at: string; kind: string; behaviour: string | null; resolves: null; text: string; from?: string; thread?: { kind: string; at: string | null; text: string }[] }[] = []
 
 /** Every POST the page made, as [path, body]. */
-let posts: [string, { behaviour?: string; messages?: { from: string; text: string }[]; text?: string; from?: string }][] = []
+let posts: [string, { behaviour?: string; messages?: { from: string; text: string }[]; text?: string; from?: string; autoNote?: boolean }][] = []
 // A POST to a path this matches is refused 403, as a write the server will not make.
 let refuse: RegExp | null = null
 // What GET /api/runs answers (BEH-CHATV2-2); null is refused, as for a session that may not read runs.
@@ -1160,5 +1160,96 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     await open()
     await screen.findByTestId('chat')
     expect(chats()).toEqual([])
+  })
+})
+
+describe('BEH-CHATV2-5: what a discussion decides goes back into the spec by itself, as notes he can undo', () => {
+  afterEach(() => localStorage.clear())
+  const OPENING = 'Opening: what I worked on, and what I ask.'
+  const noted = (text: string) => ({ reply: 'Noting it.', action: { kind: 'note', text } })
+
+  /** Chat v2 opens on its own agenda (the first turn); each later turn gets the next of `turns`, else a plain reply. */
+  async function openV2(...turns: { reply: string; action?: unknown }[]) {
+    let call = 0
+    mockApi(undefined, () => {
+      const i = call++
+      const t = i === 0 ? { reply: OPENING } : (turns[i - 1] ?? { reply: 'ok' })
+      return { ok: true, status: 200, body: { remaining: 8, ...t } }
+    })
+    await open(true)
+    await screen.findByText(OPENING)
+  }
+
+  it('when he confirms what the agent states as agreed, the note is saved with no button press, in his words', async () => {
+    const agreed = 'Users sign in with their git account.'
+    await openV2(noted(agreed))
+    await say('yes, that is what we agreed', 'Noting it.')
+    await waitFor(() => expect(posts.at(-1)).toEqual(['/api/projects/alpha/notes', { text: agreed, from: 'chat' }]))
+    // The Chat v2 turn says so to the agent, so it saves by itself rather than offering.
+    expect(chats().at(-1)![1].autoNote).toBe(true)
+  })
+
+  it('while a topic is still open, the chat saves nothing and calls no save_note', async () => {
+    await openV2({ reply: 'Still open: what about the git host?' })
+    await say('the git host matters', 'Still open: what about the git host?')
+    expect(chats().at(-1)![1].autoNote).toBe(true)
+    expect(posts.filter(([p]) => p.endsWith('/notes'))).toEqual([])
+    expect(screen.queryByText(/^Saved as a note/)).toBeNull()
+  })
+
+  it("the saved note shows in the thread as Kit's line with its full text and an Undo button", async () => {
+    const long = 'Users sign in with their git account, and the first sign-in creates their workspace in the project they came from, so nobody is asked for a second password before they can start working on it today.'
+    await openV2(noted(long))
+    await say('agreed', 'Noting it.')
+    const bubble = await kitLine(/^Saved as a note on alpha/)
+    expect(bubble.textContent).toBe(`Saved as a note on alpha: “${long}”`)
+    expect(bubble.closest('li')!.querySelector('button')!.textContent).toBe('Undo')
+  })
+
+  it('Undo on that line dismisses exactly that note, Kit says "Undone: …", and the agent is told', async () => {
+    const note = 'Users sign in with their git account.'
+    await openV2(noted(note), { reply: 'Taken back.' })
+    await say('agreed', 'Noting it.')
+    const bubble = await kitLine(/^Saved as a note on alpha/)
+    notesNow = [{ at: '2026-12-07 10:00Z', kind: 'note', behaviour: null, resolves: null, text: note }]
+    fireEvent.click(bubble.closest('li')!.querySelector('button')!)
+    await kitLine(/^Undone: Saved as a note on alpha/)
+    expect(posts.at(-1)).toEqual(['/api/projects/alpha/notes/dismiss', { index: 0, at: '2026-12-07 10:00Z' }])
+    await say('leave that', 'Taken back.')
+    expect(chats().at(-1)![1].messages!.at(-1)!.text).toContain(`[He undid this: [Kit saved a note: ${note}]]`)
+  })
+
+  it('a save the server refuses shows "That did not go through, so nothing was done" and no note is shown as saved', async () => {
+    await openV2(noted('Users sign in with their git account.'))
+    refuse = /\/notes$/
+    await say('agreed', 'Noting it.')
+    expect(await screen.findByText(/^That did not go through, so nothing was done/)).toBeTruthy()
+    expect(screen.queryByText(/^Saved as a note/)).toBeNull()
+  })
+
+  it('the Chat v2 page shows no "Ask Kit to note this chat" button, and the Chat keeps its button and sends no auto flag', async () => {
+    mockApi()
+    const v2 = render(
+      <MemoryRouter>
+        <Chat v2 />
+      </MemoryRouter>,
+    )
+    await screen.findByText('reply 1')
+    expect(screen.queryByRole('button', { name: 'Ask Kit to note this chat' })).toBeNull()
+    v2.unmount()
+
+    await open()
+    await say('hello', 'reply 2')
+    expect(screen.getByRole('button', { name: 'Ask Kit to note this chat' })).toBeTruthy()
+    expect(chats().at(-1)![1]).not.toHaveProperty('autoNote')
+  })
+
+  it('an automatically saved note is posted to the same project notes as one saved on request, so Undo finds it the same way', async () => {
+    const note = 'Users sign in with their git account.'
+    await openV2(noted(note))
+    await say('agreed', 'Noting it.')
+    await waitFor(() => expect(posts.at(-1)).toEqual(['/api/projects/alpha/notes', { text: note, from: 'chat' }]))
+    // The same body a request-made save sends (BEH-CHAT-6): nothing marks it as automatic.
+    expect(Object.keys(posts.at(-1)![1]).sort()).toEqual(['from', 'text'])
   })
 })

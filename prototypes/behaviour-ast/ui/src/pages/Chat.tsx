@@ -399,7 +399,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     setError(null)
     // The project is fixed while a reply is awaited: the project picker is disabled.
     try {
-      const answer = await chatTurn(about, item?.b.id ?? null, toMessages(after.slice(forgotten)), (to ?? project) === (designed ?? designing))
+      const answer = await chatTurn(about, item?.b.id ?? null, toMessages(after.slice(forgotten)), (to ?? project) === (designed ?? designing), v2)
       // The chat takes turns, so a reply that only acted still has a line of its own. Appended, not set:
       // anything Kit said while the reply was on its way stays.
       setLines((ls) => [
@@ -576,16 +576,20 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
         <p className="chat-foot muted">
           Name another project in a message to talk about it instead.
           {remaining !== null && ` ${remaining} replies left today.`}{' '}
-          {/* His 19:04Z note: Kit decides what is worth noting; this only asks it to. */}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => void send(`Please add what we have agreed in this chat as a note on ${label(project)}.`)}
-            disabled={busy || !lines.some((l) => l.from === 'user' && !l.local)}
-          >
-            Ask Kit to note this chat
-          </Button>{' '}
+          {/* His 19:04Z note: Kit decides what is worth noting; this only asks it to. BEH-CHATV2-5: Chat v2 saves by itself, so it has none. */}
+          {!v2 && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => void send(`Please add what we have agreed in this chat as a note on ${label(project)}.`)}
+                disabled={busy || !lines.some((l) => l.from === 'user' && !l.local)}
+              >
+                Ask Kit to note this chat
+              </Button>{' '}
+            </>
+          )}
           {canForget && (
             <Button type="button" size="sm" variant="ghost" onClick={forget} disabled={busy}>
               Forget the chat before {label(project)}

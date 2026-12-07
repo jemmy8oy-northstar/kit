@@ -3575,12 +3575,14 @@ behaviour BEH-CHATV2-5 "What a discussion decides goes back into the spec by its
   source defined kit#1003
   review unreviewed
   priority 2
-  pending
   actor engineer
   when opens page:KitChat
   then sees region:KitMain
   contract "Not trying to navigate the codebase whilst discussion happens with the chat but can talk about design, concepts, user experience etc in realtime and have these discussions get folded back into doscumentatuon/ spec and turn into background work"
   contract my assumption: when a topic closes, the agent saves what was agreed as a note on the project (save_note, BEH-CHAT-6) without being asked, and Kit's line shows it with an Undo; v1's "Ask Kit to note this chat" button is not needed on v2
+  contract my assumption: this does not change BEH-CHAT-6; v1 Chat still saves only when he asks, and saving by itself applies to Chat v2 alone
+  contract my assumption: a topic closes when the agent states what was agreed and he confirms it or moves to another subject without objecting; the agent says "Noting: …" as it saves, so a close he did not mean is one Undo away
+  contract built: a Chat v2 turn sends "autoNote": true, and the server then tells the agent to state what it takes as agreed and, once he confirms it or moves on, to save it with save_note in his words and say "Noting:". While a topic is open it saves nothing. The save is the same note write as BEH-CHAT-6, so Kit's line, its full text, its Undo and a refused save ("That did not go through, so nothing was done") are as there. Chat v2 has no "Ask Kit to note this chat" button; the Chat is unchanged
 
 behaviour BEH-CHATV2-6 "A long discussion never outgrows the model: older turns are folded into a summary, and detail is read only when needed"
   in FEAT-CHAT-V2
