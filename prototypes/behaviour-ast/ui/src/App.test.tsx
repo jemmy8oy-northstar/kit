@@ -503,3 +503,51 @@ describe('BEH-NAV-1: Kit opens on the projects page', () => {
     expect(window.location.pathname).toBe('/board')
   })
 })
+
+describe('BEH-NAV-6: the project name shares the tab row line, and the top bar stays global', () => {
+  it('the top bar still holds only the Inbox and the menu, and no global page moves into the project header line (BEH-NAV-6)', async () => {
+    window.history.pushState({}, '', '/projects/snip-it/inbox')
+    stubKitServer()
+    render(<App />)
+    const bar = await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual(['Inbox'])
+    expect(within(bar).getByRole('button', { name: 'Menu' })).toBeInTheDocument()
+    const head = (await screen.findByRole('navigation', { name: 'This project' })).closest('.project-head') as HTMLElement
+    expect(head).not.toBeNull()
+    // The header line holds the project's own tabs; the global Settings is not one of them, the project's is.
+    for (const name of ['Epics', 'Projects']) expect(within(head).queryByRole('link', { name })).toBeNull()
+    expect(within(head).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/projects/snip-it/settings')
+    expect(within(head).getByRole('link', { name: 'Tickets' })).toHaveAttribute('href', '/projects/snip-it/tickets')
+    expect(within(head).getByText('snip-it', { selector: '.project-name' })).toBeInTheDocument()
+  })
+})
+
+describe("BEH-NAV-7: a project's Tickets tab opens that project's tickets under its tab row", () => {
+  it('the Tickets tab is marked on its page, and the page holds the project tickets (BEH-NAV-7)', async () => {
+    window.history.pushState({}, '', '/projects/snip-it/tickets')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const notes = noNotes(url, init)
+        if (notes) return notes
+        const body = url.endsWith('/api/session')
+          ? { required: false, signedIn: true }
+          : url.endsWith('/api/projects')
+            ? projectsFixture
+            : url.endsWith('/api/projects/snip-it')
+              ? snipIt
+              : url.endsWith('/api/projects/snip-it/tickets')
+                ? { on: true, tickets: [{ slug: 'snip-one', title: 'Snip one', state: 'ready', priority: 1, cards: [], pullRequest: null, blockedBecause: null, comments: [] }] }
+                : null
+        return body
+          ? { ok: true, status: 200, statusText: 'OK', json: async () => body }
+          : { ok: false, status: 404, statusText: 'Not Found', json: async () => ({ error: 'no-such-route' }) }
+      }),
+    )
+    render(<App />)
+    const tabs = await screen.findByRole('navigation', { name: 'This project' })
+    expect(within(tabs).getByRole('link', { name: 'Tickets' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByText('Snip one')).toBeInTheDocument()
+    expect(document.querySelector('main')!.querySelectorAll('h2, h3')).toHaveLength(0)
+  })
+})

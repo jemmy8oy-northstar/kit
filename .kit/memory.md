@@ -111,6 +111,10 @@
 - Approve and Skip take the item off the block (BEH-CHAT-3), so the approved item's new column is not shown there. Undo brings it back with its earlier label.
 - The UI lives at `prototypes/behaviour-ast/ui/`, not `ui/`. Its job: `npm ci && npm run lint && npm run build && npm test`.
 
+## Project header and tickets tab (BEH-NAV-6/7/8, bundle project-tabs-and-projects-list)
+- `ProjectNav` renders the name and the tabs as `.project-head`; the project page passes `heading` so the name is its h1. On a phone (`matchMedia('(max-width: 40rem)')`) the tabs become one "Project menu" button. jsdom has no matchMedia, so tests stub it.
+- The project's Tickets tab is `/projects/:app/tickets` with `<Tickets apps={[app]} tab />`. `tab` makes its headings h4; the board's Tickets section keeps h2/h3 because `Board.test.tsx` counts them.
+- The projects list gets each project's goal from `filesOf` + `goalOf` per row (one read per project), so a row that cannot be read shows no goal instead of failing the list.
 ## Top bar menu (BEH-NAV-4/5, bundle top-bar-inbox-and-menu)
 - The top bar is the Inbox and a Menu button (`ui/src/components/TopMenu.tsx`). The list is `ul[aria-label="Global pages"]` and exists only while open, so a test that reads Epics, All Tickets, Projects, Settings, Chat or Notifications must click Menu first. `openMenu()` helpers sit at the foot of App.test.tsx, FeatureGate.test.tsx and Board.test.tsx.
 - `layout.test.ts` reads the first `.top-menu {` rule in index.css, so the dropdown rule must stay before the phone override, which is its own `@media (max-width: 40rem)` block after it.

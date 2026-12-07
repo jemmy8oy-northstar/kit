@@ -556,3 +556,73 @@ describe('BEH-NARR-1: the projects page leads each project with what it is worki
     expect(screen.queryByText(/Working towards/)).not.toBeInTheDocument()
   })
 })
+
+/** Answers the project list and each project's own read; any other path is refused, as the server would. */
+function stubRoutes(rows: unknown[], details: Record<string, unknown>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => {
+      const one = /^\/api\/projects\/([^/]+)$/.exec(path)
+      const body = path === '/api/projects' ? { projects: rows } : one ? details[decodeURIComponent(one[1])] : undefined
+      return body
+        ? { ok: true, status: 200, statusText: 'OK', json: async () => body }
+        : { ok: false, status: 404, statusText: 'Not Found', json: async () => ({ error: 'no-such-route' }) }
+    }),
+  )
+}
+
+/** The snip-it corpus with one open goal epic: the first of its behaviours is built, the rest are pending. */
+function snipWithGoal() {
+  return {
+    ...snipIt,
+    epics: [{ id: 'EPIC-GO', title: 'Ship the editor', at: 'x:1' }],
+    features: [{ id: 'FEAT-GO', title: 'Editor', in: [], at: 'x:1', epics: ['EPIC-GO'] }],
+    behaviours: snipIt.behaviours.map((b, i) => ({ ...b, in: ['FEAT-GO'], pending: i > 0 })),
+  }
+}
+
+describe('BEH-NAV-8: the projects list shows each project as a compact row', () => {
+  it('each project is one row holding its name first, with its goal line beside it, and no card markup (BEH-NAV-8)', async () => {
+    stubRoutes(projectsFixture.projects, { 'snip-it': snipWithGoal() })
+    renderProjects()
+
+    const list = await screen.findByRole('list', { name: 'Project list' })
+    const row = within(list).getByRole('link', { name: 'snip-it' }).closest('li') as HTMLElement
+    expect(row).toHaveClass('project-row')
+    expect(within(list).getAllByRole('listitem')).toHaveLength(projectsFixture.projects.length)
+    expect(row.querySelector('.card, [class*="card" i]')).toBeNull()
+    const line = row.querySelector('.project-line') as HTMLElement
+    expect(line.firstElementChild!.tagName).toBe('H2')
+    expect(line.firstElementChild!.querySelector('a')).toHaveTextContent('snip-it')
+    expect(await within(line).findByRole('link', { name: 'Ship the editor' })).toBeInTheDocument()
+  })
+
+  it('typing in the filter narrows the rows by project name, ignoring case; clearing it restores every row; a name that matches nothing says so (BEH-NAV-8)', async () => {
+    stubRoutes(projectsFixture.projects, {})
+    renderProjects()
+
+    const list = await screen.findByRole('list', { name: 'Project list' })
+    const filter = screen.getByRole('textbox', { name: 'Filter projects' })
+    fireEvent.change(filter, { target: { value: 'SNIP' } })
+    const shown = within(list).getAllByRole('listitem')
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toHaveTextContent('snip-it')
+
+    fireEvent.change(filter, { target: { value: '' } })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(projectsFixture.projects.length)
+
+    fireEvent.change(filter, { target: { value: 'zzz-no-such' } })
+    expect(within(list).queryAllByRole('listitem')).toHaveLength(0)
+    expect(screen.getByText(/No project is called/)).toHaveTextContent('zzz-no-such')
+  })
+
+  it("BEH-NAV-8: the opening page's projects content still shows each project's goal (BEH-NARR-1), unchanged by the row layout", async () => {
+    stubRoutes(projectsFixture.projects, { 'snip-it': snipWithGoal() })
+    renderProjects()
+
+    const list = await screen.findByRole('list', { name: 'Project list' })
+    const line = (within(list).getByRole('link', { name: 'snip-it' }).closest('li') as HTMLElement).querySelector('.project-line') as HTMLElement
+    expect(await within(line).findByRole('link', { name: 'Ship the editor' })).toHaveAttribute('href', '/projects/snip-it/epics/EPIC-GO')
+    expect(within(line).getByText(/Working towards:/)).toBeInTheDocument()
+  })
+})

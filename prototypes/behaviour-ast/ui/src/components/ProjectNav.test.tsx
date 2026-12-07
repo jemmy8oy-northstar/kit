@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import ProjectNav from './ProjectNav'
 import { FlagsContext, type Flags } from './flags'
@@ -96,7 +96,7 @@ describe('BEH-NAV-4: the project tab row keeps its tabs and their order when the
     const { container } = renderNav('/projects/snip-it/inbox', operator)
     const tabs = within(container.querySelector('nav')!).getAllByRole('link')
     expect(tabs.map((a) => a.textContent)).toEqual([
-      'Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Runs', 'Health', 'Notes', 'Schedule', 'Integrations', 'Settings',
+      'Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Tickets', 'Runs', 'Health', 'Notes', 'Schedule', 'Integrations', 'Settings',
     ])
     expect(within(container).getByRole('link', { name: 'Inbox' })).toHaveAttribute('aria-current', 'page')
     expect(within(container).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
@@ -106,7 +106,60 @@ describe('BEH-NAV-4: the project tab row keeps its tabs and their order when the
     const member: SessionState = { required: true, signedIn: true, accounts: true, user: 'b' }
     const { container } = renderNav('/projects/snip-it', member)
     const names = within(container.querySelector('nav')!).getAllByRole('link').map((a) => a.textContent)
-    expect(names).toEqual(['Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Health', 'Notes', 'Schedule', 'Integrations', 'Settings'])
+    expect(names).toEqual(['Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Tickets', 'Health', 'Notes', 'Schedule', 'Integrations', 'Settings'])
     expect(within(container).queryByRole('link', { name: 'Runs' })).toBeNull()
+  })
+})
+
+describe('BEH-NAV-6: the project name sits on the same line as its tabs', () => {
+  beforeEach(() => {
+    vi.mocked(fetchTickets).mockResolvedValue(list([]))
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }))
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('at desktop width the project name and the tab row render on one header line, the name at the left of the tabs (BEH-NAV-6)', () => {
+    const { container } = renderNav('/projects/snip-it', null)
+    const head = container.querySelector('.project-head')
+    expect(head, 'no header line for the project').not.toBeNull()
+    const name = head!.querySelector('.project-name')
+    const tabs = head!.querySelector('nav')
+    expect(name).toHaveTextContent('snip-it')
+    expect(tabs).not.toBeNull()
+    // The name comes first on the line, and the tab row follows it.
+    expect(name!.compareDocumentPosition(tabs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(name!.nextElementSibling).toBe(tabs)
+  })
+
+  it('at phone width the tabs are replaced by one menu button beside the name; opening it lists the same tabs as BEH-NAV-4, and the active tab is marked in it (BEH-NAV-6)', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 40rem)', media: q, addEventListener() {}, removeEventListener() {} }))
+    const operator: SessionState = { required: true, signedIn: true, accounts: true, user: 'a', operator: true }
+    const { container } = renderNav('/projects/snip-it/inbox', operator)
+    const head = container.querySelector('.project-head') as HTMLElement
+    expect(within(head).queryByRole('navigation', { name: 'This project' })).toBeNull()
+    const menu = within(head).getByRole('button', { name: 'Project menu' })
+    expect(head.querySelector('.project-name')!.nextElementSibling).toBe(head.querySelector('.project-menu'))
+
+    fireEvent.click(menu)
+    const listed = within(head).getByRole('navigation', { name: 'This project' })
+    expect(within(listed).getAllByRole('link').map((a) => a.textContent)).toEqual([
+      'Overview', 'Features', 'Questions', 'Chat', 'Inbox', 'Board', 'Tickets', 'Runs', 'Health', 'Notes', 'Schedule', 'Integrations', 'Settings',
+    ])
+    expect(within(listed).getByRole('link', { name: 'Inbox' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('BEH-NAV-7: the project tab row has a Tickets tab', () => {
+  beforeEach(() => {
+    vi.mocked(fetchTickets).mockResolvedValue(list([]))
+  })
+
+  it('links the Tickets tab to the project, and marks it when the tickets page is open (BEH-NAV-7)', () => {
+    const { container } = renderNav('/projects/snip-it/tickets', null)
+    const tab = within(container.querySelector('nav')!).getByRole('link', { name: 'Tickets' })
+    expect(tab).toHaveAttribute('href', '/projects/snip-it/tickets')
+    expect(tab).toHaveAttribute('aria-current', 'page')
   })
 })
