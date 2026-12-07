@@ -893,6 +893,11 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-4: a note answered in the background since he last talked opens the chat, with nothing else new" },
     { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_v2_instructions_explore_an_unprepared_topic_and_start_background_work_without_blocking" }
   ],
+  "BEH-CHATV2-6": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a long v2 chat folds what no longer fits into one turn of his, carrying its agenda and its notes" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a fold that cannot hold every note keeps the newest, within the server's limit" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first" }
+  ],
   "BEH-CHATV2-5": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "when he confirms what the agent states as agreed, the note is saved with no button press, in his words" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "while a topic is still open, the chat saves nothing and calls no save_note" },
