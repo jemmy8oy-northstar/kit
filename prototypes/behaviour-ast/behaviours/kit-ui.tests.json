@@ -887,6 +887,12 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "sends one opening turn carrying the agenda, shows only the reply, and remembers the open" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
   ],
+  "BEH-CHATV2-4": [
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists notes whose newest answer came since he last talked, newest first, and leaves the rest out" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "cuts a long note to AGENDA_NOTE_CHARS and names the answers in the opening, so show_note can fetch them" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-4: a note answered in the background since he last talked opens the chat, with nothing else new" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_v2_instructions_explore_an_unprepared_topic_and_start_background_work_without_blocking" }
+  ],
   "BEH-CHATV2-5": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no \"Ask Kit to note this chat\"" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: the Chat itself never asks for auto-notes" },
