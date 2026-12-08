@@ -593,6 +593,90 @@ pre {
   overflow-y: hidden;
 }
 
+/*
+ * BEH-NAV-6: the project's name sits at the left of its tab row, on one line with it. The name keeps its width and
+ * the row takes the rest; on a phone the row is replaced by one menu button beside the name.
+ */
+.project-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.project-head > .project-name {
+  flex: none;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.project-head > .project-nav {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.project-menu {
+  position: relative;
+  flex: none;
+}
+
+.project-menu > .project-nav {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  flex-direction: column;
+  gap: 0;
+  min-width: 12rem;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 6px);
+}
+
+/* BEH-NAV-8: the projects list, one compact row per project: its name, its goal beside it, then its counts. */
+.project-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.project-row {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.project-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* The name is a heading for its row's reader, but on the line it is a name: the size of its text, not a section. */
+.project-line > h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.project-line > p {
+  margin: 0;
+}
+
+.project-filter {
+  width: 100%;
+  max-width: 24rem;
+  margin-bottom: var(--space-4);
+}
+
 .tabs [role='tab'][aria-selected='true'],
 .tabs a[aria-current='page'] {
   color: var(--color-text);

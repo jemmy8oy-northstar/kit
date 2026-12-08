@@ -84,8 +84,8 @@ function Detail({ project }: { project: ProjectDetail }) {
 
   return (
     <>
-      <h1>{project.app}</h1>
-      <ProjectNav app={project.app} open={open} />
+      {/* BEH-NAV-6: the project's name is the page heading, on the same line as its tabs. */}
+      <ProjectNav app={project.app} open={open} heading />
       <p className="muted">{project.corpus}</p>
       <WorkingTowards files={[project]} />
       <ProjectTimeline app={project.app} />
@@ -449,8 +449,8 @@ function OneProject({ name, files }: { name: string; files: ProjectDetail[] }) {
 
   return (
     <>
-      <h1>{name}</h1>
-      <ProjectNav app={name} open={open} />
+      {/* BEH-NAV-6: the project's name is the page heading, on the same line as its tabs. */}
+      <ProjectNav app={name} open={open} heading />
       <WorkingTowards files={files} />
       <ProjectTimeline app={name} />
       <div className="badges">

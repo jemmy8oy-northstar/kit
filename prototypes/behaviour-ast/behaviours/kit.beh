@@ -546,19 +546,6 @@ behaviour BEH-AUTH-1 "A new user must sign in with git before any project page o
 # A backlog item is not re-triaged, and a review goes to the model its flag
 # asks for. Both are cost decisions, so each is named here, not left to code.
 
-behaviour BEH-ROUTE-1 "A backlog item is found by a cheap check, and triage skips it"
-  priority 5
-  actor engineer
-  given item:Backlog
-  when runs command:KitTriage
-  then reports triage:Skipped
-  review unreviewed
-  pending
-  needs-context "Two readings are already true: a scheduled card starts at spec with no triage (BEH-ROUTE-2), and a ticket is never triaged again, since triage reads notes, not tickets. The only saving left is to shelve a note as 'just for the backlog' before any model reads it, which means a guess from its words and could shelve a note you meant now. Default on 2026-12-08: I retire this card as covered by BEH-ROUTE-2 and build nothing."
-  contract my assumption: the check reads the item's own card and its backlog state only, with no model call, so finding it costs nothing
-  contract my assumption: an item not yet in the backlog still goes through triage in full
-  contract my assumption: triage stays on the hook, a note or a chat message, as he asked (kit.notes.md#2026-11-08 22:06Z); the check only decides whether a backlog item skips it
-
 behaviour BEH-ROUTE-2 "The pipeline wakes for a backlog item that the opus agent marks ready to schedule"
   priority 5
   actor engineer
@@ -568,6 +555,7 @@ behaviour BEH-ROUTE-2 "The pipeline wakes for a backlog item that the opus agent
   review unreviewed
   contract my assumption: the opus agent's mark is written into the corpus, so the wake reads the corpus and not chat
   contract my assumption: a backlog item marked as depending on tickets that are not all met (BEH-TICKET-13) does not wake the pipeline; it wakes once they are met and the opus agent marks it ready to schedule
+  contract decided 2026-12-08 (kit#967, his question unanswered, so its default stands): BEH-ROUTE-1, "a backlog item is found by a cheap check, and triage skips it", is retired as covered by this card. A scheduled card starts at spec with no triage, and a ticket is never triaged again; shelving a note before any model reads it would be a guess from its words, so nothing is built for it
   contract his note (kit.notes.md#2026-11-08 22:06Z): "actioning will take place based off priority not based off a hook". My assumption: once the pipeline is woken for a scheduled backlog item, the stages after triage take the waiting ticket with the highest priority, not whichever note hooked in last, so existing tickets are actioned as well as new ones
 
 behaviour BEH-ROUTE-3 "A review goes to the model its uncertainty flag's level asks for, so a low flag never takes opus"
@@ -754,6 +742,40 @@ behaviour BEH-TICKET-13 "A ticket that depends on tickets not yet met is not pic
   contract my assumption: once the last dependency is met, the dependent ticket is eligible at its own priority with no note needed, and its wake follows BEH-ROUTE-2
   contract my assumption: a dependency on a blocked ticket is unmet, so the dependent ticket waits behind it, and the blocked ticket's own default (BEH-TICKET-10) still applies to the blocked ticket only
   contract my assumption: a dependent ticket is not blocked by its dependencies; it is shown as waiting, not as holding a question for him
+
+behaviour BEH-NAV-6 "A project's name sits on the same line as its tabs, and on a phone the tabs fold into a menu"
+  source defined kit.notes.md#2026-12-01-2304Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: when a project is open, its name is at the left of the tab row, on the same line as the tabs, so the page has one header line (kit.notes.md#2026-12-01-2304Z)
+  contract my assumption: on a phone the tabs fold into one menu button beside the project's name, opened to list the same tabs as BEH-NAV-4; the active tab stays marked in the menu
+  contract my assumption: this replaces the tab row placement in BEH-NAV-4 for a project only; the top bar is BEH-NAV-4's and is not changed here
+
+behaviour BEH-NAV-7 "A project has a Tickets tab that lists that project's tickets"
+  source defined kit.notes.md#2026-12-01-2308Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the project's tab row (BEH-NAV-6) has a Tickets tab, which lists only the tickets whose spec sits in that project (kit.notes.md#2026-12-01-2308Z)
+  contract my assumption: the list is ordered as the ticket board orders tickets, blocked first then by priority (BEH-UI-6), so the two views never disagree
+  contract my assumption: the all-projects Tickets page in the top menu (BEH-NAV-4) is unchanged
+  contract built (ui/src/components/ProjectNav.tsx, ui/src/components/Tickets.tsx, ui/src/tickets.ts, ui/src/App.tsx): the project's Tickets tab orders its tickets with ticketColumns, as the ticket board does, so it follows BEH-UI-6's review; this card's "blocked first then by priority" is not what is built, since BEH-UI-6 as built sorts by priority first and blocked first within one priority, and the tab takes whichever order his review of BEH-UI-6 approves
+
+behaviour BEH-NAV-8 "The projects list shows each project as a compact row, so one is found by name at a glance"
+  source defined kit.notes.md#2026-12-01-2307Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: each project on the projects list is one compact row, its name first, with its goal line (BEH-NARR-1) beside it, not a tall card (kit.notes.md#2026-12-01-2307Z)
+  contract my assumption: the list has a filter box that narrows the rows by project name as he types; he is not asked for this, it is the obvious way to find one project quickly
+  contract my assumption: the opening page's projects content (BEH-NAV-1, BEH-NARR-1 and the opening-page-working-towards ticket) keeps what it shows; this card changes only how each project is laid out
 
 behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a row of tabs under each project for its own views"
   source defined kit.notes.md#2026-11-25-1916
