@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@jemmy8oy-northstar/design-system'
 import { chatTurn, dismissNote, fetchNotes, fetchRuns, fetchTriage, leaveNote, setReview } from '../api/client'
-import { agendaOf, isEmpty, markAgendaSeen, openingLine, openingTell, readAgendaSeen } from '../agenda'
+import { agendaOf, isEmpty, markAgendaSeen, nextLine, openingLine, openingTell, readAgendaSeen } from '../agenda'
 import type { ReviewState, TriageAction, TriageStatus } from '../api/types'
 import { MAX_TEXT, named, splitIds, toMessages, untold, type Line } from '../chat'
 import { useResource } from '../hooks/useResource'
@@ -129,6 +129,18 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       if (focusKey === openedOn.current) return
       openedOn.current = null
     }
+    // Chat v2 (his kit#1003 13:40Z note): Kit brings the next item up in its own words, so the chat keeps
+    // guiding him; the card is only for when he asks to see it again.
+    if (v2) {
+      const key = keyOf(focus)
+      const left = waiting.filter((c) => projectOfApp(c.app) === projectOfApp(focus.app)).length
+      setLines((ls) => {
+        const last = [...ls].reverse().find((l) => (l.from === 'kit' && l.brings) || l.from === 'item')
+        const same = last?.from === 'kit' ? last.brings === key : last?.from === 'item' && `${last.app}/${last.id}` === key
+        return same ? ls : [...ls, { from: 'kit', text: nextLine(focus.b, askOf(focus), left), tell: inViewTell(focus), brings: key }]
+      })
+      return
+    }
     setLines((ls) => {
       const last = [...ls].reverse().find((l) => l.from === 'item')
       return last?.from === 'item' && last.app === focus.app && last.id === focus.b.id ? ls : [...ls, itemLine(focus)]
@@ -220,8 +232,11 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     const next = rest.find((c) => projectOfApp(c.app) === projectOfApp(card.app)) ?? null
     const other = next ? null : (rest[0] ?? null)
     const here = label(projectOfApp(card.app))
+    // In Chat v2 Kit's next line brings the next item up and asks it, so this one only says what was done.
     const then = next
-      ? `Reply to answer the next item, or we can define new spec or discuss ${here}.`
+      ? v2
+        ? ''
+        : `Reply to answer the next item, or we can define new spec or discuss ${here}.`
       : other
         ? `Nothing else is waiting in ${here}. The next waiting item is in ${label(projectOfApp(other.app))}, below. Or we can define new spec or discuss ${here}.`
         : `That was the last item waiting on you. We can define new spec or discuss ${here}.`
@@ -230,7 +245,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       await undo?.()
       mark(card, false)
     }
-    setLines((ls) => [...ls, { from: 'kit', text: `${ACTED[how].said} “${card.b.title}”${words ? `: “${words}”` : ''}. ${then}`, tell: `[He ${ACTED[how].told} ${card.b.id}]`, undo: back }])
+    setLines((ls) => [...ls, { from: 'kit', text: `${ACTED[how].said} “${card.b.title}”${words ? `: “${words}”` : ''}.${then ? ` ${then}` : ''}`, tell: `[He ${ACTED[how].told} ${card.b.id}]`, undo: back }])
   }
 
   /** Marks an item off this chat, or brings it back after an undo. */

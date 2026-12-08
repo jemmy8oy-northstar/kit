@@ -15,7 +15,8 @@ export type Line =
   | { from: 'switch'; app: string; named?: boolean }
   | { from: 'item'; app: string; id: string; title: string; ask: string | null; tell: string }
   // `opens` (BEH-CHATV2-3): Chat v2's opening line, written from Kit's agenda; a long chat's fold keeps it.
-  | { from: 'kit'; text: string; tell: string; undo?: () => Promise<unknown>; undone?: boolean; opens?: boolean }
+  // `brings` (his kit#1003 13:40Z note): in Chat v2, the `app/id` key of the item this line brings up in Kit's words.
+  | { from: 'kit'; text: string; tell: string; undo?: () => Promise<unknown>; undone?: boolean; opens?: boolean; brings?: string }
   // BEH-CHAT-12: a note put into the thread on request, with its text, answer and origin; read-only, so no undo.
   | { from: 'note'; app: string; note: Note; tell: string }
 
