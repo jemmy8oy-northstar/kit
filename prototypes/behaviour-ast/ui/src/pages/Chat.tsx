@@ -175,7 +175,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     }
     const top = queue.find((c) => projectOfApp(c.app) === p)
     const text = openingLine(label(p), agenda, top ? askOf(top) : null)
-    const inView = top ? [itemLine(top).tell] : []
+    const inView = top ? [inViewTell(top)] : []
     setLines((ls) => [...ls, { from: 'kit', text, tell: [openingTell(p, text, since), ...inView].join('\n'), opens: true }])
     markAgendaSeen(p, at)
   }
@@ -644,10 +644,14 @@ async function dismissAnswer(app: string, id: string | null, text: string): Prom
 const MAX_TOLD = 500
 
 /** The item in the thread, with what the agent is told of it (his 19:04Z note). */
-function itemLine(card: InboxCard): Line {
+/** What the agent is told about the item in hand. */
+function inViewTell(card: InboxCard): string {
   const ask = askOf(card)
-  const tell = `[In view now: ${card.b.id} "${card.b.title}"${ask ? `, asking: ${ask.slice(0, MAX_TOLD)}` : ''}]`
-  return { from: 'item', app: card.app, id: card.b.id, title: card.b.title, ask, tell }
+  return `[In view now: ${card.b.id} "${card.b.title}"${ask ? `, asking: ${ask.slice(0, MAX_TOLD)}` : ''}]`
+}
+
+function itemLine(card: InboxCard): Line {
+  return { from: 'item', app: card.app, id: card.b.id, title: card.b.title, ask: askOf(card), tell: inViewTell(card) }
 }
 
 /** His 19:28Z note: what Kit is, and that the chat changes nothing itself. */
