@@ -873,24 +873,28 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "splits text around the known ids only" }
   ],
   "BEH-CHATV2-1": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on Kit's own line, written from the agenda with no model call, linking the item instead of showing its card" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on Kit's own short line with no model call and no count, offering how to take what is waiting" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the Chat itself still sends nothing on open" }
   ],
   "BEH-CHATV2-2": [
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "keeps each work item's newest ended run in the project since he last talked, newest first" },
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "takes every ended run when he has never opened it, and lists waiting items in order" },
-    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists at most AGENDA_MAX worked items and counts the rest, so the opening stays small" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "names at most three worked items and never counts them; the agent is told the agenda in full" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on what is waiting alone when runs cannot be read" }
   ],
   "BEH-CHATV2-3": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on Kit's own line, written from the agenda with no model call, linking the item instead of showing its card" },
-    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "tells the agent the line it opened with, so it carries on rather than opening again" },
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "tells the agent the opening line and the item in hand with his first message, which answers that item" },
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "moving off the item it opened on, Kit brings the next one up in its own words, not as a card" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on Kit's own short line with no model call and no count, offering how to take what is waiting" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "tells the agent the line it opened with and the agenda behind it, so it carries on rather than opening again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "tells the agent the opening line and the agenda with his first message, which is about no item until he picks one" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "\"Something else\" asks what is on his mind and puts no item in hand" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a quick run-through asks each quick item in its own words alone, with its answers to tap" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "talking through puts the item to the agent, whose reply offers its suggested answers" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a talk-through that fails is not retried by itself, and Kit offers to try again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "moving off an item, Kit brings the next one up in its own words, not as a card" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the card still shows when he asks to see the item again" },
-    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "names the item, what it asks and how many are left, and offers the ways to answer" },
-    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "says when it is the last one, and ends the title cleanly when nothing is asked" },
-    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "opens as a teammate with no model call: the first question with what it asks, then what to discuss next" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "is what the item asks, and nothing else" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "asks whether to keep a proposal that asks nothing in words" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "opens in a line with no model call and no count, asking how he wants to take what is waiting" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
   ],
   "BEH-CHATV2-4": [
