@@ -546,19 +546,6 @@ behaviour BEH-AUTH-1 "A new user must sign in with git before any project page o
 # A backlog item is not re-triaged, and a review goes to the model its flag
 # asks for. Both are cost decisions, so each is named here, not left to code.
 
-behaviour BEH-ROUTE-1 "A backlog item is found by a cheap check, and triage skips it"
-  priority 5
-  actor engineer
-  given item:Backlog
-  when runs command:KitTriage
-  then reports triage:Skipped
-  review unreviewed
-  pending
-  needs-context "Two readings are already true: a scheduled card starts at spec with no triage (BEH-ROUTE-2), and a ticket is never triaged again, since triage reads notes, not tickets. The only saving left is to shelve a note as 'just for the backlog' before any model reads it, which means a guess from its words and could shelve a note you meant now. Default on 2026-12-08: I retire this card as covered by BEH-ROUTE-2 and build nothing."
-  contract my assumption: the check reads the item's own card and its backlog state only, with no model call, so finding it costs nothing
-  contract my assumption: an item not yet in the backlog still goes through triage in full
-  contract my assumption: triage stays on the hook, a note or a chat message, as he asked (kit.notes.md#2026-11-08 22:06Z); the check only decides whether a backlog item skips it
-
 behaviour BEH-ROUTE-2 "The pipeline wakes for a backlog item that the opus agent marks ready to schedule"
   priority 5
   actor engineer
@@ -568,6 +555,7 @@ behaviour BEH-ROUTE-2 "The pipeline wakes for a backlog item that the opus agent
   review unreviewed
   contract my assumption: the opus agent's mark is written into the corpus, so the wake reads the corpus and not chat
   contract my assumption: a backlog item marked as depending on tickets that are not all met (BEH-TICKET-13) does not wake the pipeline; it wakes once they are met and the opus agent marks it ready to schedule
+  contract decided 2026-12-08 (kit#967, his question unanswered, so its default stands): BEH-ROUTE-1, "a backlog item is found by a cheap check, and triage skips it", is retired as covered by this card. A scheduled card starts at spec with no triage, and a ticket is never triaged again; shelving a note before any model reads it would be a guess from its words, so nothing is built for it
   contract his note (kit.notes.md#2026-11-08 22:06Z): "actioning will take place based off priority not based off a hook". My assumption: once the pipeline is woken for a scheduled backlog item, the stages after triage take the waiting ticket with the highest priority, not whichever note hooked in last, so existing tickets are actioned as well as new ones
 
 behaviour BEH-ROUTE-3 "A review goes to the model its uncertainty flag's level asks for, so a low flag never takes opus"
@@ -758,7 +746,6 @@ behaviour BEH-TICKET-13 "A ticket that depends on tickets not yet met is not pic
 behaviour BEH-NAV-6 "A project's name sits on the same line as its tabs, and on a phone the tabs fold into a menu"
   source defined kit.notes.md#2026-12-01-2304Z
   review unreviewed
-  pending
   priority 2
   actor engineer
   when opens page:KitBoard
@@ -770,7 +757,6 @@ behaviour BEH-NAV-6 "A project's name sits on the same line as its tabs, and on 
 behaviour BEH-NAV-7 "A project has a Tickets tab that lists that project's tickets"
   source defined kit.notes.md#2026-12-01-2308Z
   review unreviewed
-  pending
   priority 2
   actor engineer
   when opens page:KitBoard
@@ -783,7 +769,6 @@ behaviour BEH-NAV-7 "A project has a Tickets tab that lists that project's ticke
 behaviour BEH-NAV-8 "The projects list shows each project as a compact row, so one is found by name at a glance"
   source defined kit.notes.md#2026-12-01-2307Z
   review unreviewed
-  pending
   priority 2
   actor engineer
   when opens page:KitBoard

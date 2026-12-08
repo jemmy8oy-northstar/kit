@@ -1831,8 +1831,6 @@ behaviour BEH-ORCH-16 "A ticket is not a spec card: the first agent turns new in
   source defined kit.notes.md#2026-11-15-1520
   review approved
   priority 1
-  pending
-  needs-context "Last step of the ticket board: Kit's open cards were most likely never turned into tickets, because it already had some. Shall I turn every open card without a ticket into one, then hide the spec columns? New tickets may start pipeline runs. If you're silent by 2026-12-08, I leave the spec columns up and call this card built."
   actor engineer
   when opens page:KitBoard
   then sees region:KitMain
@@ -1865,6 +1863,8 @@ behaviour BEH-ORCH-16 "A ticket is not a spec card: the first agent turns new in
   contract built: the jobs carry his names. The spec stage is design and the build stage is implement, in the pipeline, the task each agent is given, Runs, and their switches (KIT_PIPELINE_JOB_DESIGN, KIT_PIPELINE_JOB_IMPLEMENT, KIT_STAGE_MODEL_DESIGN, KIT_STAGE_MODEL_IMPLEMENT, KIT_STAGE_TURNS_DESIGN, KIT_STAGE_TURNS_IMPLEMENT). Runs from before the rename show under the new names
   contract built (last slice, first half): the board leads with the tickets of every project it shows, in their state columns, not only a project's own board. On the all-projects board each ticket names its project and takes its project's colour, and its card links and reply go to that project. A project's own board shows only its tickets, unnamed. The spec columns stay below them
   contract my assumption: the spec columns do not go yet. BEH-TICKET-9 writes a project's open cards as tickets only when it has no tickets, so kit, which already had pipeline tickets before that migration was built, most likely had none of its open cards written (read from the code; the ticket store is not readable to me). Hiding kit's spec columns now would take its Queue off every page. The second half is: write each open card that has no ticket as one, then draw no spec columns for a project whose open cards all have tickets
+  contract decided 2026-12-08 (kit#951, his question unanswered, so its default stands): the spec columns stay up and this card is built as it stands. The second half above, writing every open card without a ticket as one and then hiding the spec columns, is not built; it comes back as its own card if he asks for it
+  contract built (kit#986's slip, 2026-12-08): the build that delivered BEH-NAV-6, 7 and 8 named them in 14 test titles, linked none and left each pending, so the gate passed and the Queue offered all three again. The gate now fails a pending card that any test title names, unless the card says why it is still pending: a needs-context question, or a "contract left: <what is not built>" line. The implement task says the same: link each test under its card and delete the card's pending line, or write the left line for a card only partly built
 
 behaviour BEH-ORCH-17 "Runs shows what each stage is working on now, how long it has run, and when it is given up as hung"
   in FEAT-AGENT-PIPELINE
@@ -2064,6 +2064,7 @@ behaviour BEH-USERS-9 "A user's work is done by an agent Kit runs, not by James'
   contract found 2026-11-06 (kit#714): his first live run failed after one second with no tokens, and neither Kit nor any page said why; he had to paste /api/runs
   contract my assumption: a Runs page, linked for the operator only, lists every run newest first with its project, model, status, time taken, tokens and cost, and a failed run's reason in plain words
   contract my assumption: a failed run's report may carry a reason, only as "<step> exit <code>" (setup, clone, checkout, process, claude, bundles, push, or run when the runner knows nothing more), so no text a run wrote is ever stored; anything else is refused 400. The runner side is a platform change and goes to him as its own pull request
+  contract left: a user's own project worked end to end by a run Kit starts for them. The tests that name this card (Runs.test.tsx, ProjectNav.test.tsx) cover only its Runs page, which the operator alone sees
 
 feature FEAT-USER-SECRETS "Production secrets per user"
   in EPIC-KIT-USERS
