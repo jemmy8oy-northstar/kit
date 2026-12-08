@@ -1225,12 +1225,30 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     expect(within(ask.closest('li')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Approve', 'Skip for now', 'Talk it through'])
     expect(order().filter((f) => f === 'item')).toHaveLength(0)
     expect(inHandId()).toBe('A-ASK')
-    fireEvent.click(choice('Approve'))
-    await waitFor(() => expect(posts.some(([p, b]) => p.endsWith('/behaviours/A-ASK/review') && (b as { state?: string }).state === 'approved')).toBe(true))
+    // A second tap while the first write is on its way writes nothing more.
+    const approve = choice('Approve')
+    fireEvent.click(approve)
+    fireEvent.click(approve)
     // A-NEEDS needs his words, so it is not a quick one: Kit offers to talk it through.
     await kitLine(/^Approved “title of A-ASK”\. That's the quick ones done\. The rest need a word from you\.$/)
+    expect(posts.filter(([p, b]) => p.endsWith('/behaviours/A-ASK/review') && (b as { state?: string }).state === 'approved')).toHaveLength(1)
+    // Only the newest line's choices are live: the handled item's Approve is gone.
+    expect(screen.getAllByRole('group', { name: 'Choices' })).toHaveLength(1)
     expect(choice('Talk some through')).toBeTruthy()
+    // And talking through stays one tap away at the foot, even after he types.
+    expect(within(screen.getByTestId('chat-modes')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Talk some through'])
     expect(chats()).toEqual([])
+  })
+
+  it('a talk-through that fails is not retried by itself, and Kit offers to try again', async () => {
+    mockApi(undefined, () => ({ ok: false, status: 429, body: { error: 'limit' } }))
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Talk some through'))
+    await kitLine(/^I could not reach the agent to talk that one through\.$/)
+    expect(chats()).toHaveLength(1)
+    expect(choice('Try again')).toBeTruthy()
+    expect(screen.queryByText(/He wants to talk this item through/)).toBeNull()
   })
 
   it('talking through puts the item to the agent, whose reply offers its suggested answers', async () => {

@@ -889,6 +889,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "\"Something else\" asks what is on his mind and puts no item in hand" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a quick run-through asks each quick item in its own words alone, with its answers to tap" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "talking through puts the item to the agent, whose reply offers its suggested answers" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a talk-through that fails is not retried by itself, and Kit offers to try again" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "moving off an item, Kit brings the next one up in its own words, not as a card" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the card still shows when he asks to see the item again" },
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "is what the item asks, and nothing else" },
