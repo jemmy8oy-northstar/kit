@@ -10,12 +10,12 @@ import type { Note, TriageMessage } from './api/types'
  * note) is answered by the page alone: the agent never sees it, and it is not his last message to it.
  */
 export type Line =
-  // `hidden` (BEH-CHATV2-3): a message Kit sent for him on open, carrying its agenda; the agent sees it, the page does not.
-  | { from: 'user'; text: string; sent: string; app: string; item: string | null; local?: boolean; hidden?: boolean }
+  | { from: 'user'; text: string; sent: string; app: string; item: string | null; local?: boolean }
   | { from: 'agent'; text: string; app: string; item: string | null; options?: string[] }
   | { from: 'switch'; app: string; named?: boolean }
   | { from: 'item'; app: string; id: string; title: string; ask: string | null; tell: string }
-  | { from: 'kit'; text: string; tell: string; undo?: () => Promise<unknown>; undone?: boolean }
+  // `opens` (BEH-CHATV2-3): Chat v2's opening line, written from Kit's agenda; a long chat's fold keeps it.
+  | { from: 'kit'; text: string; tell: string; undo?: () => Promise<unknown>; undone?: boolean; opens?: boolean }
   // BEH-CHAT-12: a note put into the thread on request, with its text, answer and origin; read-only, so no undo.
   | { from: 'note'; app: string; note: Note; tell: string }
 
@@ -70,11 +70,11 @@ export const FOLD_AGENDA = 1500
  * saved or started since, newest kept first when it must be cut; the agent reads detail on demand.
  */
 export function folded(lines: Line[], dropped: number): string {
-  const opener = lines.find((l): l is Line & { from: 'user' } => l.from === 'user' && !!l.hidden)
+  const opener = lines.find((l): l is Line & { from: 'kit' } => l.from === 'kit' && !!l.opens)
   const done = lines.flatMap((l) => (l.from === 'kit' && !l.undone && /^\[Kit (saved a note|asked the coding agent)/.test(l.tell) ? [l.tell] : []))
   let text = [
     `[${dropped} earlier turns of this chat are folded away to keep it within the model's limits. What was agreed in them was saved as the notes below; read detail with show_note or read_spec when you need it, or ask him, rather than guess.]`,
-    ...(opener ? ['The agenda the chat opened on:', opener.sent.slice(0, FOLD_AGENDA)] : []),
+    ...(opener ? ['The agenda the chat opened on:', opener.tell.slice(0, FOLD_AGENDA)] : []),
     done.length ? 'Saved and started in this chat so far:' : 'Nothing was saved or started in it so far.',
   ].join('\n')
   for (const d of [...done].reverse()) {
