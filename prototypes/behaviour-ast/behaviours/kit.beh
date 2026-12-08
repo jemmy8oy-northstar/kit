@@ -780,7 +780,7 @@ behaviour BEH-NAV-8 "The projects list shows each project as a compact row, so o
 
 behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a row of tabs under each project for its own views"
   source defined kit.notes.md#2026-11-25-1916
-  review unreviewed
+  review approved
   priority 2
   actor engineer
   when opens page:KitBoard
