@@ -1204,11 +1204,25 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     expect(chats()).toEqual([])
   })
 
-  it('moving off the item it opened on brings the next item in as a card, as in the Chat', async () => {
+  // His kit#1003 13:40Z note: "After 1 item kit is just showing me rather than guiding me again".
+  it('moving off the item it opened on, Kit brings the next one up in its own words, not as a card', async () => {
     mockApi()
     await open(true)
     await kitLine(/^I have/)
     fireEvent.click(screen.getByRole('button', { name: 'Skip to next item' }))
+    const next = await kitLine(/^(Next, one of \d+ left|Last one): [A-Z]/)
+    expect(next.textContent).toMatch(/Approve it, tell me what is true instead, or ask me about it\./)
+    expect(order().filter((f) => f === 'item')).toHaveLength(0)
+    expect(order().at(-1)).toBe('kit')
+  })
+
+  it('the card still shows when he asks to see the item again', async () => {
+    mockApi()
+    await open(true)
+    await kitLine(/^I have/)
+    fireEvent.click(screen.getByRole('button', { name: 'Skip to next item' }))
+    await kitLine(/^(Next, one of \d+ left|Last one): [A-Z]/)
+    fireEvent.click(screen.getByRole('button', { name: 'Show again' }))
     await waitFor(() => expect(order().at(-1)).toBe('item'))
     expect(order().filter((f) => f === 'item')).toHaveLength(1)
   })

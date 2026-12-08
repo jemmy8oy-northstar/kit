@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENDA_MAX, AGENDA_NOTE_CHARS, agendaOf, isEmpty, openingLine, openingTell } from './agenda'
+import { AGENDA_MAX, AGENDA_NOTE_CHARS, agendaOf, isEmpty, nextLine, openingLine, openingTell } from './agenda'
 import type { AgentRun } from './api/types'
 
 const run = (over: Partial<AgentRun>): AgentRun => ({
@@ -106,5 +106,17 @@ describe('BEH-CHATV2-4: what was started in the background comes back on the age
     expect(openingLine('kit', a, null)).toMatch(/Background work came back on 1 note:\n- note 2026-12-06 10:00Z: answered/)
     expect(openingTell('kit', 'x', null)).toMatch(/Answered notes show with show_note by their time/)
     expect(openingLine('kit', agendaOf(['kit'], [], null, [{ id: 'B', title: 't' }]), null)).not.toMatch(/Background work/)
+  })
+})
+
+// His kit#1003 13:40Z note: after one item, Kit guides him to the next in its own words.
+describe('nextLine', () => {
+  it('names the item, what it asks and how many are left, and offers the ways to answer', () => {
+    const line = nextLine({ id: 'BEH-NAV-5', title: 'Notifications is his alone' }, 'Approve to keep this reading.', 3)
+    expect(line).toBe('Next, one of 3 left: BEH-NAV-5 “Notifications is his alone”. Approve to keep this reading.\nApprove it, tell me what is true instead, or ask me about it.')
+  })
+
+  it('says when it is the last one, and ends the title cleanly when nothing is asked', () => {
+    expect(nextLine({ id: 'A-1', title: 't' }, null, 1)).toMatch(/^Last one: A-1 “t”\.\n/)
   })
 })

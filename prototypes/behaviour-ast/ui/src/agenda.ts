@@ -96,6 +96,19 @@ export function openingLine(project: string, agenda: Agenda, ask: string | null)
 }
 
 /**
+ * BEH-CHATV2-3 (his kit#1003 note, 2026-12-08 13:40Z: "After 1 item kit is just showing me rather than guiding
+ * me again the chatv2 experience should be largely chat driven unless the user decides to start driving"):
+ * once he has dealt with one item, Kit brings up the next in its own words, as it did the first, rather than
+ * as a card. `left` counts the items waiting on him in this project, this one included. No model call.
+ */
+export function nextLine(item: { id: string; title: string }, ask: string | null, left: number): string {
+  return [
+    `${left > 1 ? `Next, one of ${left} left` : 'Last one'}: ${item.id} “${item.title}”${ask ? `. ${ask}` : '.'}`,
+    'Approve it, tell me what is true instead, or ask me about it.',
+  ].join('\n')
+}
+
+/**
  * BEH-CHATV2-3: what the agent is told, at the head of his first message, about the line Kit opened with:
  * the line itself, so it carries on from it rather than opening again.
  */
