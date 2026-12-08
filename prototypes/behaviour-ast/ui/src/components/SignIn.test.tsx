@@ -252,6 +252,9 @@ describe('BEH-AUTH-1: connect GitHub before project pages', () => {
     })
     expect(await screen.findByText('Connecting your GitHub…')).toBeInTheDocument()
     expect(screen.queryByText('the project pages')).not.toBeInTheDocument()
+    // The step shows on render, but the connect is sent from an effect after it.
+    // Finishing before the request exists finishes nothing (kit main CI, 12-08).
+    await waitFor(() => expect(fetch.mock.calls.some(([path]) => path === '/api/github/connected')).toBe(true))
     finishConnect()
     expect(await screen.findByText('the project pages')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Connect your GitHub' })).not.toBeInTheDocument()
