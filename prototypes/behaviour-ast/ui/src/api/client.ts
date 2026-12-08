@@ -38,6 +38,17 @@ function url(path: string): string {
   return import.meta.env.BASE_URL.replace(/\/$/, '') + path
 }
 
+/**
+ * What a request that never got an answer says. Locally the server is most likely not running, so a dev
+ * build says how to start it. A deployed Kit has no repo root to run anything from (his kit#1003 screenshot,
+ * 2026-12-08, showed the dotnet hint on his phone), so there it says what he can do: try again.
+ */
+function unreachable(kind: 'read' | 'write', path: string): string {
+  return import.meta.env.DEV
+    ? `Could not reach the Kit ${kind} API at ${path}. Start it with \`dotnet run --project backend/Balenthiran.Kit.WebApi\` from the repo root.`
+    : `Could not reach Kit at ${path}. Check your connection and try again.`
+}
+
 async function get<T>(requested: string): Promise<T> {
   const path = url(requested)
   let res: Response
@@ -47,10 +58,7 @@ async function get<T>(requested: string): Promise<T> {
     // The server is not running, or the proxy has nothing behind it. This is
     // the most likely failure by far when the UI is a local tool, so it gets
     // the sentence that tells you what to do about it.
-    throw new ApiError(
-      `Could not reach the Kit read API at ${path}. Start it with \`dotnet run --project backend/Balenthiran.Kit.WebApi\` from the repo root.`,
-      null,
-    )
+    throw new ApiError(unreachable('read', path), null)
   }
 
   if (!res.ok) {
@@ -87,10 +95,7 @@ async function post<T>(requested: string, body: unknown): Promise<T> {
       body: JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(
-      `Could not reach the Kit write API at ${path}. Start it with \`dotnet run --project backend/Balenthiran.Kit.WebApi\` from the repo root.`,
-      null,
-    )
+    throw new ApiError(unreachable('write', path), null)
   }
 
   if (!res.ok) {
