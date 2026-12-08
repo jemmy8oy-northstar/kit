@@ -873,18 +873,21 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "splits text around the known ids only" }
   ],
   "BEH-CHATV2-1": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "sends one opening turn carrying the agenda, shows only the reply, and remembers the open" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on Kit's own line, written from the agenda with no model call, linking the item instead of showing its card" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the Chat itself still sends nothing on open" }
   ],
   "BEH-CHATV2-2": [
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "keeps each work item's newest ended run in the project since he last talked, newest first" },
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "takes every ended run when he has never opened it, and lists waiting items in order" },
-    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists at most AGENDA_MAX of each kind and counts the rest, so the opening stays small" },
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on what is waiting alone when runs cannot be read" },
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "does not count the open as seen when the opening turn fails" }
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists at most AGENDA_MAX worked items and counts the rest, so the opening stays small" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on what is waiting alone when runs cannot be read" }
   ],
   "BEH-CHATV2-3": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "sends one opening turn carrying the agenda, shows only the reply, and remembers the open" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on Kit's own line, written from the agenda with no model call, linking the item instead of showing its card" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "tells the agent the line it opened with, so it carries on rather than opening again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "tells the agent the opening line and the item in hand with his first message, which answers that item" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "moving off the item it opened on brings the next item in as a card, as in the Chat" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "opens as a teammate with no model call: the first question with what it asks, then what to discuss next" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
   ],
   "BEH-CHATV2-4": [
@@ -896,7 +899,7 @@
   "BEH-CHATV2-6": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a long v2 chat folds what no longer fits into one turn of his, carrying its agenda and its notes" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a fold that cannot hold every note keeps the newest, within the server's limit" },
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first, with the line it opened on" }
   ],
   "BEH-CHATV2-5": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no \"Ask Kit to note this chat\"" },
