@@ -1119,6 +1119,18 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_2_A_high_unlevelled_or_unreadable_flag_is_reviewed_on_the_review_model" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_2_The_spec_and_build_tasks_say_what_the_levels_mean" }
   ],
+  "BEH-ORCH-16": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "leads a project's own board with its open tickets, blocked first, each with its thread (BEH-ORCH-16)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "takes his reply under a blocked ticket, posts it to that ticket, and says the first agent will read it (BEH-ORCH-16 slice 3)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "leads the all-projects board with every project's tickets, each naming its project (BEH-ORCH-16)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "shows only the filtered project's tickets on its own board, and no project name on them (BEH-ORCH-16)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-16 shows and sums runs recorded as spec and build under design and implement" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_16_The_implement_task_says_a_card_is_built_only_when_its_tests_are_linked_and_pending_is_gone" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_pending_card_an_unlinked_test_title_names_fails_the_gate" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_pending_card_with_a_left_line_says_why_and_passes" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_pending_card_holding_a_question_says_why_and_passes" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_title_naming_a_longer_id_is_not_the_pending_card" }
+  ],
   "BEH-ORCH-17": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_17_The_runs_list_says_when_a_runner_took_each_run_still_going_and_when_it_counts_as_lost" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-17 shows each run still going: how long it has run and when it counts as lost, or how long it has waited" },
