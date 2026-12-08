@@ -72,17 +72,37 @@ const listed = (lines: string[]) => [
   ...(lines.length > AGENDA_MAX ? [`- and ${lines.length - AGENDA_MAX} more`] : []),
 ]
 
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
 /**
- * BEH-CHATV2-3: the message Kit sends for him on open, which the page does not show: the agenda, and the ask
- * to open the conversation the way a teammate would. Its reply is the first line he sees.
+ * BEH-CHATV2-3 (his kit#1003 note, 2026-12-08: "I don't see a first message from kit… this should be preloaded
+ * instead of a ticket. Maybe we can still link tickets"): Kit's opening line, written here from the agenda
+ * with no model call, so it is on the page as soon as the chat opens and has nothing to fail on. Every item
+ * is named by its id, which the page links. `ask` is what the top waiting item asks him.
  */
-export function openingMessage(project: string, agenda: Agenda, since: string | null): string {
+export function openingLine(project: string, agenda: Agenda, ask: string | null): string {
+  const { worked, waiting, answered } = agenda
   return [
-    `[He opened Chat v2 on ${project}. Kit's agenda${since ? ` since he last talked here (${since.slice(0, 16).replace('T', ' ')}Z)` : ''}:]`,
-    ...(agenda.worked.length ? ['Kit worked on:', ...listed(agenda.worked)] : ['Kit has run nothing here since.']),
-    ...(agenda.waiting.length ? ['Waiting on him, top first:', ...listed(agenda.waiting)] : ['Nothing is waiting on him here.']),
-    ...(agenda.answered.length ? ['Answered in the background, newest first (show_note shows one by its time):', ...listed(agenda.answered)] : []),
-    '[Open the conversation as a teammate, in a few sentences: say what Kit has been working on and what came back from the background, ask your first question (the top waiting item, if there is one), say what you suggest discussing next, and offer to follow whatever he has in mind instead. Do not act on any item until he answers.]',
+    ...(worked.length ? [`Since we last talked I worked on ${count(worked.length, 'item')} in ${project}:`, ...listed(worked)] : []),
+    ...(answered.length ? [`Background work came back on ${count(answered.length, 'note')}:`, ...listed(answered)] : []),
+    ...(waiting.length
+      ? [
+          `${waiting.length === 1 ? 'I have one question for you' : `I have ${waiting.length} questions for you`}. First, ${waiting[0]}${ask ? `: ${ask}` : '.'}`,
+          ...(waiting.length > 1 ? [`After that I'd suggest ${waiting[1]}.`] : []),
+        ]
+      : [`Nothing is waiting on you in ${project}.`]),
+    'Or tell me what you had in mind instead.',
+  ].join('\n')
+}
+
+/**
+ * BEH-CHATV2-3: what the agent is told, at the head of his first message, about the line Kit opened with:
+ * the line itself, so it carries on from it rather than opening again.
+ */
+export function openingTell(project: string, line: string, since: string | null): string {
+  return [
+    `[Kit opened Chat v2 on ${project} for him with this message, from its agenda${since ? ` since he last talked here (${since.slice(0, 16).replace('T', ' ')}Z)` : ''}. Answered notes show with show_note by their time. Carry on from his reply as a teammate, and act on no item until he answers:]`,
+    line,
   ].join('\n')
 }
 

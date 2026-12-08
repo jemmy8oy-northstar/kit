@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@jemmy8oy-northstar/design-system'
 import { chatTurn, dismissNote, fetchNotes, fetchRuns, fetchTriage, leaveNote, setReview } from '../api/client'
-import { agendaOf, isEmpty, markAgendaSeen, openingMessage, readAgendaSeen } from '../agenda'
+import { agendaOf, isEmpty, markAgendaSeen, openingLine, openingTell, readAgendaSeen } from '../agenda'
 import type { ReviewState, TriageAction, TriageStatus } from '../api/types'
 import { MAX_TEXT, named, splitIds, toMessages, untold, type Line } from '../chat'
 import { useResource } from '../hooks/useResource'
@@ -85,9 +85,10 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   const [designing, setDesigning] = useState<string | null>(null)
   const started = useRef(false)
   // The top item is in the thread from the first render rather than an effect later, so it never flashes in.
+  // Chat v2 opens on Kit's own line instead, which names the top item and links it (BEH-CHATV2-3).
   const [lines, setLines] = useState<Line[]>(() => {
     const top = queue.find((c) => projectOfApp(c.app) === first)
-    return top ? [itemLine(top)] : []
+    return top && !v2 ? [itemLine(top)] : []
   })
   // The same lines, current inside an awaited reply, which may land after he has acted with a button.
   const linesNow = useRef<Line[]>(lines)
@@ -120,8 +121,14 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   // reply is on its way, so a message that switched project by naming it is never followed mid-turn by the
   // new project's item; it comes in when the reply lands.
   const focusKey = focus ? keyOf(focus) : null
+  // In Chat v2 the item Kit opened on is in its opening line, not a card of its own, until he moves off it.
+  const openedOn = useRef(v2 ? focusKey : null)
   useEffect(() => {
     if (busy || !focus) return
+    if (openedOn.current !== null) {
+      if (focusKey === openedOn.current) return
+      openedOn.current = null
+    }
     setLines((ls) => {
       const last = [...ls].reverse().find((l) => l.from === 'item')
       return last?.from === 'item' && last.app === focus.app && last.id === focus.b.id ? ls : [...ls, itemLine(focus)]
@@ -146,9 +153,9 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   }, [])
 
   /**
-   * BEH-CHATV2-2/3: the agenda is built here from Kit's runs and his waiting items, with no model call. An
-   * empty one gets Kit's fixed line and spends nothing; otherwise one turn asks the agent to open from it.
-   * The project counts as seen only once the opening has landed, so a failed one loses nothing.
+   * BEH-CHATV2-2/3: the agenda is built here from Kit's runs and his waiting items, and Kit opens from it in
+   * its own line, with no model call (his 2026-12-08 kit#1003 note: preloaded, not a ticket). The agent is
+   * told the line with his first message, so it carries on from it. An empty agenda gets Kit's fixed line.
    */
   async function openAgenda(p: string) {
     const since = readAgendaSeen(p)
@@ -166,7 +173,11 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       setLines((ls) => [...ls, { from: 'kit', text: `Nothing new on ${label(p)} since we last talked, and nothing is waiting on you here. What's on your mind?`, tell: '' }])
       return
     }
-    if (await send(openingMessage(p, agenda, since), undefined, true)) markAgendaSeen(p, at)
+    const top = queue.find((c) => projectOfApp(c.app) === p)
+    const text = openingLine(label(p), agenda, top ? askOf(top) : null)
+    const inView = top ? [itemLine(top).tell] : []
+    setLines((ls) => [...ls, { from: 'kit', text, tell: [openingTell(p, text, since), ...inView].join('\n'), opens: true }])
+    markAgendaSeen(p, at)
   }
 
   if (apps.length === 0) return <p>There are no projects to talk about yet.</p>
@@ -366,20 +377,19 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
 
   /**
    * `said` is a message Kit's own buttons send for him; his draft stays in the box. `designed` starts design mode.
-   * `hidden` is Chat v2's opening request, which the agent sees and the page does not. True once a reply landed.
    */
-  async function send(said?: string, designed?: string, hidden?: boolean): Promise<boolean> {
+  async function send(said?: string, designed?: string): Promise<void> {
     const text = (said ?? draft).trim()
-    if (text === '' || busy) return false
+    if (text === '' || busy) return
     // His 19:28Z note: help is answered here, with no model call and no reply spent.
-    if (!hidden && asksHelp(text)) {
+    if (asksHelp(text)) {
       setLines((ls) => [...ls, { from: 'user', text, sent: text, app, item: null, local: true }, helpLine()])
       if (said === undefined) setDraft('')
-      return false
+      return
     }
     // Naming another project moves the chat there before the message goes, so it goes with that project.
-    // Naming another app of this project is not a move (BEH-CHAT-11). Kit's own opening names no project to move to.
-    const hit = hidden ? null : named(text, apps, app)
+    // Naming another app of this project is not a move (BEH-CHAT-11).
+    const hit = named(text, apps, app)
     const to = hit !== null && projectOfApp(hit) !== project ? projectOfApp(hit) : null
     const tell = announce || to !== null
     let before = lines
@@ -395,7 +405,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     const heads = [...(tell ? [`[Now talking about ${to ?? project}]`] : []), ...untold(before)]
     // His words always go whole; what goes ahead of them is cut to fit the server's limit.
     const sent = heads.length > 0 ? `${heads.join(' ').slice(0, MAX_TEXT - text.length - 1)} ${text}` : text
-    const after: Line[] = [...before, { from: 'user', text, sent, app: about, item: item?.b.id ?? null, ...(hidden ? { hidden } : {}) }]
+    const after: Line[] = [...before, { from: 'user', text, sent, app: about, item: item?.b.id ?? null }]
     setLines(after)
     if (said === undefined) setDraft('')
     setBusy(true)
@@ -414,7 +424,6 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       setAnnounce(false)
       setRemaining(answer.remaining)
       if (answer.action) await act(answer.action, item, about)
-      return true
     } catch (e) {
       // His message goes back in the box, so a failed turn costs him nothing to retry. A switch he made by
       // naming a project stays: that was what he said, whether or not the agent answered.
@@ -422,7 +431,6 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       if (said === undefined) setDraft(text)
       if (to !== null) setAnnounce(true)
       setError(e instanceof Error ? e.message : String(e))
-      return false
     } finally {
       setBusy(false)
     }
@@ -462,7 +470,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
 
       <ol className="chat-thread" aria-label="Messages">
         {lines.map((l, i) =>
-          l.from === 'user' && l.hidden ? null : l.from === 'switch' ? (
+          l.from === 'switch' ? (
             <li key={i} className="chat-switch muted" data-from="switch">
               Now talking about {label(l.app)}
               {l.named ? ', as you named it' : ''}.

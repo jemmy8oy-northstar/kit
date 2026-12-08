@@ -218,7 +218,8 @@ describe('BEH-CHAT-1: a Chat page talks about one project at a time', () => {
   it('BEH-CHATV2-6: a long v2 chat folds what no longer fits into one turn of his, carrying its agenda and its notes', () => {
     const undone = { from: 'kit' as const, text: 'x', tell: '[Kit saved a note: taken back]', undone: true }
     const lines: Line[] = [
-      { from: 'user', text: '', sent: '[He opened Chat v2 on alpha. Kit\'s agenda: A-ASK]', app: 'alpha', item: null, hidden: true },
+      { from: 'kit', text: 'I have one question for you.', tell: '[Kit opened Chat v2 on alpha for him with this message, from its agenda: A-ASK]', opens: true },
+      { from: 'user', text: 'hi', sent: 'hi', app: 'alpha', item: null },
       { from: 'agent', text: 'hello', app: 'alpha', item: null },
       { from: 'kit', text: 'x', tell: '[Kit saved a note: dots for runs]' },
       undone,
@@ -235,14 +236,14 @@ describe('BEH-CHAT-1: a Chat page talks about one project at a time', () => {
     expect(sent.at(-1)).toEqual({ from: 'user', text: 'last' })
     const fold = sent[0].text
     expect(fold).toMatch(/^\[25 earlier turns of this chat are folded away/)
-    expect(fold).toMatch(/Kit's agenda: A-ASK/)
+    expect(fold).toMatch(/The agenda the chat opened on:\n\[Kit opened Chat v2 on alpha for him with this message, from its agenda: A-ASK\]/)
     expect(fold).toMatch(/\[Kit saved a note: dots for runs\]/)
     expect(fold).toMatch(/\[Kit asked the coding agent: what do others charge\?\]/)
     expect(fold).not.toMatch(/taken back|He approved/)
     expect(fold.length).toBeLessThanOrEqual(4000)
 
     // Short, or not v2: nothing is folded, and v1 keeps its plain window.
-    expect(toMessages(lines.slice(0, 9), true)[0].text).toMatch(/^\[He opened Chat v2/)
+    expect(toMessages(lines.slice(0, 9), true)[0]).toEqual({ from: 'user', text: 'hi' })
     expect(toMessages(lines)[0]).toEqual({ from: 'user', text: 'q11' })
   })
 
@@ -1158,30 +1159,42 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
   afterEach(() => localStorage.clear())
   const run = (over: Partial<AgentRun>): Partial<AgentRun> => ({ project: 'alpha', status: 'succeeded', started: '2026-12-07T10:00:00Z', ended: '2026-12-07T10:05:00Z', workItem: 'w1', stage: 'build', ...over })
 
-  it('sends one opening turn carrying the agenda, shows only the reply, and remembers the open', async () => {
+  // His kit#1003 note (2026-12-08): "I don't see a first message from kit… this should be preloaded instead of a ticket."
+  it('opens on Kit\'s own line, written from the agenda with no model call, linking the item instead of showing its card', async () => {
     mockApi()
     runsNow = [run({ workItem: 'chat-agenda' }), run({ project: 'beta', workItem: 'not-here' })]
     await open(true)
     expect(screen.getByRole('heading', { name: 'Chat v2' })).toBeTruthy()
-    await screen.findByText('reply 1')
-    expect(chats()).toHaveLength(1)
-    const sent = chats()[0][1].messages!.at(-1)!.text
-    expect(sent).toMatch(/\[He opened Chat v2 on alpha/)
-    expect(sent).toMatch(/chat-agenda: build succeeded/)
-    expect(sent).not.toMatch(/not-here/)
-    expect(sent).toMatch(/A-ASK “title of A-ASK”/)
-    expect(screen.queryByText(/He opened Chat v2/)).toBeNull()
+    const line = await kitLine(/^Since we last talked I worked on 1 item in alpha:\n- chat-agenda: build succeeded\nI have 2 questions for you\. First, A-ASK “title of A-ASK”: Which colour\?\nAfter that I'd suggest /)
+    expect(line.textContent).not.toMatch(/not-here/)
+    expect(within(line).getAllByRole('link', { name: 'A-ASK' })[0].getAttribute('href')).toBe('/projects/alpha/behaviours/A-ASK')
+    expect(order()).toEqual(['kit'])
+    expect(chats()).toEqual([])
     expect(JSON.parse(localStorage.getItem('kit.chatV2Seen')!).alpha).toMatch(/^\d{4}-/)
+  })
+
+  it('tells the agent the opening line and the item in hand with his first message, which answers that item', async () => {
+    mockApi()
+    runsNow = [run({ workItem: 'chat-agenda' })]
+    await open(true)
+    await kitLine(/^Since we last talked/)
+    await say('blue', 'reply 1')
+    const [path, body] = chats()[0]
+    expect(path).toBe('/api/projects/alpha/chat')
+    expect(body.behaviour).toBe('A-ASK')
+    const sent = body.messages!
+    expect(sent).toHaveLength(1)
+    expect(sent[0].text).toMatch(/^\[Now talking about alpha\] \[Kit opened Chat v2 on alpha for him with this message, from its agenda/)
+    expect(sent[0].text).toMatch(/- chat-agenda: build succeeded/)
+    expect(sent[0].text).toMatch(/\[In view now: A-ASK "title of A-ASK", asking: Which colour\?\] blue$/)
   })
 
   it('opens on what is waiting alone when runs cannot be read', async () => {
     mockApi()
     runsNow = null
     await open(true)
-    await screen.findByText('reply 1')
-    const sent = chats()[0][1].messages!.at(-1)!.text
-    expect(sent).toMatch(/Kit has run nothing here since/)
-    expect(sent).toMatch(/A-ASK/)
+    const line = await kitLine(/^I have 2 questions for you\. First, A-ASK/)
+    expect(line.textContent).not.toMatch(/worked on/)
   })
 
   it('with nothing on the agenda, says so in Kit\'s own line and spends nothing', async () => {
@@ -1191,12 +1204,13 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     expect(chats()).toEqual([])
   })
 
-  it('does not count the open as seen when the opening turn fails', async () => {
-    mockApi(undefined, () => ({ ok: false, status: 500, body: { error: 'x' } }))
+  it('moving off the item it opened on brings the next item in as a card, as in the Chat', async () => {
+    mockApi()
     await open(true)
-    await waitFor(() => expect(chats()).toHaveLength(1))
-    await waitFor(() => expect(screen.queryByText(/replying/)).toBeNull())
-    expect(localStorage.getItem('kit.chatV2Seen')).toBeNull()
+    await kitLine(/^I have/)
+    fireEvent.click(screen.getByRole('button', { name: 'Skip to next item' }))
+    await waitFor(() => expect(order().at(-1)).toBe('item'))
+    expect(order().filter((f) => f === 'item')).toHaveLength(1)
   })
 
   it('BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no "Ask Kit to note this chat"', async () => {
@@ -1204,7 +1218,7 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     mockApi(undefined, () => ({ ok: true, status: 200, body: ++n === 1 ? { reply: 'reply 1', remaining: 8 } : { reply: 'Saved that.', remaining: 7, action: { kind: 'note', text: 'Runs show as coloured dots.' } } }))
     runsNow = []
     await open(true)
-    await screen.findByText('reply 1')
+    await say('hello', 'reply 1')
     expect(screen.queryByRole('button', { name: 'Ask Kit to note this chat' })).toBeNull()
     await say('agreed, dots it is', 'Saved that.')
     expect(chats().map(([, b]) => (b as { v2?: boolean }).v2)).toEqual([true, true])
@@ -1216,22 +1230,20 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     mockApi(undefined, undefined, { beta: [beh('B-DONE')] })
     notesNow = [{ at: '2026-12-06 10:00Z', kind: 'note', behaviour: null, resolves: null, text: 'Question for the coding agent: what do others charge?', from: 'chat', thread: [{ kind: 'answer', at: '2026-12-07 09:00Z', text: 'About £5.' }] }]
     await open(true)
-    await screen.findByText('reply 1')
-    const sent = chats()[0][1].messages!.at(-1)!.text
-    expect(sent).toMatch(/Answered in the background/)
-    expect(sent).toMatch(/note 2026-12-06 10:00Z: answered “Question for the coding agent: what do others charge\?”/)
+    await kitLine(/^Background work came back on 1 note:\n- note 2026-12-06 10:00Z: answered “Question for the coding agent: what do others charge\?”\nNothing is waiting on you in beta\./)
+    expect(chats()).toEqual([])
   })
 
-  it('BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first', async () => {
+  it('BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first, with the line it opened on', async () => {
     mockApi()
     runsNow = []
     await open(true)
-    await screen.findByText('reply 1')
-    for (let i = 2; i <= 21; i++) await say(`m${i}`, `reply ${i}`)
+    await kitLine(/^I have/)
+    for (let i = 1; i <= 21; i++) await say(`m${i}`, `reply ${i}`)
     const sent = chats().at(-1)![1].messages!
     expect(sent).toHaveLength(39)
     expect(sent[0].text).toMatch(/^\[3 earlier turns of this chat are folded away/)
-    expect(sent[0].text).toMatch(/He opened Chat v2 on alpha/)
+    expect(sent[0].text).toMatch(/Kit opened Chat v2 on alpha/)
   }, 20000)
 
   it('BEH-CHATV2-5: the Chat itself never asks for auto-notes', async () => {
