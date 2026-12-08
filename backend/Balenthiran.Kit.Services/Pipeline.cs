@@ -182,9 +182,16 @@ public sealed class Pipeline(ICorpusDirectory corpora, RunnerPool pool, IAgentRu
     private static readonly System.Text.RegularExpressions.Regex LostEveryTime =
         new(@"^the (context|spec|build|design|implement|review) run failed \(lost\), \d+ runs in a row$");
 
+    // claude-code-bot#151: a run that changed nothing several times in a row has nothing to do without an answer. Measured
+    // 2026-12-08: epic-work-left (design, its flag escalated to him) was re-armed by every restart from 12-07 21:08Z, and
+    // each time ran design three more times, unchanged ($0.61 over 9 runs). It waits for a reply instead, as a lost one does.
+    private static readonly System.Text.RegularExpressions.Regex UnchangedEveryTime =
+        new(@"^the (context|spec|build|design|implement|review) run left the bundle unchanged, \d+ runs in a row$");
+
     /// <summary>BEH-ORCH-19: whether <paramref name="because"/> is a block a run made rather than one that needs a person.</summary>
     public static bool Retryable(string? because) =>
-        because is not null && RetryableBlock.IsMatch(because) && !LostEveryTime.IsMatch(because) && ConflictTries(because) < MaxResolveRuns;
+        because is not null && RetryableBlock.IsMatch(because) && !LostEveryTime.IsMatch(because)
+        && !UnchangedEveryTime.IsMatch(because) && ConflictTries(because) < MaxResolveRuns;
 
     /// <summary>The stop of a ticket whose resolve run left its branch as it was.</summary>
     public const string StillConflicts = "its pull request was not merged: it still conflicts with its base after an agent tried to resolve it";
