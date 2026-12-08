@@ -1102,6 +1102,21 @@ public class PipelineTests
         Assert.Equal((WorkItemStatus.Stopped, because), (item.Status, item.StoppedBecause));
     }
 
+    [Fact]
+    public void BEH_ORCH_19_after_a_restart_a_design_unchanged_every_time_stays_blocked_and_holds_no_runner()
+    {
+        // claude-code-bot#151: epic-work-left was re-armed at each restart from 12-07, three unchanged design runs each time.
+        const string because = "the design run left the bundle unchanged, 3 runs in a row";
+        var store = new MemoryTicketStore();
+        store.Save(Seeded("list-sorting", TicketState.Planned) with { BlockedBecause = because });
+        using var rig = new Rig(tickets: store);
+
+        rig.Pipeline!.Resume();
+
+        Assert.Null(rig.Claim());
+        Assert.Equal(because, store.Read("demo").Single(t => t.Slug == "list-sorting").BlockedBecause);
+    }
+
     [Theory]
     [InlineData("the build run failed", true)]
     [InlineData("the spec run left the bundle unchanged", true)]
@@ -1112,6 +1127,9 @@ public class PipelineTests
     [InlineData("the review run failed (claude exit 1), 3 runs in a row", true)]
     [InlineData("the review run failed (lost), 3 runs in a row", false)]
     [InlineData("the review run left the bundle unchanged", true)]
+    // claude-code-bot#151: unchanged every time means the run has nothing to do without an answer; it waits for a reply.
+    [InlineData("the design run left the bundle unchanged, 3 runs in a row", false)]
+    [InlineData("the implement run left the bundle unchanged, 2 runs in a row", false)]
     [InlineData("the project's tests failed at abc1234", true)]
     [InlineData("the build run failed (claude exit 1), 3 runs in a row", true)]
     // claude-code-bot#151: lost every time means the ticket's own work kills its runner; it waits for a reply instead.
