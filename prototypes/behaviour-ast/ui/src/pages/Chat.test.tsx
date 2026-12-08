@@ -1159,42 +1159,93 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
   afterEach(() => localStorage.clear())
   const run = (over: Partial<AgentRun>): Partial<AgentRun> => ({ project: 'alpha', status: 'succeeded', started: '2026-12-07T10:00:00Z', ended: '2026-12-07T10:05:00Z', workItem: 'w1', stage: 'build', ...over })
 
-  // His kit#1003 note (2026-12-08): "I don't see a first message from kit… this should be preloaded instead of a ticket."
-  it('opens on Kit\'s own line, written from the agenda with no model call, linking the item instead of showing its card', async () => {
+  // His kit#1003 notes (2026-12-08): the first message is Kit's, preloaded; 19:35Z: no count, little text, and
+  // asking whether to get into it, talk things through, or talk about what he has in mind.
+  const OPENS = /Shall we run through a few quick ones, talk some through, or is there something you want to get into\?$/
+  const choice = (name: string) => within(screen.getByRole('group', { name: 'Choices' })).getByRole('button', { name })
+
+  it('opens on Kit\'s own short line with no model call and no count, offering how to take what is waiting', async () => {
     mockApi()
     runsNow = [run({ workItem: 'chat-agenda' }), run({ project: 'beta', workItem: 'not-here' })]
     await open(true)
     expect(screen.getByRole('heading', { name: 'Chat v2' })).toBeTruthy()
-    const line = await kitLine(/^Since we last talked I worked on 1 item in alpha:\n- chat-agenda: build succeeded\nI have 2 questions for you\. First, A-ASK “title of A-ASK”: Which colour\?\nAfter that I'd suggest /)
-    expect(line.textContent).not.toMatch(/not-here/)
-    expect(within(line).getAllByRole('link', { name: 'A-ASK' })[0].getAttribute('href')).toBe('/projects/alpha/behaviours/A-ASK')
+    const line = await kitLine(/^Since we last talked I've been working on chat-agenda\. Shall we/)
+    expect(line.textContent).not.toMatch(/not-here|\d|A-ASK/)
+    expect(within(line.closest('li')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Run through quick ones', 'Talk some through', 'Something else'])
+    // Nothing is in hand until he picks.
+    expect(screen.queryByTestId('chat-in-hand')).toBeNull()
+    expect(screen.getByTestId('chat-modes')).toBeTruthy()
     expect(order()).toEqual(['kit'])
     expect(chats()).toEqual([])
     expect(JSON.parse(localStorage.getItem('kit.chatV2Seen')!).alpha).toMatch(/^\d{4}-/)
   })
 
-  it('tells the agent the opening line and the item in hand with his first message, which answers that item', async () => {
+  it('tells the agent the opening line and the agenda with his first message, which is about no item until he picks one', async () => {
     mockApi()
     runsNow = [run({ workItem: 'chat-agenda' })]
     await open(true)
-    await kitLine(/^Since we last talked/)
-    await say('blue', 'reply 1')
+    await kitLine(OPENS)
+    await say('how is the build going?', 'reply 1')
     const [path, body] = chats()[0]
     expect(path).toBe('/api/projects/alpha/chat')
-    expect(body.behaviour).toBe('A-ASK')
+    expect(body.behaviour).toBeUndefined()
     const sent = body.messages!
     expect(sent).toHaveLength(1)
     expect(sent[0].text).toMatch(/^\[Now talking about alpha\] \[Kit opened Chat v2 on alpha for him with this message, from its agenda/)
     expect(sent[0].text).toMatch(/- chat-agenda: build succeeded/)
-    expect(sent[0].text).toMatch(/\[In view now: A-ASK "title of A-ASK", asking: Which colour\?\] blue$/)
+    expect(sent[0].text).toMatch(/Waiting on him \(2 items\):\n- A-ASK “title of A-ASK”/)
+    expect(sent[0].text).toMatch(/how is the build going\?$/)
   })
 
   it('opens on what is waiting alone when runs cannot be read', async () => {
     mockApi()
     runsNow = null
     await open(true)
-    const line = await kitLine(/^I have 2 questions for you\. First, A-ASK/)
-    expect(line.textContent).not.toMatch(/worked on/)
+    const line = await kitLine(OPENS)
+    expect(line.textContent).not.toMatch(/working on/)
+  })
+
+  it('"Something else" asks what is on his mind and puts no item in hand', async () => {
+    mockApi()
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Something else'))
+    await kitLine(/^Go ahead, what's on your mind\?$/)
+    expect(screen.queryByTestId('chat-in-hand')).toBeNull()
+    expect(chats()).toEqual([])
+  })
+
+  // His 19:35Z note: "run through quick easy to address items", "just the direct question", and the answers as options.
+  it('a quick run-through asks each quick item in its own words alone, with its answers to tap', async () => {
+    mockApi()
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    const ask = await kitLine(/^Which colour\?$/)
+    expect(within(ask.closest('li')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Approve', 'Skip for now', 'Talk it through'])
+    expect(order().filter((f) => f === 'item')).toHaveLength(0)
+    expect(inHandId()).toBe('A-ASK')
+    fireEvent.click(choice('Approve'))
+    await waitFor(() => expect(posts.some(([p, b]) => p.endsWith('/behaviours/A-ASK/review') && (b as { state?: string }).state === 'approved')).toBe(true))
+    // A-NEEDS needs his words, so it is not a quick one: Kit offers to talk it through.
+    await kitLine(/^Approved “title of A-ASK”\. That's the quick ones done\. The rest need a word from you\.$/)
+    expect(choice('Talk some through')).toBeTruthy()
+    expect(chats()).toEqual([])
+  })
+
+  it('talking through puts the item to the agent, whose reply offers its suggested answers', async () => {
+    mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: 'Which key should it use?', remaining: 8, options: ['The live key', 'A test key'] } }))
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Talk some through'))
+    await screen.findByText('Which key should it use?')
+    const [, body] = chats()[0]
+    // The item needing context comes first, and his turn is Kit's, not shown as his words.
+    expect(body.behaviour).toBe('A-NEEDS')
+    expect(body.messages!.at(-1)!.text).toMatch(/\[In view now: A-NEEDS .*\] \[He wants to talk this item through\..*offer_options\.\]$/)
+    expect(screen.queryByText(/He wants to talk this item through/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'The live key' })).toBeTruthy()
+    expect(chats()).toHaveLength(1)
   })
 
   it('with nothing on the agenda, says so in Kit\'s own line and spends nothing', async () => {
@@ -1205,13 +1256,14 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
   })
 
   // His kit#1003 13:40Z note: "After 1 item kit is just showing me rather than guiding me again".
-  it('moving off the item it opened on, Kit brings the next one up in its own words, not as a card', async () => {
-    mockApi()
+  it('moving off an item, Kit brings the next one up in its own words, not as a card', async () => {
+    mockApi(undefined, undefined, { alpha: [beh('A-1', { review: { state: 'requested', note: 'First?' } }), beh('A-2', { review: { state: 'requested', note: 'Second?' } })], beta: [beh('B-DONE')] })
     await open(true)
-    await kitLine(/^I have/)
-    fireEvent.click(screen.getByRole('button', { name: 'Skip to next item' }))
-    const next = await kitLine(/^(Next, one of \d+ left|Last one): [A-Z]/)
-    expect(next.textContent).toMatch(/Approve it, tell me what is true instead, or ask me about it\./)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    await kitLine(/^First\?$/)
+    fireEvent.click(choice('Skip for now'))
+    await kitLine(/^Second\?$/)
     expect(order().filter((f) => f === 'item')).toHaveLength(0)
     expect(order().at(-1)).toBe('kit')
   })
@@ -1219,9 +1271,9 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
   it('the card still shows when he asks to see the item again', async () => {
     mockApi()
     await open(true)
-    await kitLine(/^I have/)
-    fireEvent.click(screen.getByRole('button', { name: 'Skip to next item' }))
-    await kitLine(/^(Next, one of \d+ left|Last one): [A-Z]/)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    await kitLine(/^Which colour\?$/)
     fireEvent.click(screen.getByRole('button', { name: 'Show again' }))
     await waitFor(() => expect(order().at(-1)).toBe('item'))
     expect(order().filter((f) => f === 'item')).toHaveLength(1)
@@ -1244,7 +1296,7 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     mockApi(undefined, undefined, { beta: [beh('B-DONE')] })
     notesNow = [{ at: '2026-12-06 10:00Z', kind: 'note', behaviour: null, resolves: null, text: 'Question for the coding agent: what do others charge?', from: 'chat', thread: [{ kind: 'answer', at: '2026-12-07 09:00Z', text: 'About £5.' }] }]
     await open(true)
-    await kitLine(/^Background work came back on 1 note:\n- note 2026-12-06 10:00Z: answered “Question for the coding agent: what do others charge\?”\nNothing is waiting on you in beta\./)
+    await kitLine(/^Some background work came back too\. Nothing is waiting on you\. What's on your mind\?$/)
     expect(chats()).toEqual([])
   })
 
@@ -1252,7 +1304,7 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     mockApi()
     runsNow = []
     await open(true)
-    await kitLine(/^I have/)
+    await kitLine(OPENS)
     for (let i = 1; i <= 21; i++) await say(`m${i}`, `reply ${i}`)
     const sent = chats().at(-1)![1].messages!
     expect(sent).toHaveLength(39)

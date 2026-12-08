@@ -10,15 +10,25 @@ import type { Note, TriageMessage } from './api/types'
  * note) is answered by the page alone: the agent never sees it, and it is not his last message to it.
  */
 export type Line =
-  | { from: 'user'; text: string; sent: string; app: string; item: string | null; local?: boolean }
+  // `hidden` (BEH-CHATV2-3): a turn Kit sends for him when he asks to talk an item through; the agent reads it,
+  // and the page does not show it as his words.
+  | { from: 'user'; text: string; sent: string; app: string; item: string | null; local?: boolean; hidden?: boolean }
   | { from: 'agent'; text: string; app: string; item: string | null; options?: string[] }
   | { from: 'switch'; app: string; named?: boolean }
   | { from: 'item'; app: string; id: string; title: string; ask: string | null; tell: string }
   // `opens` (BEH-CHATV2-3): Chat v2's opening line, written from Kit's agenda; a long chat's fold keeps it.
   // `brings` (his kit#1003 13:40Z note): in Chat v2, the `app/id` key of the item this line brings up in Kit's words.
-  | { from: 'kit'; text: string; tell: string; undo?: () => Promise<unknown>; undone?: boolean; opens?: boolean; brings?: string }
+  // `choices` (his kit#1003 19:35Z note: "I liked it before where the proposed answers were given as options"):
+  // answers he can tap, each done by the page with no model call; live only on the newest Kit line with choices.
+  | { from: 'kit'; text: string; tell: string; undo?: () => Promise<unknown>; undone?: boolean; opens?: boolean; brings?: string; choices?: Choice[] }
   // BEH-CHAT-12: a note put into the thread on request, with its text, answer and origin; read-only, so no undo.
   | { from: 'note'; app: string; note: Note; tell: string }
+
+/** An answer offered on a Kit line: its words, and what tapping it does. */
+export interface Choice {
+  label: string
+  pick: () => void
+}
 
 /** What the agent has not yet been told: the `tell` of every item, note or Kit line since his last message. */
 export function untold(lines: Line[]): string[] {

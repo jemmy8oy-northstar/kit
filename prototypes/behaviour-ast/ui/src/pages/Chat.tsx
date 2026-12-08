@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@jemmy8oy-northstar/design-system'
 import { chatTurn, dismissNote, fetchNotes, fetchRuns, fetchTriage, leaveNote, setReview } from '../api/client'
-import { agendaOf, isEmpty, markAgendaSeen, nextLine, openingLine, openingTell, readAgendaSeen } from '../agenda'
+import { agendaOf, agendaText, isEmpty, markAgendaSeen, openingLine, openingTell, quickLine, readAgendaSeen } from '../agenda'
 import type { ReviewState, TriageAction, TriageStatus } from '../api/types'
-import { MAX_TEXT, named, splitIds, toMessages, untold, type Line } from '../chat'
+import { MAX_TEXT, named, splitIds, toMessages, untold, type Choice, type Line } from '../chat'
 import { useResource } from '../hooks/useResource'
 import ResourceView from '../components/Resource'
 import { useWrite } from '../components/useWrite'
@@ -109,10 +109,15 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     end.current?.scrollIntoView?.({ block: 'end' })
   }, [lines.length, busy])
 
+  // BEH-CHATV2-3 (his kit#1003 19:35Z note): how he chose to take what is waiting on him in Chat v2: a quick
+  // run-through, Kit asking each item itself, or talking items through with the agent. Null until he picks one,
+  // and while it is null no item is in hand, so what he types is about whatever he has in mind.
+  const [mode, setMode] = useState<Mode | null>(null)
   const waiting = queue.filter((c) => !handled.has(keyOf(c)))
   // The item in hand: the top one waiting in any app of this project, on the page with no click (his 14:12Z note).
-  const focus = waiting.find((c) => projectOfApp(c.app) === project) ?? null
-  const elsewhere = focus ? null : (waiting[0] ?? null)
+  // In Chat v2 the mode picks it: quick takes the items he can answer at a glance; talk takes the rest first.
+  const focus = (v2 ? inHand(waiting.filter((c) => projectOfApp(c.app) === project), mode) : waiting.find((c) => projectOfApp(c.app) === project)) ?? null
+  const elsewhere = focus || (v2 && mode === null) ? null : (waiting[0] ?? null)
   // BEH-CHAT-19: the item in hand's board column, read the way the board reads it (its schedule place included).
   const focusColumn = focus ? columnOf(focus.b, entries.find((e) => e.summary.app === focus.app)?.places.get(focus.b.id)) : null
 
@@ -122,7 +127,13 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   // new project's item; it comes in when the reply lands.
   const focusKey = focus ? keyOf(focus) : null
   // In Chat v2 the item Kit opened on is in its opening line, not a card of its own, until he moves off it.
-  const openedOn = useRef(v2 ? focusKey : null)
+  const openedOn = useRef<string | null>(null)
+  // The items the agent has been asked to talk through, so each is put to it once.
+  const talked = useRef(new Set<string>())
+  // A choice is tapped renders after its line was written, so it acts through this render's functions, which
+  // see the thread as it is now rather than as it was when the line was added.
+  const latest = useRef({ approve, done, take, talkThrough })
+  latest.current = { approve, done, take, talkThrough }
   useEffect(() => {
     if (busy || !focus) return
     if (openedOn.current !== null) {
@@ -133,11 +144,16 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     // guiding him; the card is only for when he asks to see it again.
     if (v2) {
       const key = keyOf(focus)
-      const left = waiting.filter((c) => projectOfApp(c.app) === projectOfApp(focus.app)).length
+      // His kit#1003 19:35Z note: talking an item through puts it to the agent, which asks it and offers the
+      // answers it would suggest as options (BEH-CHAT-10). One reply per item, from the day's allowance.
+      if (mode === 'talk') {
+        if (!talked.current.has(key)) void talkThrough(focus)
+        return
+      }
       setLines((ls) => {
         const last = [...ls].reverse().find((l) => (l.from === 'kit' && l.brings) || l.from === 'item')
         const same = last?.from === 'kit' ? last.brings === key : last?.from === 'item' && `${last.app}/${last.id}` === key
-        return same ? ls : [...ls, { from: 'kit', text: nextLine(focus.b, askOf(focus), left), tell: inViewTell(focus), brings: key }]
+        return same ? ls : [...ls, { from: 'kit', text: quickLine(focus.b, focus.b.review.state === 'requested' ? focus.b.review.note : null), tell: inViewTell(focus), brings: key, choices: quickChoices(focus) }]
       })
       return
     }
@@ -146,7 +162,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       return last?.from === 'item' && last.app === focus.app && last.id === focus.b.id ? ls : [...ls, itemLine(focus)]
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusKey, busy])
+  }, [focusKey, busy, mode])
 
   // A link with &design=1 is a deliberate ask, so the first turn goes once, with no further tap.
   useEffect(() => {
@@ -185,11 +201,65 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       setLines((ls) => [...ls, { from: 'kit', text: `Nothing new on ${label(p)} since we last talked, and nothing is waiting on you here. What's on your mind?`, tell: '' }])
       return
     }
-    const top = queue.find((c) => projectOfApp(c.app) === p)
-    const text = openingLine(label(p), agenda, top ? askOf(top) : null)
-    const inView = top ? [inViewTell(top)] : []
-    setLines((ls) => [...ls, { from: 'kit', text, tell: [openingTell(p, text, since), ...inView].join('\n'), opens: true }])
+    const text = openingLine(agenda)
+    const choices = agenda.waiting.length ? openingChoices() : undefined
+    setLines((ls) => [...ls, { from: 'kit', text, tell: openingTell(p, text, since, agendaText(label(p), agenda)), opens: true, choices }])
     markAgendaSeen(p, at)
+  }
+
+  /** His pick, shown as his words in the thread; the agent never sees it, as the item it brings up tells it. */
+  const picked = (text: string): Line => ({ from: 'user', text, sent: text, app, item: null, local: true })
+
+  /** BEH-CHATV2-3: the ways to take what is waiting, offered on Kit's opening line. */
+  function openingChoices(): Choice[] {
+    return [
+      { label: MODES.quick, pick: () => latest.current.take('quick') },
+      { label: MODES.talk, pick: () => latest.current.take('talk') },
+      {
+        label: 'Something else',
+        pick: () => setLines((ls) => [...ls, picked('Something else'), { from: 'kit', text: "Go ahead, what's on your mind?", tell: '' }]),
+      },
+    ]
+  }
+
+  /** He picked how to take what is waiting: the item it brings up comes in by itself. */
+  function take(m: Mode) {
+    setLines((ls) => [...ls, picked(MODES[m])])
+    setMode(m)
+  }
+
+  /**
+   * BEH-CHATV2-3 (his kit#1003 19:35Z note: "I liked it before where the proposed answers were given as options"):
+   * a quick item's answers, one tap each, done by the page with no model call. Talking it through hands it to
+   * the agent, whose reply offers the answers it would suggest.
+   */
+  function quickChoices(card: InboxCard): Choice[] {
+    return [
+      { label: 'Approve', pick: () => void latest.current.approve(card) },
+      { label: 'Skip for now', pick: () => latest.current.done(card, 'skipped') },
+      { label: 'Talk it through', pick: () => void latest.current.talkThrough(card) },
+    ]
+  }
+
+  async function approve(card: InboxCard) {
+    if (handledNow.current.has(keyOf(card))) return
+    const { app: on, b } = card
+    try {
+      await setReview(on, b.id, 'approved')
+      done(card, 'approved', () => setReview(on, b.id, b.review.state as ReviewState, b.review.note))
+    } catch (e) {
+      setError(`Could not approve it: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
+  /** Puts the item to the agent, which asks him it in a line or two and offers its suggested answers. */
+  function talkThrough(card: InboxCard) {
+    talked.current.add(keyOf(card))
+    return send(
+      `${inViewTell(card)} [He wants to talk this item through. In a sentence or two, ask him what it needs him to decide, without its id or title, and offer the answers you would suggest with offer_options.]`,
+      undefined,
+      true,
+    )
   }
 
   if (apps.length === 0) return <p>There are no projects to talk about yet.</p>
@@ -208,6 +278,10 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   // Kit's own lines and the item coming into the thread do not retire them.
   const lastAgent = lines.map((l) => l.from).lastIndexOf('agent')
   const optionsAt = lines.slice(lastAgent + 1).some((l) => l.from === 'user' || l.from === 'switch') ? -1 : lastAgent
+  // BEH-CHATV2-3: Kit's choices, the same way: on its newest line with choices, until anything of his or the
+  // agent's follows it.
+  const lastChoices = lines.map((l) => l.from === 'kit' && !!l.choices).lastIndexOf(true)
+  const choicesAt = lines.slice(lastChoices + 1).some((l) => l.from === 'user' || l.from === 'agent' || l.from === 'switch') ? -1 : lastChoices
 
   const label = (a: string) => {
     const p = apps.find((x) => x.app === a)?.project ?? a
@@ -233,7 +307,12 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     const other = next ? null : (rest[0] ?? null)
     const here = label(projectOfApp(card.app))
     // In Chat v2 Kit's next line brings the next item up and asks it, so this one only says what was done.
-    const then = next
+    // In a quick run-through, the next quick item; when only items to talk through are left, Kit offers them.
+    const nextHere = v2 ? inHand(rest.filter((c) => projectOfApp(c.app) === projectOfApp(card.app)), mode) : next
+    const restHere = v2 && !nextHere && !!next
+    const then = restHere
+      ? "That's the quick ones done. The rest need a word from you."
+      : next
       ? v2
         ? ''
         : `Reply to answer the next item, or we can define new spec or discuss ${here}.`
@@ -245,7 +324,8 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       await undo?.()
       mark(card, false)
     }
-    setLines((ls) => [...ls, { from: 'kit', text: `${ACTED[how].said} “${card.b.title}”${words ? `: “${words}”` : ''}.${then ? ` ${then}` : ''}`, tell: `[He ${ACTED[how].told} ${card.b.id}]`, undo: back }])
+    const choices = restHere ? [{ label: MODES.talk, pick: () => latest.current.take('talk') }] : undefined
+    setLines((ls) => [...ls, { from: 'kit', text: `${ACTED[how].said} “${card.b.title}”${words ? `: “${words}”` : ''}.${then ? ` ${then}` : ''}`, tell: `[He ${ACTED[how].told} ${card.b.id}]`, undo: back, choices }])
   }
 
   /** Marks an item off this chat, or brings it back after an undo. */
@@ -393,7 +473,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   /**
    * `said` is a message Kit's own buttons send for him; his draft stays in the box. `designed` starts design mode.
    */
-  async function send(said?: string, designed?: string): Promise<void> {
+  async function send(said?: string, designed?: string, hidden = false): Promise<void> {
     const text = (said ?? draft).trim()
     if (text === '' || busy) return
     // His 19:28Z note: help is answered here, with no model call and no reply spent.
@@ -420,7 +500,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     const heads = [...(tell ? [`[Now talking about ${to ?? project}]`] : []), ...untold(before)]
     // His words always go whole; what goes ahead of them is cut to fit the server's limit.
     const sent = heads.length > 0 ? `${heads.join(' ').slice(0, MAX_TEXT - text.length - 1)} ${text}` : text
-    const after: Line[] = [...before, { from: 'user', text, sent, app: about, item: item?.b.id ?? null }]
+    const after: Line[] = [...before, { from: 'user', text, sent, app: about, item: item?.b.id ?? null, ...(hidden ? { hidden } : {}) }]
     setLines(after)
     if (said === undefined) setDraft('')
     setBusy(true)
@@ -518,6 +598,15 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
             <li key={i} className="chat-msg" data-from="kit">
               <span className="sr-only">Kit: </span>
               <div className="chat-bubble">{linked(l.text)}</div>
+              {l.choices && i === choicesAt && (
+                <div className="chat-actions chat-options" role="group" aria-label="Choices">
+                  {l.choices.map((c) => (
+                    <Button key={c.label} type="button" size="sm" variant="ghost" onClick={c.pick} disabled={busy}>
+                      {c.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
               {l.undo && (
                 <div className="chat-actions">
                   <Button type="button" size="sm" variant="ghost" onClick={() => void undoLine(l)} disabled={busy || l.undone}>
@@ -526,7 +615,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
                 </div>
               )}
             </li>
-          ) : (
+          ) : l.from === 'user' && l.hidden ? null : (
             <li key={i} className="chat-msg" data-from={l.from}>
               <span className="sr-only">{l.from === 'user' ? 'You: ' : 'Spec agent: '}</span>
               <div className="chat-bubble">{linked(l.text)}</div>
@@ -562,6 +651,16 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
             onShow={() => setLines((ls) => [...ls, itemLine(focus)])}
             busy={busy}
           />
+        ) : v2 && mode === null && waiting.some((c) => projectOfApp(c.app) === project) ? (
+          // BEH-CHATV2-3: nothing is in hand until he picks how to take what is waiting; he can pick at any time.
+          <div className="chat-focus" data-testid="chat-modes">
+            <Button type="button" size="sm" variant="ghost" onClick={() => take('quick')} disabled={busy}>
+              {MODES.quick}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => take('talk')} disabled={busy}>
+              {MODES.talk}
+            </Button>
+          </div>
         ) : (
           <div className="chat-focus muted" data-testid="chat-nothing">
             Nothing is waiting on you in {label(project)}. Ask about it, or describe something new for it.
@@ -629,6 +728,20 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       <div ref={end} aria-hidden="true" className="chat-end" />
     </section>
   )
+}
+
+/**
+ * BEH-CHATV2-3 (his kit#1003 19:35Z note: "two different modes where we can run through quick easy to address
+ * items or have more of a discussion"): a quick run-through takes the items he can answer at a glance (none
+ * needing context from him), each asked by Kit; talking through puts each to the agent, those needing context
+ * first.
+ */
+type Mode = 'quick' | 'talk'
+const MODES: Record<Mode, string> = { quick: 'Run through quick ones', talk: 'Talk some through' }
+const isQuick = (c: InboxCard) => !c.b.needsContext
+function inHand(here: InboxCard[], mode: Mode | null): InboxCard | undefined {
+  if (mode === null) return undefined
+  return mode === 'quick' ? here.find(isQuick) : (here.find((c) => !isQuick(c)) ?? here[0])
 }
 
 /** How he acted on an item, and how Kit says it in the chat and to the agent (his 17:54Z note). */
