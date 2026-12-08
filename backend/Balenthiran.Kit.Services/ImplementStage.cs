@@ -18,6 +18,12 @@ public static class ImplementStage
     /// repo) flagged it but wrote no Built line, so Kit stopped it as "left no list of what was built" instead of sending
     /// its flag to review. The heading is how Kit tells a run that finished from one that did not, so it is always written.
     /// </summary>
+    /// <summary>
+    /// kit#986: a build named its cards in 14 test titles, linked none and left each <c>pending</c>, so the Queue offered
+    /// all three cards again. The gate now refuses that (KitCheck), and the task says it first.
+    /// </summary>
+    public const string CloseCards = "A card is built only when its tests are linked to it where the project links tests to cards (its .tests.json beside the cards) and its `pending` line is deleted. If you build only part of a card, keep `pending` and add a line \"contract left: <what is not built>\" to it, or the gate fails.";
+
     public const string BuiltNothing = "Write the Built line even if you built nothing: then the one line under it is \"- nothing: <one-line reason>\", and step 6's Flag says why.";
 
     /// <summary>
@@ -53,7 +59,7 @@ public static class ImplementStage
         sb.Append("1. Check out branch ").Append(branch).Append(" from origin. Every change below goes on it.\n");
         sb.Append("2. Read the bundle below, the spec cards it names under Cards and the files it lists under Files. Search beyond them only when the bundle is wrong.\n");
         sb.Append("3. Write the tests under \"").Append(DesignStage.TestPlanHeading).Append("\" first, each naming its card id the way the tests around it do. Run them and see them fail.\n");
-        sb.Append("4. Write the code until those tests pass, then run ").Append(TestStage.WholeSuite).Append(", and make it pass. Change nothing the cards do not ask for. ").Append(Reachable).Append('\n');
+        sb.Append("4. Write the code until those tests pass, then run ").Append(TestStage.WholeSuite).Append(", and make it pass. Change nothing the cards do not ask for. ").Append(Reachable).Append(' ').Append(CloseCards).Append('\n');
         sb.Append("5. In ").Append(path).Append(", at the end of Context add a line \"").Append(BuiltHeading)
             .Append("\" and under it one \"- \" line per test you wrote, then one line saying how many tests the whole suite ran and that it passed. ")
             .Append(NameFailures).Append(' ').Append(BuiltNothing).Append('\n');

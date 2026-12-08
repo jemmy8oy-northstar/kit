@@ -4117,6 +4117,16 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_16_The_implement_task_says_a_card_is_built_only_when_its_tests_are_linked_and_pending_is_gone()
+    {
+        // kit#986 named NAV-6/7/8 in 14 test titles, linked none and left each pending, so the Queue offered them again.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.CloseCards, task);
+        Assert.Contains("its `pending` line is deleted", task);
+        Assert.Contains("\"contract left: <what is not built>\"", task);
+    }
+
+    [Fact]
     public void BEH_ORCH_6_The_implement_task_says_to_write_the_built_line_even_when_nothing_was_built()
     {
         // claude-code-bot#151: beh-users-13's run built nothing, flagged why, wrote no Built line, and was stopped for it.
