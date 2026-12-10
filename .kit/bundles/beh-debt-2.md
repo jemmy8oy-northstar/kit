@@ -1,6 +1,7 @@
 # No hand-written backend file grows past 1,500 lines, and the ones already past it only shrink
 Work-item: beh-debt-2
 Flag: BEH-DEBT-2's scenario ("when opens page:KitProjects, then sees region:KitMain") is copied from BEH-DEBT-1 and does not check the size rule, which is a build-time check on .cs files; the card's contracts describe the rule, so the tests will follow the contracts, not the scenario (level: low)
+Review: agreed — the test plan already follows the contracts (a kit check on .cs line counts), so the copied scenario is harmless and the bundle stands
 Cards:
 - BEH-DEBT-2
 Notes:
