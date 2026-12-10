@@ -2008,14 +2008,13 @@ behaviour BEH-DEBT-2 "No hand-written backend file grows past 1,500 lines, and t
   source defined claude-code-bot#35
   review unreviewed
   priority 3
-  pending
   actor engineer
   when opens page:KitProjects
   then sees region:KitMain
   contract my assumption (Northstar Review 2026-12-10): Pipeline.cs went from 2,247 to 2,912 lines in 14 days and PipelineTests.cs from 4,978 to 5,994, while the split waited on the spec move. The size rule does not depend on where the spec lives, so it does not wait for it
-  contract my assumption: kit check fails a non-generated .cs file over 1,500 lines, unless the file is on a list of files already over that size. Each listed file records its line count, and the check fails if the file grows past it. So the rule lands today without a big refactor, and Kit's agents, who write these files most, meet it on their next run
+  contract my assumption: the backend test suite (SourceSizeTests) fails a non-generated .cs file over 1,500 lines, unless the file is on a list of files already over that size. Each listed file records its line count, and the test fails if the file grows past it. A test, not kit check, because kit check reads a project's spec and this is a rule about Kit's own code. So the rule lands today without a big refactor, and Kit's agents, who write these files most, meet it on their next run
   contract my assumption: when a listed file shrinks, its recorded count goes down in the same PR, and a file under 1,500 lines comes off the list
-  contract my assumption, first slice after the check: Pipeline.cs is split by stage (triage, design, implement, review, merge) into partial-class files, with no behaviour change and the tests unchanged
+  contract my assumption: splitting Pipeline.cs is not a separate slice. The ratchet makes the split due the next time the file needs to grow: the run that needs room splits it by stage into partial-class files first, with no behaviour change
 
 feature FEAT-USER-PROCESS "One shared dev process, with memory per user"
   in EPIC-KIT-USERS
