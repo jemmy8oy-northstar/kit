@@ -1983,7 +1983,7 @@ behaviour BEH-SETTINGS-7 "He can wake the agent from Settings at its next look"
 
 feature FEAT-KIT-DEBT "Kit's backend carries less code: interfaces only at its boundaries"
   in EPIC-KIT-USERS
-  stage logic
+  stage development
 
 behaviour BEH-DEBT-1 "Kit's backend has interfaces only at its boundaries, and its tests run through the host against a test database"
   in FEAT-KIT-DEBT
