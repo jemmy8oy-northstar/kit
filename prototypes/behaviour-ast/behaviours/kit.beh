@@ -457,7 +457,7 @@ behaviour BEH-SCHED-1 "Each pipeline stage runs on its own schedule, independent
   in FEAT-SCHEDULE
   actor engineer
   source defined
-  review unreviewed
+  review denied Building can run while triage is running on the same project. Each pipeline stage runs on its own schedule, and an idle or slow stage does not delay or skip the others. Triage stays serial, one note at a time, and starts the next note only after the previous note's tickets are written.
   priority 3
   given stage:Triage
   when runs schedule:Own
