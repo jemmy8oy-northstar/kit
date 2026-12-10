@@ -51,7 +51,8 @@ public sealed class TestDirectiveTests
         var script = Collapse(File.ReadAllText(Path.Combine(RepoLayout.Root, "scripts", "test-suite.sh")));
         var runs = CiRuns(File.ReadAllLines(Path.Combine(RepoLayout.Root, ".github", "workflows", "ci.yml")));
 
-        Assert.Equal(9, runs.Count);
+        Assert.Equal(8, runs.Count);
+        Assert.DoesNotContain(runs, run => run.Length < 3);
         Assert.All(runs, run => Assert.Contains(run, script, StringComparison.Ordinal));
     }
 
@@ -82,7 +83,9 @@ public sealed class TestDirectiveTests
                 continue;
             }
 
-            if (m.Groups[2].Value.Trim() != ">")
+            // A literal block (`run: |`, as kit#919's gate is) is a block too: read as a command it was the
+            // one character "|", which every script contains, so the check passed on any script at all.
+            if (!Regex.IsMatch(m.Groups[2].Value.Trim(), @"^[>|][-+]?$"))
             {
                 runs.Add(Collapse(m.Groups[2].Value));
                 continue;
