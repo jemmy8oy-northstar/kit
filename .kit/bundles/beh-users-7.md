@@ -2,13 +2,13 @@
 Work-item: beh-users-7
 Flag: only part of BEH-USERS-7 is built: its usage page and the no-charge state are; the user's credit stop, the £15 subscription and its monthly expiry, bought credit and refunds have no code or tests, because no payment provider or credit store exists in this repo and the card leaves both open (level: high)
 Flag: the "my reading" line mixes £ and $ with no exchange rate, and its "3 to 6 PRs" range uses Opus at the low end and Sonnet at the high end, so the Sonnet figure is about 6 to 8 PRs (level: low)
+Review: escalated — the £/$ and PR-range fix already stands (a rate of $1.30 to the £ is stated; Opus 3 to 4 PRs, Sonnet 6 to 8); the open question is the unbuilt half: the credit stop, £15 subscription and monthly expiry, bought credit and refunds all need a payment provider and a credit store, which the card leaves open and BEH-USERS-9 still asks for, so he must pick the provider and where credit lives, or say to split those four into their own card. Silence: ship the usage page and no-charge state as built, and leave the four payment behaviours unbuilt on the card, waiting on his provider answer in BEH-USERS-9
 Cards:
 - BEH-USERS-7
 Notes:
 - kit.notes.md#2026-10-19-1721
 Files:
 Context:
-Review: revised — the reading line now states an assumed $1.30 to the £ and gives Opus (3 to 4 PRs) and Sonnet (6 to 8 PRs) separately instead of one mixed range
 Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-USERS-7. Its contracts:
 - his answer (kit.notes.md#2026-10-31-0058): AI support comes first, so this card waits for BEH-USERS-9, which now asks for the provider and cap
 - his list: "usage, cost and payment, charging for compute and AI tokens"
