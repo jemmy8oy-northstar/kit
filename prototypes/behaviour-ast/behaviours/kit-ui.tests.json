@@ -58,7 +58,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Stages.test.tsx", "title": "is Done only with behaviours beneath it, every one done on the behaviour board (BEH-STAGE-12)" }
   ],
   "BEH-STAGE-8": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the top bar link for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the menu entry for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
   ],
   "BEH-BOARD-10": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "takes each project in turn within one priority, so equal scores never read as a block of one project (BEH-BOARD-10)" }
@@ -218,7 +218,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "keeps every card when a history cannot be read, says so, and puts them after the dated ones" }
   ],
   "BEH-IDEA-1": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "Ideas leaves the top bar, and the Ideas project still opens at its URL (BEH-IDEA-1, BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "Ideas is in the menu and not the top bar, and the Ideas project still opens at its URL (BEH-IDEA-1, BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "keeps the Ideas file off the board, even when trials are shown (BEH-IDEA-1)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "leaves the Ideas file off the project list: ideas are not projects yet (BEH-IDEA-1)" }
   ],
@@ -283,7 +283,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links a card to its behaviour page and names its project" }
   ],
   "BEH-NAV-1": [
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links the board and the projects and marks the current view" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links the board and the projects from the menu and marks the current view" }
   ],
   "BEH-BOARD-1": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "puts each behaviour in the column for where it stands" },
@@ -334,7 +334,7 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "shows an epic its tagged features, linked, and their behaviours built out of total at any depth (BEH-EPIC-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "lists a feature tagged three levels down, and not the untagged parents above it (BEH-EPIC-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx", "title": "lists a feature tagged into an epic with no behaviours, and reads 0 of 0 built (BEH-EPIC-4)" },
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the top bar link for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "switches between the epic board and the ticket board, with the menu entry for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)" }
   ],
   "BEH-EPIC-8": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/EpicPage.test.tsx", "title": "shows the epic its title, id and project, its behaviours built out of total, and its features linked (BEH-EPIC-8)" },
@@ -550,10 +550,10 @@
     { "file": "prototypes/behaviour-ast/ui/src/components/OpeningPage.test.tsx", "title": "lets a GitHub connect return to the root go on to Settings" }
   ],
   "BEH-NAV-2": [
-    { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "puts the links on their own scrolling line on a phone, and hides the tagline (BEH-NAV-2)" }
+    { "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts", "title": "keeps the Inbox and the menu button on the header line on a phone, and hides the tagline (BEH-NAV-2)" }
   ],
   "BEH-NAV-3": [
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the global top bar on the epic board page holds only the epic board, the ticket board, the projects list and Settings, with no project views in it (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "on the board, the top bar holds only the Inbox and a menu button, with no Epics, Tickets, Projects or Settings button in it (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "opening a project shows its views as a tab row beneath the top bar, and the tab for the current page is marked active (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "the tab row appears on every page under a project (spec, notes, chat, runs, health, settings), and every tab stays inside that project (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "links a card to its behaviour page and names its project" },
@@ -686,6 +686,7 @@
     { "file": "backend/Balenthiran.Kit.Tests/FlagsTests.cs", "title": "BEH_FLAGS_2_a_tester_is_served_what_is_off_for_testers_and_not_the_table" },
     { "file": "backend/Balenthiran.Kit.Tests/FlagsTests.cs", "title": "BEH_FLAGS_2_a_caller_with_no_session_on_a_locked_kit_is_refused" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 leaves the navigation entry of a feature that is off for testers out of their bar" },
+    { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 leaves the Inbox out of the top bar when it is off for testers (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 shows the same feature in his bar when it is on for him" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 answers a direct visit to a switched-off page with a short message, not the page" },
     { "file": "prototypes/behaviour-ast/ui/src/components/FeatureGate.test.tsx", "title": "BEH-FLAGS-2 hides a board view that is off and leaves the epic board in the top bar" },
@@ -871,6 +872,59 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "links the id in a card the agent shows with show_note" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "splits text around the known ids only" }
   ],
+  "BEH-CHATV2-1": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on Kit's own short line with no model call and no count, offering how to take what is waiting" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the Chat itself still sends nothing on open" }
+  ],
+  "BEH-CHATV2-2": [
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "keeps each work item's newest ended run in the project since he last talked, newest first" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "takes every ended run when he has never opened it, and lists waiting items in order" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "names at most three worked items and never counts them; the agent is told the agenda in full" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on what is waiting alone when runs cannot be read" }
+  ],
+  "BEH-CHATV2-3": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on Kit's own short line with no model call and no count, offering how to take what is waiting" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "tells the agent the line it opened with and the agenda behind it, so it carries on rather than opening again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "tells the agent the opening line and the agenda with his first message, which is about no item until he picks one" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "\"Something else\" asks what is on his mind and puts no item in hand" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a quick run-through asks each quick item in its own words alone, with its answers to tap" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "talking through puts the item to the agent, whose reply offers its suggested answers" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a talk-through that fails is not retried by itself, and Kit offers to try again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "moving off an item, Kit brings the next one up in its own words, not as a card" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the card still shows when he asks to see the item again" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "is what the item asks, and nothing else" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "asks whether to keep a proposal that asks nothing in words" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "opens in a line with no model call and no count, asking how he wants to take what is waiting" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
+  ],
+  "BEH-CHATV2-4": [
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists notes whose newest answer came since he last talked, newest first, and leaves the rest out" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "cuts a long note to AGENDA_NOTE_CHARS and names the answers in the opening, so show_note can fetch them" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-4: a note answered in the background since he last talked opens the chat, with nothing else new" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_v2_instructions_explore_an_unprepared_topic_and_start_background_work_without_blocking" }
+  ],
+  "BEH-CHATV2-6": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a long v2 chat folds what no longer fits into one turn of his, carrying its agenda and its notes" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a fold that cannot hold every note keeps the newest, within the server's limit" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first, with the line it opened on" }
+  ],
+  "BEH-CHATV2-5": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no \"Ask Kit to note this chat\"" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: the Chat itself never asks for auto-notes" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_v2_turn_adds_the_v2_instructions_and_a_plain_turn_does_not" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_v2_flag_that_is_not_a_boolean_is_refused_and_reaches_no_model" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_v2_instructions_save_a_closed_topic_without_asking_and_only_once" }
+  ],
+  "BEH-CHAT-19": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with an item in hand, the chat-in-hand block shows its board column as text next to its id" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "each column is labelled as the board names it" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a pending item with no schedule place reads Queue, and a built one Done, as the board names them" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "Approve in the chat brings up the next item with its own label, with no reload" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "Undo after Approve puts the previous label back" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "Skip to next item shows the label of the next item in hand, not the skipped one" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing in hand, no state label is shown" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the state is shown as words, so it reads without colour" }
+  ],
   "BEH-CHAT-16": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "shows Kit’s line under a reply that stopped for length, and none under a whole one" },
     { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_reply_the_model_stopped_for_length_is_marked_truncated_and_a_whole_one_is_not" },
@@ -903,6 +957,29 @@
     { "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs", "title": "Health_that_GitHub_would_not_give_is_unavailable_with_its_reason" },
     { "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs", "title": "Reading_a_users_files_fetches_only_the_wanted_blobs_and_each_sha_once" },
     { "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs", "title": "A_file_read_that_times_out_or_a_repo_with_too_many_files_is_a_read_failure_not_a_crash" }
+  ],
+  "BEH-ORCH-13": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx", "title": "BEH-ORCH-13: opening the settings page (KitSettings) shows the scheduled review row in KitMain, with this project's own cadence, off for a new project" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx", "title": "BEH-ORCH-13: choosing a cadence posts it for that project alone, and says so" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_a_project_with_no_review_line_is_off_and_starts_no_review" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_a_due_project_gets_one_review_run_on_the_stronger_model_and_not_another_within_its_period" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_the_review_task_asks_for_notes_and_changes_no_code" },
+    { "file": "backend/Balenthiran.Kit.Tests/ScheduledReviewTests.cs", "title": "BEH_ORCH_13_the_cadence_is_set_per_project_and_every_project_starts_off" }
+  ],
+  "BEH-LOVABLE-1": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: opening the projects page (KitProjects) shows the onboarding entry in KitMain" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: with no Lovable repo found, the entry says so and that Lovable's GitHub sync must be on" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: a GitHub that could not be read is said, never shown as no Lovable repo" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: the onboarding source is a GitHub repo the user owns; a Lovable export file is not accepted" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: a repo the user does not own is refused as an onboarding source" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: a non-Lovable repo or other tech stack is not offered in this slice" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx", "title": "BEH-LOVABLE-1: the entry is not shown before a GitHub is connected" },
+    { "file": "backend/Balenthiran.Kit.Tests/LovableReposTests.cs", "title": "BEH_LOVABLE_1_a_repo_Lovables_sync_bot_committed_to_is_listed" },
+    { "file": "backend/Balenthiran.Kit.Tests/LovableReposTests.cs", "title": "BEH_LOVABLE_1_a_repo_with_no_Lovable_commit_is_not_listed" },
+    { "file": "backend/Balenthiran.Kit.Tests/LovableReposTests.cs", "title": "BEH_LOVABLE_1_a_repo_owned_by_someone_else_is_refused_and_never_read" },
+    { "file": "backend/Balenthiran.Kit.Tests/LovableReposTests.cs", "title": "BEH_LOVABLE_1_a_repo_that_already_has_a_beh_file_is_a_project_not_an_onboarding_source" },
+    { "file": "backend/Balenthiran.Kit.Tests/LovableReposTests.cs", "title": "BEH_LOVABLE_1_GitHub_failing_is_a_reason_and_the_route_says_it_in_gitHubError" },
+    { "file": "backend/Balenthiran.Kit.Tests/LovableReposTests.cs", "title": "BEH_LOVABLE_1_the_route_lists_the_owned_Lovable_repos_of_the_callers_own_account" }
   ],
   "BEH-CHAT-5": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "after a project change, Forget leaves the earlier turns out of what is sent, and the project is named again" }
@@ -952,8 +1029,8 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx", "title": "BEH-SPACE-6: ?tab=architecture opens the decisions, and its bar entry is the current one" }
   ],
   "BEH-SPACE-5": [
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 keeps Projects and Settings in the main navigation, and not the Inbox or Runs" },
-    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 reaches the all-projects Inbox from the entry page, not from the main navigation" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 keeps Projects and Settings in the menu, the Inbox in the top bar (BEH-NAV-4), and no Runs link (BEH-NAV-4)" },
+    { "file": "prototypes/behaviour-ast/ui/src/App.test.tsx", "title": "BEH-SPACE-5 reaches the all-projects Inbox from the entry page as well as the top bar (BEH-NAV-4)" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx", "title": "has an Inbox, Runs and Settings tab beside its chat and board, each on its own project page" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx", "title": "does not render the global Settings or Notifications on a project page" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx", "title": "lists only that project's cards, and another project's waiting card is not in it" },
@@ -1019,11 +1096,17 @@
     { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_client_stops_reading_after_its_rounds_and_an_action_ends_the_turn_at_once" }
   ],
   "BEH-ORCH-1": [
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_1_A_card_id_with_a_note_in_brackets_reads_as_the_id" },
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_1_A_card_with_a_note_not_in_trailing_brackets_is_still_refused" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_1_An_agent_that_ran_out_of_turns_but_exited_0_fails_the_run_at_the_turns_step" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_1_Any_other_error_result_that_exited_0_fails_the_run_at_the_result_step" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_1_A_success_result_is_not_mistaken_for_an_error" }
   ],
   "BEH-ORCH-2": [
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_Several_flag_lines_are_one_flag_at_the_highest_level" },
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_Two_low_flags_stay_low_and_an_unlevelled_one_makes_them_high" },
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_An_empty_flag_among_several_is_still_refused" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_2_A_build_that_adds_a_second_flag_line_under_the_reviewed_one_is_reviewed" },
     { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_A_flag_with_its_reason_survives_the_round_trip" },
     { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_A_flag_without_a_reason_is_refused" },
     { "file": "backend/Balenthiran.Kit.Tests/OrchestrationStageTests.cs", "title": "BEH_ORCH_2_A_review_survives_the_round_trip_straight_after_the_flag" },
@@ -1046,6 +1129,18 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_2_A_high_unlevelled_or_unreadable_flag_is_reviewed_on_the_review_model" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_2_The_spec_and_build_tasks_say_what_the_levels_mean" }
   ],
+  "BEH-ORCH-16": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "leads a project's own board with its open tickets, blocked first, each with its thread (BEH-ORCH-16)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "takes his reply under a blocked ticket, posts it to that ticket, and says the first agent will read it (BEH-ORCH-16 slice 3)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "leads the all-projects board with every project's tickets, each naming its project (BEH-ORCH-16)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "shows only the filtered project's tickets on its own board, and no project name on them (BEH-ORCH-16)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-16 shows and sums runs recorded as spec and build under design and implement" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_16_The_implement_task_says_a_card_is_built_only_when_its_tests_are_linked_and_pending_is_gone" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_pending_card_an_unlinked_test_title_names_fails_the_gate" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_pending_card_with_a_left_line_says_why_and_passes" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_pending_card_holding_a_question_says_why_and_passes" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_title_naming_a_longer_id_is_not_the_pending_card" }
+  ],
   "BEH-ORCH-17": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_17_The_runs_list_says_when_a_runner_took_each_run_still_going_and_when_it_counts_as_lost" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-17 shows each run still going: how long it has run and when it counts as lost, or how long it has waited" },
@@ -1059,11 +1154,16 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_17_A_run_with_no_limit_of_its_own_keeps_the_150_minute_lease_and_no_give_up_time" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_17_The_pool_gives_a_run_the_claims_time_limit_and_none_when_the_claim_has_none" }
   ],
+  "BEH-DEBT-2": [
+    { "file": "backend/Balenthiran.Kit.Tests/SourceSizeTests.cs", "title": "BEH_DEBT_2_no_hand_written_backend_file_grows_past_the_ceiling_and_those_past_it_only_shrink" },
+    { "file": "backend/Balenthiran.Kit.Tests/SourceSizeTests.cs", "title": "BEH_DEBT_2_the_grandfathered_list_names_only_files_that_exist_and_are_still_over_the_ceiling" }
+  ],
   "BEH-ORCH-19": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_a_build_run_that_fails_is_run_again_twice_and_then_blocked_saying_where_it_stopped" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_a_build_run_that_changed_nothing_is_run_again_and_a_good_one_then_opens_the_pull_request" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_with_no_retries_a_lost_build_run_blocks_at_once_and_says_it_was_lost" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_after_a_restart_a_ticket_a_run_blocked_is_tried_again_and_one_waiting_on_a_person_is_not" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_after_a_restart_a_ticket_a_failed_review_run_blocked_runs_its_stage_again" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_only_a_block_a_run_made_is_retryable" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_a_built_ticket_blocked_by_a_conflict_comes_back_after_a_restart_and_gets_a_resolve_run" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_a_lost_test_run_leaves_the_ticket_built_and_the_next_merge_look_tests_it_again" },
@@ -1163,6 +1263,10 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-10 shows a Merged line under the pull request link once Kit merged it" }
   ],
   "BEH-ORCH-11": [
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_build_whose_cards_were_built_on_the_base_meanwhile_stops_as_superseded_and_starts_no_run" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_build_whose_cards_are_still_pending_on_the_base_goes_on_to_its_test" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_build_of_a_card_that_was_already_built_is_a_refinement_and_is_never_superseded" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_superseded_check_never_stops_a_pull_request_that_merged" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_branch_behind_its_base_is_updated_and_waited_on_before_its_checks_are_read" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_branch_not_behind_goes_on_to_the_checks_and_the_merge_as_before" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_branch_github_cannot_update_has_a_conflict_and_is_refused" },
@@ -1188,30 +1292,18 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_bundle_under_a_new_slug_still_opens_a_ticket_and_leaves_the_open_one_alone" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_the_ticket_list_holds_the_highest_priority_first_and_at_most_the_cap" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_long_ticket_lists_are_cut_by_size_and_never_push_the_task_past_its_limit" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_the_context_switch_off_a_triaged_item_goes_straight_to_spec_and_the_ticket_is_ready" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_the_context_switch_on_a_triaged_item_waits_as_a_new_ticket_and_no_run_starts_until_the_job_ticks" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_one_tick_takes_only_the_highest_priority_new_ticket" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_among_equal_priorities_the_oldest_ticket_goes_first" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_project_with_a_run_in_flight_is_skipped_and_another_project_goes_ahead" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_nothing_waiting_a_tick_enqueues_no_run" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_context_run_that_worked_makes_the_ticket_ready_and_queues_it_for_spec" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_context_run_that_did_not_work_stops_the_ticket_with_why" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_flagged_context_run_is_reviewed_and_an_agreed_review_queues_spec" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_flagged_triage_that_a_review_agreed_to_waits_for_the_context_job" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_after_a_restart_a_new_ticket_waits_for_the_job_when_the_switch_is_on_and_is_specced_when_it_is_off" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_resumed_tickets_priority_is_kept_when_it_is_saved_again" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_KIT_PIPELINE_JOB_CONTEXT_is_off_unless_it_says_on_and_a_typo_throws" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_the_context_stage_runs_on_triages_model_and_turns_unless_set_and_the_job_looks_every_two_minutes" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_triaged_item_goes_straight_to_spec_and_the_ticket_is_ready" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_the_pipeline_jobs_look_every_two_minutes_unless_set" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_the_plan_switch_off_a_queued_spec_item_starts_as_before_and_a_plan_tick_does_nothing" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_the_plan_switch_on_and_the_context_switch_off_a_triaged_item_waits_at_ready_until_the_plan_tick" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_the_plan_switch_on_a_triaged_item_waits_at_ready_until_the_plan_tick" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_resumed_tickets_priority_is_kept_when_it_is_saved_again" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_one_plan_tick_takes_only_the_highest_priority_ready_ticket" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_among_equal_priorities_the_plan_job_takes_the_oldest_ticket_first" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_the_plan_job_skips_a_project_with_a_run_in_flight_and_another_project_goes_ahead" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_nothing_waiting_a_plan_tick_enqueues_no_run" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_both_switches_on_a_context_run_that_worked_leaves_the_ticket_waiting_for_the_plan_tick" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_the_plan_switch_on_a_scheduled_card_waits_for_the_plan_tick" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_after_a_restart_a_ready_ticket_waits_for_the_plan_job_when_the_switch_is_on_and_is_specced_when_it_is_off" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_KIT_PIPELINE_JOB_PLAN_is_off_unless_it_says_on_and_a_typo_throws" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_KIT_PIPELINE_JOB_DESIGN_is_off_unless_it_says_on_and_a_typo_throws" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_job_is_registered_only_for_a_switch_that_is_on" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_the_build_switch_off_a_specced_items_build_starts_as_before_and_a_build_tick_does_nothing" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_the_build_switch_on_a_specced_item_waits_as_a_planned_ticket_until_the_build_tick" },
@@ -1220,10 +1312,9 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_the_build_job_skips_a_project_with_a_run_in_flight_and_another_project_goes_ahead" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_built_ticket_is_never_taken_by_a_build_tick" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_after_a_restart_a_planned_ticket_waits_for_the_build_job_when_the_switch_is_on_and_is_built_when_it_is_off" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_all_three_switches_on_a_ticket_walks_new_then_ready_then_planned_one_tick_at_a_time" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_KIT_PIPELINE_JOB_BUILD_is_off_unless_it_says_on_and_a_typo_throws" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_with_both_switches_on_a_ticket_walks_ready_then_planned_one_tick_at_a_time" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_KIT_PIPELINE_JOB_IMPLEMENT_is_off_unless_it_says_on_and_a_typo_throws" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_job_is_registered_for_the_build_switch" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_the_context_task_carries_the_bundle_or_says_where_to_read_it" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_tickets_priority_is_the_lowest_among_its_cards" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_ticket_with_no_card_or_no_priority_on_its_cards_has_priority_3" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_card_missing_from_the_corpus_is_ignored" },
@@ -1256,6 +1347,17 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_the_resolve_task_says_how_to_resolve_each_shared_kind_of_file" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_conflict_names_the_head_commit_it_was_found_at" }
   ],
+  "BEH-ORCH-6": [
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_The_bot_key_reads_runs_as_the_operator" },
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_The_bot_key_reads_the_pipeline_and_the_projects_with_no_session" },
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_The_bot_key_refuses_a_post_put_or_delete_and_writes_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_A_wrong_bearer_is_the_same_401_as_none" },
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_With_no_key_set_a_bearer_changes_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/BotReadKeyTests.cs", "title": "BEH_ORCH_6_A_session_cookie_wins_over_the_bearer" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_runs_json_carries_each_runs_work_item" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_implement_task_says_code_only_its_test_calls_is_not_built" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_6_The_implement_task_says_to_write_the_built_line_even_when_nothing_was_built" }
+  ],
   "BEH-ORCH-12": [
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_12_a_private_repos_pull_request_with_no_actions_run_asks_for_a_test_of_its_head" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_12_a_private_repos_pull_request_is_merged_at_exactly_the_commit_a_kit_test_passed_at" },
@@ -1269,6 +1371,9 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_test_run_that_passed_is_remembered_and_the_next_merge_look_merges_that_commit" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_test_run_that_failed_leaves_the_item_built_and_the_next_merge_look_starts_a_fix_run_at_that_head" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_fix_run_that_left_the_head_where_it_was_stops_the_item_with_why" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_red_that_a_retest_does_not_repeat_was_load_and_the_ticket_goes_on_to_merge" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_fix_task_names_the_exact_test_command_that_judged_it_red" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_fix_run_of_a_project_with_a_test_line_is_told_that_command_and_is_still_an_agent" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_ticket_gets_at_most_two_fix_runs_and_a_failed_fix_run_says_so" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_a_test_run_that_ran_out_of_time_or_crashed_stops_the_item_and_starts_no_fix" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_12_build_resolve_fix_and_test_all_name_the_same_whole_suite_with_its_ci_steps" },
@@ -1326,5 +1431,17 @@
     { "file": "backend/Balenthiran.Kit.Tests/RunVisibilityTests.cs", "title": "BEH_VIS_2_a_finished_run_lists_the_reviews_it_requested_with_the_stage_and_agent" },
     { "file": "backend/Balenthiran.Kit.Tests/AgentRunTests.cs", "title": "BEH_VIS_2_with_no_session_cost_record_every_stage_cost_is_unknown_and_the_page_still_renders" },
     { "file": "backend/Balenthiran.Kit.Tests/RunVisibilityTests.cs", "title": "BEH_VIS_2_the_page_only_reads_the_cost_record_and_writes_none" }
+  ],
+  "BEH-PROJCONF-1": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: opening a project's integrations page (KitIntegrations) shows its secrets in KitMain, with each key name and when it was written" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: a saved value is posted to this project's secret and never appears on the page again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: a project's secrets are listed on its own page and not on another project's" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: a signed-in non-operator is told only the operator changes integrations, and is shown no form or secret (BEH-USERS-8)" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_opening_the_integrations_read_lists_each_secret_by_name_key_names_and_time_never_a_value" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_saved_value_goes_through_the_seam_and_is_never_read_back" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_one_projects_secrets_are_not_shown_on_another_projects_integrations_page" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_signed_in_non_operator_is_refused_every_write_with_403_and_a_signed_out_request_gets_401" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_bad_name_an_empty_or_oversized_value_is_refused_and_stores_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_with_no_vault_configured_a_secret_is_neither_saved_nor_listed" }
   ]
 }

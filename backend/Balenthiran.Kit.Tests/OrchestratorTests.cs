@@ -37,28 +37,28 @@ public class OrchestratorTests
         var item = Item(PipelineStage.Triage, WorkItemStatus.Queued);
 
         item = Orchestrator.Advance(Orchestrator.Start(item), Ok(PipelineStage.Triage));
-        Assert.Equal(Item(PipelineStage.Spec, WorkItemStatus.Queued), item);
+        Assert.Equal(Item(PipelineStage.Design, WorkItemStatus.Queued), item);
 
-        item = Orchestrator.Advance(Orchestrator.Start(item), Ok(PipelineStage.Spec));
-        Assert.Equal(Item(PipelineStage.Build, WorkItemStatus.Queued), item);
+        item = Orchestrator.Advance(Orchestrator.Start(item), Ok(PipelineStage.Design));
+        Assert.Equal(Item(PipelineStage.Implement, WorkItemStatus.Queued), item);
 
-        item = Orchestrator.Advance(Orchestrator.Start(item), Ok(PipelineStage.Build));
-        Assert.Equal(Item(PipelineStage.Build, WorkItemStatus.Done), item);
+        item = Orchestrator.Advance(Orchestrator.Start(item), Ok(PipelineStage.Implement));
+        Assert.Equal(Item(PipelineStage.Implement, WorkItemStatus.Done), item);
     }
 
     [Fact]
     public void BEH_ORCH_3_A_build_with_no_bundle_is_still_done()
     {
-        var done = Orchestrator.Advance(Item(PipelineStage.Build, WorkItemStatus.Running), new StageResult(PipelineStage.Build, true, null, null));
+        var done = Orchestrator.Advance(Item(PipelineStage.Implement, WorkItemStatus.Running), new StageResult(PipelineStage.Implement, true, null, null));
 
         Assert.Equal(WorkItemStatus.Done, done.Status);
-        Assert.Equal(PipelineStage.Build, done.Stage);
+        Assert.Equal(PipelineStage.Implement, done.Stage);
         Assert.Null(done.StoppedBecause);
     }
 
     [Theory]
     [InlineData(PipelineStage.Triage)]
-    [InlineData(PipelineStage.Spec)]
+    [InlineData(PipelineStage.Design)]
     public void BEH_ORCH_3_A_triage_or_spec_with_no_bundle_stops_the_item(PipelineStage stage)
     {
         var stopped = Orchestrator.Advance(Item(stage, WorkItemStatus.Running), new StageResult(stage, true, null, null));
@@ -70,8 +70,8 @@ public class OrchestratorTests
 
     [Theory]
     [InlineData(PipelineStage.Triage)]
-    [InlineData(PipelineStage.Spec)]
-    [InlineData(PipelineStage.Build)]
+    [InlineData(PipelineStage.Design)]
+    [InlineData(PipelineStage.Implement)]
     public void BEH_ORCH_3_A_flag_at_any_stage_queues_a_review_of_that_stage(PipelineStage stage)
     {
         var next = Orchestrator.Advance(Item(stage, WorkItemStatus.Running), Flagged(stage));
@@ -84,28 +84,28 @@ public class OrchestratorTests
     [InlineData(ReviewOutcome.Revised)]
     public void BEH_ORCH_3_An_agreed_or_revised_review_resumes_at_the_stage_after_the_flagged_one(ReviewOutcome outcome)
     {
-        var inReview = Item(PipelineStage.Review, WorkItemStatus.Running, reviewed: PipelineStage.Spec);
+        var inReview = Item(PipelineStage.Review, WorkItemStatus.Running, reviewed: PipelineStage.Design);
 
-        Assert.Equal(Item(PipelineStage.Build, WorkItemStatus.Queued), Orchestrator.Advance(inReview, Reviewed(outcome)));
+        Assert.Equal(Item(PipelineStage.Implement, WorkItemStatus.Queued), Orchestrator.Advance(inReview, Reviewed(outcome)));
         Assert.Equal(
-            Item(PipelineStage.Spec, WorkItemStatus.Queued),
+            Item(PipelineStage.Design, WorkItemStatus.Queued),
             Orchestrator.Advance(inReview with { ReviewedStage = PipelineStage.Triage }, Reviewed(outcome)));
         Assert.Equal(
-            Item(PipelineStage.Build, WorkItemStatus.Done),
-            Orchestrator.Advance(inReview with { ReviewedStage = PipelineStage.Build }, Reviewed(outcome)));
+            Item(PipelineStage.Implement, WorkItemStatus.Done),
+            Orchestrator.Advance(inReview with { ReviewedStage = PipelineStage.Implement }, Reviewed(outcome)));
     }
 
     [Fact]
     public void BEH_ORCH_3_A_flagged_spec_goes_to_review_and_an_agreed_review_resumes_at_build()
     {
-        var item = Item(PipelineStage.Spec, WorkItemStatus.Queued);
+        var item = Item(PipelineStage.Design, WorkItemStatus.Queued);
 
-        item = Orchestrator.Advance(Orchestrator.Start(item), Flagged(PipelineStage.Spec));
+        item = Orchestrator.Advance(Orchestrator.Start(item), Flagged(PipelineStage.Design));
         Assert.Equal(PipelineStage.Review, item.Stage);
-        Assert.Equal(PipelineStage.Spec, item.ReviewedStage);
+        Assert.Equal(PipelineStage.Design, item.ReviewedStage);
 
         item = Orchestrator.Advance(Orchestrator.Start(item), Reviewed(ReviewOutcome.Agreed));
-        Assert.Equal(Item(PipelineStage.Build, WorkItemStatus.Queued), item);
+        Assert.Equal(Item(PipelineStage.Implement, WorkItemStatus.Queued), item);
         Assert.Null(item.ReviewedStage);
     }
 
@@ -113,7 +113,7 @@ public class OrchestratorTests
     public void BEH_ORCH_3_An_escalated_review_stops_the_item_with_the_review_note()
     {
         var stopped = Orchestrator.Advance(
-            Item(PipelineStage.Review, WorkItemStatus.Running, reviewed: PipelineStage.Spec),
+            Item(PipelineStage.Review, WorkItemStatus.Running, reviewed: PipelineStage.Design),
             Reviewed(ReviewOutcome.Escalated, "which of the two cards wins?"));
 
         Assert.Equal(WorkItemStatus.Stopped, stopped.Status);
@@ -139,11 +139,11 @@ public class OrchestratorTests
     public void BEH_ORCH_3_A_failed_run_stops_the_item_with_the_error()
     {
         var stopped = Orchestrator.Advance(
-            Item(PipelineStage.Build, WorkItemStatus.Running),
-            new StageResult(PipelineStage.Build, false, Bundle(), "the tests never passed"));
+            Item(PipelineStage.Implement, WorkItemStatus.Running),
+            new StageResult(PipelineStage.Implement, false, Bundle(), "the tests never passed"));
 
         Assert.Equal(WorkItemStatus.Stopped, stopped.Status);
-        Assert.Equal(PipelineStage.Build, stopped.Stage);
+        Assert.Equal(PipelineStage.Implement, stopped.Stage);
         Assert.Equal("the tests never passed", stopped.StoppedBecause);
     }
 
@@ -151,8 +151,8 @@ public class OrchestratorTests
     public void BEH_ORCH_3_A_result_for_another_stage_or_for_an_item_that_is_not_running_is_refused()
     {
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            Orchestrator.Advance(Item(PipelineStage.Spec, WorkItemStatus.Running), Ok(PipelineStage.Triage)));
-        Assert.Equal("the item is running Spec but the result is for Triage", ex.Message);
+            Orchestrator.Advance(Item(PipelineStage.Design, WorkItemStatus.Running), Ok(PipelineStage.Triage)));
+        Assert.Equal("the item is running Design but the result is for Triage", ex.Message);
 
         foreach (var status in new[] { WorkItemStatus.Queued, WorkItemStatus.Stopped, WorkItemStatus.Done })
         {
@@ -168,9 +168,9 @@ public class OrchestratorTests
     public void BEH_ORCH_3_Startable_gives_one_queued_item_per_project_in_queue_order()
     {
         var a1 = Item(PipelineStage.Triage, WorkItemStatus.Queued, "alpha", "a-one");
-        var b1 = Item(PipelineStage.Spec, WorkItemStatus.Queued, "beta", "b-one");
+        var b1 = Item(PipelineStage.Design, WorkItemStatus.Queued, "beta", "b-one");
         var a2 = Item(PipelineStage.Triage, WorkItemStatus.Queued, "alpha", "a-two");
-        var b2 = Item(PipelineStage.Build, WorkItemStatus.Queued, "beta", "b-two");
+        var b2 = Item(PipelineStage.Implement, WorkItemStatus.Queued, "beta", "b-two");
 
         Assert.Equal([a1, b1], Orchestrator.Startable([a1, b1, a2, b2]));
         Assert.Equal([b2, a2], Orchestrator.Startable([b2, a2, b1, a1]));
@@ -179,7 +179,7 @@ public class OrchestratorTests
     [Fact]
     public void BEH_ORCH_3_A_project_with_a_running_item_waits_and_other_projects_are_not_held_up()
     {
-        var running = Item(PipelineStage.Spec, WorkItemStatus.Running, "alpha", "a-one");
+        var running = Item(PipelineStage.Design, WorkItemStatus.Running, "alpha", "a-one");
         var waiting = Item(PipelineStage.Triage, WorkItemStatus.Queued, "alpha", "a-two");
         var other = Item(PipelineStage.Triage, WorkItemStatus.Queued, "beta", "b-one");
 
@@ -191,8 +191,8 @@ public class OrchestratorTests
     public void BEH_ORCH_3_Stopped_and_done_items_are_never_startable_and_do_not_hold_a_project()
     {
         var stopped = Item(PipelineStage.Review, WorkItemStatus.Stopped, "alpha", "a-one");
-        var done = Item(PipelineStage.Build, WorkItemStatus.Done, "alpha", "a-two");
-        var queued = Item(PipelineStage.Spec, WorkItemStatus.Queued, "alpha", "a-four");
+        var done = Item(PipelineStage.Implement, WorkItemStatus.Done, "alpha", "a-two");
+        var queued = Item(PipelineStage.Design, WorkItemStatus.Queued, "alpha", "a-four");
 
         Assert.Equal([queued], Orchestrator.Startable([stopped, done, queued]));
         Assert.Empty(Orchestrator.Startable([]));
@@ -202,12 +202,12 @@ public class OrchestratorTests
     public void BEH_ORCH_3_Start_runs_a_queued_item_and_refuses_any_other()
     {
         Assert.Equal(
-            Item(PipelineStage.Spec, WorkItemStatus.Running),
-            Orchestrator.Start(Item(PipelineStage.Spec, WorkItemStatus.Queued)));
+            Item(PipelineStage.Design, WorkItemStatus.Running),
+            Orchestrator.Start(Item(PipelineStage.Design, WorkItemStatus.Queued)));
 
         foreach (var status in new[] { WorkItemStatus.Running, WorkItemStatus.Stopped, WorkItemStatus.Done })
         {
-            var ex = Assert.Throws<InvalidOperationException>(() => Orchestrator.Start(Item(PipelineStage.Spec, status)));
+            var ex = Assert.Throws<InvalidOperationException>(() => Orchestrator.Start(Item(PipelineStage.Design, status)));
             Assert.Equal($"only a queued item can start, not one that is {status}", ex.Message);
         }
     }
@@ -221,11 +221,11 @@ public class OrchestratorTests
 
         Assert.Equal(30, Orchestrator.TurnsFor(PipelineStage.Triage, turns));
         Assert.Equal(20, Orchestrator.TurnsFor(PipelineStage.Review, turns));
-        Assert.Equal(30, Orchestrator.TurnsFor(PipelineStage.Spec, turns));
-        Assert.Equal(100, Orchestrator.TurnsFor(PipelineStage.Build, turns));
+        Assert.Equal(30, Orchestrator.TurnsFor(PipelineStage.Design, turns));
+        Assert.Equal(100, Orchestrator.TurnsFor(PipelineStage.Implement, turns));
         var settings = new KitSettings("d", "r", null, "dist");
-        Assert.Equal((30, 20, 30, 100), (settings.StageTurnsTriage, settings.StageTurnsReview, settings.StageTurnsSpec, settings.StageTurnsBuild));
-        Assert.Equal((30, 20, 30, 100), (KitSettings.ParseStageTurnsTriage(null), KitSettings.ParseStageTurnsReview(""), KitSettings.ParseStageTurnsSpec("  "), KitSettings.ParseStageTurnsBuild(null)));
+        Assert.Equal((30, 20, 30, 100), (settings.StageTurnsTriage, settings.StageTurnsReview, settings.StageTurnsDesign, settings.StageTurnsImplement));
+        Assert.Equal((30, 20, 30, 100), (KitSettings.ParseStageTurnsTriage(null), KitSettings.ParseStageTurnsReview(""), KitSettings.ParseStageTurnsDesign("  "), KitSettings.ParseStageTurnsImplement(null)));
     }
 
     [Fact]
@@ -235,21 +235,21 @@ public class OrchestratorTests
 
         Assert.Equal(1, Orchestrator.TurnsFor(PipelineStage.Triage, turns));
         Assert.Equal(2, Orchestrator.TurnsFor(PipelineStage.Review, turns));
-        Assert.Equal(3, Orchestrator.TurnsFor(PipelineStage.Spec, turns));
-        Assert.Equal(4, Orchestrator.TurnsFor(PipelineStage.Build, turns));
+        Assert.Equal(3, Orchestrator.TurnsFor(PipelineStage.Design, turns));
+        Assert.Equal(4, Orchestrator.TurnsFor(PipelineStage.Implement, turns));
     }
 
     [Fact]
     public void BEH_ORCH_5_A_turn_limit_is_read_from_the_environment_or_refused()
     {
         Assert.Equal(7, KitSettings.ParseStageTurnsTriage(" 7 "));
-        Assert.Equal(250, KitSettings.ParseStageTurnsBuild("250"));
+        Assert.Equal(250, KitSettings.ParseStageTurnsImplement("250"));
         foreach (var bad in new[] { "0", "-5", "1.5", "ten", "7 turns", "+3", "99999999999" })
         {
             Assert.Throws<InvalidOperationException>(() => KitSettings.ParseStageTurnsTriage(bad));
             Assert.Throws<InvalidOperationException>(() => KitSettings.ParseStageTurnsReview(bad));
-            Assert.Throws<InvalidOperationException>(() => KitSettings.ParseStageTurnsSpec(bad));
-            Assert.Throws<InvalidOperationException>(() => KitSettings.ParseStageTurnsBuild(bad));
+            Assert.Throws<InvalidOperationException>(() => KitSettings.ParseStageTurnsDesign(bad));
+            Assert.Throws<InvalidOperationException>(() => KitSettings.ParseStageTurnsImplement(bad));
         }
     }
 
@@ -262,28 +262,28 @@ public class OrchestratorTests
 
         Assert.Equal("m-triage", Orchestrator.ModelFor(PipelineStage.Triage, models));
         Assert.Equal("m-review", Orchestrator.ModelFor(PipelineStage.Review, models));
-        Assert.Equal("m-spec", Orchestrator.ModelFor(PipelineStage.Spec, models));
-        Assert.Equal("m-build", Orchestrator.ModelFor(PipelineStage.Build, models));
+        Assert.Equal("m-spec", Orchestrator.ModelFor(PipelineStage.Design, models));
+        Assert.Equal("m-build", Orchestrator.ModelFor(PipelineStage.Implement, models));
     }
 
     [Fact]
     public void BEH_ORCH_3_Spec_and_build_models_default_to_haiku()
     {
-        Assert.Equal("claude-haiku-5-5", KitSettings.ParseStageModelSpec(null));
-        Assert.Equal("claude-haiku-5-5", KitSettings.ParseStageModelBuild("  "));
-        Assert.Equal("claude-haiku-5-5", new KitSettings("d", "r", null, "dist").StageModelSpec);
-        Assert.Equal("claude-haiku-5-5", new KitSettings("d", "r", null, "dist").StageModelBuild);
+        Assert.Equal("claude-haiku-5-5", KitSettings.ParseStageModelDesign(null));
+        Assert.Equal("claude-haiku-5-5", KitSettings.ParseStageModelImplement("  "));
+        Assert.Equal("claude-haiku-5-5", new KitSettings("d", "r", null, "dist").StageModelDesign);
+        Assert.Equal("claude-haiku-5-5", new KitSettings("d", "r", null, "dist").StageModelImplement);
     }
 
     [Fact]
     public void BEH_ORCH_3_A_spec_or_build_model_is_read_from_the_environment_or_refused()
     {
-        Assert.Equal("claude-sonnet-5-5", KitSettings.ParseStageModelSpec(" claude-sonnet-5-5 "));
-        Assert.Equal("claude-fable-1", KitSettings.ParseStageModelBuild("claude-fable-1"));
+        Assert.Equal("claude-sonnet-5-5", KitSettings.ParseStageModelDesign(" claude-sonnet-5-5 "));
+        Assert.Equal("claude-fable-1", KitSettings.ParseStageModelImplement("claude-fable-1"));
         foreach (var bad in new[] { "has space", "-leading", "a/b", "x;rm", new string('a', 65) })
         {
-            Assert.Throws<InvalidOperationException>(() => KitSettings.ParseStageModelSpec(bad));
-            Assert.Throws<InvalidOperationException>(() => KitSettings.ParseStageModelBuild(bad));
+            Assert.Throws<InvalidOperationException>(() => KitSettings.ParseStageModelDesign(bad));
+            Assert.Throws<InvalidOperationException>(() => KitSettings.ParseStageModelImplement(bad));
         }
     }
 

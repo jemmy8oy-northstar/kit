@@ -33,7 +33,7 @@ public class PipelineTests
         private readonly string root;
         private readonly bool owned;
 
-        public Rig(string corpus = Corpus, bool on = true, IReadOnlySet<string>? projects = null, bool canOpenPulls = true, StageTurnSettings? turns = null, bool scheduled = false, string? schedule = null, ITriagedNoteStore? sorted = null, string? root = null, bool merge = false, TimeProvider? clock = null, ITicketStore? tickets = null, bool contextJob = false, bool planJob = false, bool buildJob = false, bool mergeJob = false, IPullRequestMerger? merger = null, int runRetries = 0)
+        public Rig(string corpus = Corpus, bool on = true, IReadOnlySet<string>? projects = null, bool canOpenPulls = true, StageTurnSettings? turns = null, bool scheduled = false, string? schedule = null, ITriagedNoteStore? sorted = null, string? root = null, bool merge = false, TimeProvider? clock = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false, bool mergeJob = false, IPullRequestMerger? merger = null, int runRetries = 0, MemoryAgentRunStore? store = null)
         {
             owned = root is null;
             Tickets = tickets ?? new MemoryTicketStore();
@@ -46,11 +46,11 @@ public class PipelineTests
                 File.WriteAllText(Path.Combine(root, "demo.schedule"), schedule);
             }
 
-            Store = new MemoryAgentRunStore();
+            Store = store ?? new MemoryAgentRunStore();
             Pool = new RunnerPool(Store, clock);
             var corpora = new CorpusDirectory(root, root);
             var viewer = new ProjectViewer(corpora, new CorpusParser(), new BehaviourResolver(), new TestGenerator(), new ProjectReporter());
-            Pipeline = on ? new Pipeline(corpora, Pool, Store, Models, clock: clock, projects: projects, pulls: canOpenPulls ? Pulls : null, turns: turns, scheduled: scheduled, sorted: Sorted, merger: merger ?? Merges, merge: merge, tickets: Tickets, jobs: Jobs(contextJob, planJob, buildJob, mergeJob), runRetries: runRetries) : null;
+            Pipeline = on ? new Pipeline(corpora, Pool, Store, Models, clock: clock, projects: projects, pulls: canOpenPulls ? Pulls : null, turns: turns, scheduled: scheduled, sorted: Sorted, merger: merger ?? Merges, merge: merge, tickets: Tickets, jobs: Jobs(planJob, buildJob, mergeJob), runRetries: runRetries) : null;
             // One fixed minute: every note shares its date, as notes left in the same minute do, so a ref alone cannot tell them apart.
             Router = new KitRouter(corpora, viewer, new UiBundle(Path.Combine(root, "no-bundle")), null, clock: new Clock(), runStore: Store, runLauncher: Pool, runnerPool: Pool, pipeline: Pipeline);
             Routes = new RunnerPoolRoutes(Pool, Store, PoolToken, TimeSpan.Zero, clock: clock, pipeline: Pipeline);
@@ -75,6 +75,8 @@ public class PipelineTests
         public KitRouter Router { get; }
 
         public RunnerPoolRoutes Routes { get; }
+
+        public string NotesFile => Path.Combine(root, "demo.notes.md");
 
         public void Note(string text, string kind = "note", string? behaviour = null)
         {
@@ -103,17 +105,18 @@ public class PipelineTests
 
         // Kit restarting: the same files and the same triaged-notes store, but a new pool, run store and pipeline,
         // so everything kept in memory is gone. Disposing the restarted rig leaves the files to this one. Tickets
-        // are kept only when asked for (BEH-ORCH-11), so the BEH-ORCH-8 restarts above them are as they were.
-        public Rig Restart(ITriagedNoteStore? sorted = null, ITicketStore? tickets = null, bool contextJob = false, bool planJob = false, bool buildJob = false) => new(sorted: sorted ?? Sorted, root: root, tickets: tickets, contextJob: contextJob, planJob: planJob, buildJob: buildJob);
+        // are kept only when asked for (BEH-ORCH-11), so the BEH-ORCH-8 restarts above them are as they were; so are
+        // the runs, which Kit keeps in its database (claude-code-bot#151).
+        public Rig Restart(ITriagedNoteStore? sorted = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false, MemoryAgentRunStore? store = null) => new(sorted: sorted ?? Sorted, root: root, tickets: tickets, planJob: planJob, buildJob: buildJob, store: store);
 
-        // The stages a job owns, from the three switches (BEH-ORCH-11).
-        private static IReadOnlySet<PipelineStage> Jobs(bool context, bool plan, bool build, bool mergeJob) =>
-            new[] { (context, PipelineStage.Context), (plan, PipelineStage.Spec), (build, PipelineStage.Build), (mergeJob, PipelineStage.Merge) }.Where(j => j.Item1).Select(j => j.Item2).ToHashSet();
+        // The stages a job owns, from the switches (BEH-ORCH-11).
+        private static IReadOnlySet<PipelineStage> Jobs(bool plan, bool build, bool mergeJob) =>
+            new[] { (plan, PipelineStage.Design), (build, PipelineStage.Implement), (mergeJob, PipelineStage.Merge) }.Where(j => j.Item1).Select(j => j.Item2).ToHashSet();
 
         // His edit of the spec between two looks of the pipeline (BEH-ORCH-11, slice 6).
         public void SetCorpus(string corpus) => File.WriteAllText(Path.Combine(root, "demo.beh"), corpus);
 
-        // A second project, with the same repo as the first (BEH-ORCH-11: the context job takes one ticket per project).
+        // A second project, with the same repo as the first (BEH-ORCH-11: a job takes one ticket per project).
         public void AddProject(string name) => File.WriteAllText(Path.Combine(root, name + ".beh"), Corpus);
 
         public void Dispose()
@@ -692,7 +695,7 @@ public class PipelineTests
         Assert.Equal(200, rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = BundleText("list-sorting") }).Status);
 
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Running), (item.Stage, item.Status));
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Running), (item.Stage, item.Status));
         Assert.Equal(["BEH-A"], rig.Pipeline.Bundle("demo", "list-sorting")!.Cards);
     }
 
@@ -938,7 +941,7 @@ public class PipelineTests
     private static string Built(string slug, string? flag = null) =>
         Specced(slug, flag) + "Built:\n- BEH-A: ListTests.Sorts_by_date\n- the suite ran 12 tests and passed\n";
 
-    // Triage, then spec, of list-sorting; the build run of it is what is claimed next.
+    // Triage, then spec, of list-sorting; the implement run of it is what is claimed next.
     private static PoolClaim Specced(Rig rig)
     {
         rig.FinishWith(Triaged(rig), new { slug = "list-sorting", text = Specced("list-sorting") });
@@ -953,12 +956,12 @@ public class PipelineTests
         var build = Specced(rig);
 
         Assert.Equal(("someone/demo", "dev", "claude-haiku-5-5"), (build.Repo, build.BaseBranch, build.Model));
-        Assert.Contains("You are the build stage for project \"demo\"", build.Task);
+        Assert.Contains("You are the implement stage for project \"demo\"", build.Task);
         Assert.Contains("Check out branch kit/work/list-sorting", build.Task);
         Assert.Contains("- BEH-A: the list is sorted by date", build.Task);
         Assert.Contains("Do not open a pull request", build.Task);
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Running), (item.Stage, item.Status));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Running), (item.Stage, item.Status));
     }
 
     [Fact]
@@ -972,14 +975,14 @@ public class PipelineTests
         Assert.Equal(("kit/work/list-sorting", "dev", "Sort the list", "someone/demo"), (asked.Head, asked.Base, asked.Title, asked.Repository));
         Assert.Contains("Built:\n- BEH-A: ListTests.Sorts_by_date", asked.Body);
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Done, "https://github.com/someone/demo/pull/7"), (item.Stage, item.Status, item.PullRequest));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, "https://github.com/someone/demo/pull/7"), (item.Stage, item.Status, item.PullRequest));
         Assert.Null(rig.Claim());
     }
 
     [Theory]
-    [InlineData("not said", "the build run left no list of what was built")]
-    [InlineData("unchanged", "the build run left the bundle unchanged")]
-    [InlineData("failed", "the build run failed")]
+    [InlineData("not said", "the implement run left no list of what was built")]
+    [InlineData("unchanged", "the implement run left the bundle unchanged")]
+    [InlineData("failed", "the implement run failed")]
     public void A_build_run_that_did_not_say_what_it_built_stops_the_item_and_opens_nothing(string report, string why)
     {
         using var rig = new Rig();
@@ -994,7 +997,7 @@ public class PipelineTests
         Assert.Equal(200, rig.Routes.Finished(build.Token, body).Status);
 
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Stopped, why), (item.Stage, item.Status, item.StoppedBecause));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Stopped, why), (item.Stage, item.Status, item.StoppedBecause));
         Assert.Empty(rig.Pulls.Asked);
     }
 
@@ -1010,16 +1013,16 @@ public class PipelineTests
         {
             Assert.Equal(200, rig.Routes.Finished(build.Token, Json(new { status = "failed", failure = "claude exit 1" })).Status);
             var queued = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-            Assert.Equal((PipelineStage.Build, WorkItemStatus.Running), (queued.Stage, queued.Status));
+            Assert.Equal((PipelineStage.Implement, WorkItemStatus.Running), (queued.Stage, queued.Status));
             var again = Assert.IsType<PoolClaim>(rig.Claim());
             Assert.NotEqual(build.Id, again.Id);
-            Assert.Contains("You are the build stage", again.Task);
+            Assert.Contains("You are the implement stage", again.Task);
             build = again;
         }
 
         Assert.Equal(200, rig.Routes.Finished(build.Token, Json(new { status = "failed", failure = "claude exit 1" })).Status);
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((WorkItemStatus.Stopped, "the build run failed (claude exit 1), 3 runs in a row"), (item.Status, item.StoppedBecause));
+        Assert.Equal((WorkItemStatus.Stopped, "the implement run failed (claude exit 1), 3 runs in a row"), (item.Status, item.StoppedBecause));
         Assert.Null(rig.Claim());
     }
 
@@ -1044,25 +1047,41 @@ public class PipelineTests
 
         rig.Pipeline!.RunEnded(build.Id, false, failure: RunnerPool.LostFailure);
 
-        Assert.Equal("the build run failed (lost)", Assert.Single(rig.Pipeline.Items(), i => i.Slug == "list-sorting").StoppedBecause);
+        Assert.Equal("the implement run failed (lost)", Assert.Single(rig.Pipeline.Items(), i => i.Slug == "list-sorting").StoppedBecause);
     }
 
     [Fact]
     public void BEH_ORCH_19_after_a_restart_a_ticket_a_run_blocked_is_tried_again_and_one_waiting_on_a_person_is_not()
     {
         var store = new MemoryTicketStore();
-        store.Save(Seeded("list-sorting") with { BlockedBecause = "the spec run failed" });
+        store.Save(Seeded("list-sorting") with { BlockedBecause = "the design run failed" });
         store.Save(Seeded("other", priority: 4) with { BlockedBecause = "Decision for a person: which sort order" });
         using var rig = new Rig(tickets: store);
 
         rig.Pipeline!.Resume();
 
         var spec = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the spec stage", spec.Task);
+        Assert.Contains("You are the design stage", spec.Task);
         Assert.Contains("list-sorting", spec.Task);
         Assert.Null(store.Read("demo").Single(t => t.Slug == "list-sorting").BlockedBecause);
-        Assert.Equal("Trying again after a restart: the block was a run's, not a decision (the spec run failed)", store.Comments("demo", "list-sorting").Last().Body);
+        Assert.Equal("Trying again after a restart: the block was a run's, not a decision (the design run failed)", store.Comments("demo", "list-sorting").Last().Body);
         Assert.Equal((WorkItemStatus.Stopped, "Decision for a person: which sort order"), (rig.Pipeline.Items().Single(i => i.Slug == "other").Status, rig.Pipeline.Items().Single(i => i.Slug == "other").StoppedBecause));
+    }
+
+    [Fact]
+    public void BEH_ORCH_19_after_a_restart_a_ticket_a_failed_review_run_blocked_runs_its_stage_again()
+    {
+        // claude-code-bot#151: the 2026-11-25 13:31Z outage left four tickets blocked like this, and no path brought them back.
+        var store = new MemoryTicketStore();
+        store.Save(Seeded("list-sorting") with { BlockedBecause = "the review run failed (claude exit 1), 3 runs in a row" });
+        using var rig = new Rig(tickets: store);
+
+        rig.Pipeline!.Resume();
+
+        var again = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the design stage", again.Task);
+        Assert.Null(store.Read("demo").Single(t => t.Slug == "list-sorting").BlockedBecause);
+        Assert.Equal("Trying again after a restart: the block was a run's, not a decision (the review run failed (claude exit 1), 3 runs in a row)", store.Comments("demo", "list-sorting").Last().Body);
     }
 
     [Fact]
@@ -1070,7 +1089,7 @@ public class PipelineTests
     {
         // claude-code-bot#151: tab-row-scroll-lock was lost 10 times in 3 days, re-armed at each restart, each loss a
         // 150-minute lease of the only runner.
-        const string because = "the build run failed (lost), 3 runs in a row";
+        const string because = "the implement run failed (lost), 3 runs in a row";
         var store = new MemoryTicketStore();
         store.Save(Seeded("list-sorting", TicketState.Planned) with { BlockedBecause = because });
         using var rig = new Rig(tickets: store);
@@ -1083,12 +1102,34 @@ public class PipelineTests
         Assert.Equal((WorkItemStatus.Stopped, because), (item.Status, item.StoppedBecause));
     }
 
+    [Fact]
+    public void BEH_ORCH_19_after_a_restart_a_design_unchanged_every_time_stays_blocked_and_holds_no_runner()
+    {
+        // claude-code-bot#151: epic-work-left was re-armed at each restart from 12-07, three unchanged design runs each time.
+        const string because = "the design run left the bundle unchanged, 3 runs in a row";
+        var store = new MemoryTicketStore();
+        store.Save(Seeded("list-sorting", TicketState.Planned) with { BlockedBecause = because });
+        using var rig = new Rig(tickets: store);
+
+        rig.Pipeline!.Resume();
+
+        Assert.Null(rig.Claim());
+        Assert.Equal(because, store.Read("demo").Single(t => t.Slug == "list-sorting").BlockedBecause);
+    }
+
     [Theory]
     [InlineData("the build run failed", true)]
     [InlineData("the spec run left the bundle unchanged", true)]
     [InlineData("the context run reported no bundle for its work item", true)]
     [InlineData("the test run was lost, 3 runs in a row", true)]
-    [InlineData("the review run failed", false)]
+    // claude-code-bot#151: a review run that failed is a run's block, not a verdict (2026-11-25 outage left four for good).
+    [InlineData("the review run failed", true)]
+    [InlineData("the review run failed (claude exit 1), 3 runs in a row", true)]
+    [InlineData("the review run failed (lost), 3 runs in a row", false)]
+    [InlineData("the review run left the bundle unchanged", true)]
+    // claude-code-bot#151: unchanged every time means the run has nothing to do without an answer; it waits for a reply.
+    [InlineData("the design run left the bundle unchanged, 3 runs in a row", false)]
+    [InlineData("the implement run left the bundle unchanged, 2 runs in a row", false)]
     [InlineData("the project's tests failed at abc1234", true)]
     [InlineData("the build run failed (claude exit 1), 3 runs in a row", true)]
     // claude-code-bot#151: lost every time means the ticket's own work kills its runner; it waits for a reply instead.
@@ -1102,6 +1143,9 @@ public class PipelineTests
     [InlineData("the conflict-resolution run failed", true)]
     [InlineData("its pull request was not merged: it has a conflict with its base branch", true)]
     [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it", true)]
+    [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it, 2 times", true)]
+    // claude-code-bot#151: the third resolve run that changed nothing waits for him.
+    [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it, 3 times", false)]
     [InlineData("its pull request was not merged: its base kept moving and it conflicted again after 3 resolve runs", true)]
     [InlineData("its pull request was not merged: ci did not succeed (failure)", false)]
     [InlineData("Decision for a person: which sort order", false)]
@@ -1121,6 +1165,67 @@ public class PipelineTests
         rig.FinishWith(review, new { slug = "list-sorting", text = Built("list-sorting", "the sort may be unstable").Replace("Cards:", "Review: agreed — stable enough\nCards:") });
 
         Assert.Contains("Review: agreed — stable enough", Assert.Single(rig.Pulls.Asked).Body);
+        Assert.Equal(WorkItemStatus.Done, Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting").Status);
+    }
+
+    // A spec flagged and revised by its review: the build run is given a bundle carrying both lines.
+    private static PoolClaim SpeccedAndRevised(Rig rig)
+    {
+        rig.FinishWith(Triaged(rig), new { slug = "list-sorting", text = Specced("list-sorting", flag: "two cards may conflict") });
+        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = Specced("list-sorting", flag: "two cards may conflict").Replace("Cards:", "Review: revised — build the first card\nCards:") });
+        var build = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the implement stage", build.Task);
+        return build;
+    }
+
+    [Fact]
+    public void A_build_that_raises_a_new_flag_is_reviewed_though_the_spec_review_line_is_still_in_its_bundle()
+    {
+        // claude-code-bot#151, kit#964: implement stopped before any code with a new high flag and kept the design
+        // review's line; the pipeline opened a pull request of the bundle alone.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting", flag: "stopped before any code: the card waits on another (level: high)").Replace("Cards:", "Review: revised — build the first card\nCards:") });
+
+        Assert.Empty(rig.Pulls.Asked);
+        var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Review, PipelineStage.Implement), (item.Stage, item.ReviewedStage));
+        var review = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the review stage", review.Task);
+        Assert.DoesNotContain("Review: revised — build the first card", review.Task);
+        Assert.Contains("A Review line already in the file answered an earlier flag: replace it", review.Task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_2_A_build_that_adds_a_second_flag_line_under_the_reviewed_one_is_reviewed()
+    {
+        // claude-code-bot#151, beh-users-7: implement added its own Flag line beside design's reviewed one. Read as one flag,
+        // its text changed, so the doubt it adds is reviewed rather than carried past the old Review line.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+        var text = Built("list-sorting", flag: "two cards may conflict")
+            .Replace("Flag: two cards may conflict\n", "Flag: only part is built (level: high)\nFlag: two cards may conflict\n")
+            .Replace("Cards:", "Review: revised — build the first card\nCards:");
+        Assert.Contains("Flag: only part is built (level: high)\nFlag: two cards may conflict\n", text);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text });
+
+        Assert.Empty(rig.Pulls.Asked);
+        var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Review, PipelineStage.Implement), (item.Stage, item.ReviewedStage));
+    }
+
+    [Fact]
+    public void A_build_that_keeps_the_reviewed_flag_opens_its_pull_request_without_another_review()
+    {
+        // The other side of the seam: the flag the spec review already answered is not reviewed twice.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting", flag: "two cards may conflict").Replace("Cards:", "Review: revised — build the first card\nCards:") });
+
+        Assert.Contains("Review: revised — build the first card", Assert.Single(rig.Pulls.Asked).Body);
         Assert.Equal(WorkItemStatus.Done, Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting").Status);
     }
 
@@ -1167,7 +1272,7 @@ public class PipelineTests
         rig.FinishWith(rig.Claim()!, new { slug = "one", text = BundleText("one").Replace("sort by date", "sort by date, newest first") });
 
         var next = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the build stage", next.Task);
+        Assert.Contains("You are the implement stage", next.Task);
         Assert.Contains("Work-item: two", next.Task);
     }
 
@@ -1176,10 +1281,10 @@ public class PipelineTests
     {
         var bundle = ContextBundle.Parse(BundleText("list-sorting")).Bundle!;
 
-        Assert.Equal("the bundle has no test plan to build from", Assert.Throws<InvalidOperationException>(() => BuildStage.BuildTask("demo", bundle)).Message);
+        Assert.Equal("the bundle has no test plan to build from", Assert.Throws<InvalidOperationException>(() => ImplementStage.BuildTask("demo", bundle)).Message);
     }
 
-    // Triage reports one bundle for list-sorting; the spec run of it is what is claimed next.
+    // Triage reports one bundle for list-sorting; the design run of it is what is claimed next.
     private static PoolClaim Triaged(Rig rig, string? flag = null)
     {
         rig.Note("the list should sort by date");
@@ -1195,13 +1300,13 @@ public class PipelineTests
         var spec = Triaged(rig);
 
         Assert.Equal(("someone/demo", "dev", "claude-haiku-5-5"), (spec.Repo, spec.BaseBranch, spec.Model));
-        Assert.Contains("You are the spec stage for project \"demo\"", spec.Task);
+        Assert.Contains("You are the design stage for project \"demo\"", spec.Task);
         Assert.Contains("Check out branch kit/work/list-sorting", spec.Task);
         Assert.Contains("Read the cards under Cards in the spec at demo.beh", spec.Task);
         Assert.Contains("Work-item: list-sorting", spec.Task);
         Assert.Contains("Write no tests and no code", spec.Task);
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Running), (item.Stage, item.Status));
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Running), (item.Stage, item.Status));
     }
 
     [Fact]
@@ -1212,18 +1317,18 @@ public class PipelineTests
         rig.FinishWith(Triaged(rig), new { slug = "list-sorting", text = Specced("list-sorting") });
 
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Running), (item.Stage, item.Status));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Running), (item.Stage, item.Status));
         Assert.Contains("Test plan:", rig.Pipeline.Bundle("demo", "list-sorting")!.Context);
     }
 
     [Theory]
-    [InlineData("unchanged", "the spec run left the bundle unchanged")]
-    [InlineData("none", "the spec run reported no bundle for its work item")]
-    [InlineData("other", "the spec run reported no bundle for its work item")]
+    [InlineData("unchanged", "the design run left the bundle unchanged")]
+    [InlineData("none", "the design run reported no bundle for its work item")]
+    [InlineData("other", "the design run reported no bundle for its work item")]
     [InlineData("malformed", "its bundle is malformed: line 1 must be the title, \"# <title>\"")]
     [InlineData("huge", "its bundle was too large for the runner to report")]
-    [InlineData("failed", "the spec run failed")]
-    [InlineData("flag only", "the spec run wrote no test plan")]
+    [InlineData("failed", "the design run failed")]
+    [InlineData("flag only", "the design run wrote no test plan")]
     public void A_spec_run_that_did_not_change_its_own_bundle_stops_the_item_with_the_reason(string report, string why)
     {
         using var rig = new Rig();
@@ -1242,7 +1347,7 @@ public class PipelineTests
         Assert.Equal(200, rig.Routes.Finished(spec.Token, body).Status);
 
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Stopped, why), (item.Stage, item.Status, item.StoppedBecause));
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Stopped, why), (item.Stage, item.Status, item.StoppedBecause));
         Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Slug == "another");
     }
 
@@ -1259,10 +1364,10 @@ public class PipelineTests
         rig.FinishWith(review, new { slug = "list-sorting", text = BundleText("list-sorting", "unsure which card").Replace("Cards:", "Review: agreed — BEH-A is right\nCards:") });
 
         var spec = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the spec stage", spec.Task);
+        Assert.Contains("You are the design stage", spec.Task);
         Assert.Contains("Review: agreed — BEH-A is right", spec.Task);
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Running, (PipelineStage?)null), (item.Stage, item.Status, item.ReviewedStage));
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Running, (PipelineStage?)null), (item.Stage, item.Status, item.ReviewedStage));
     }
 
     [Fact]
@@ -1272,7 +1377,7 @@ public class PipelineTests
 
         rig.FinishWith(Triaged(rig), new { slug = "list-sorting", text = Specced("list-sorting", flag: "two cards may conflict") });
         var flagged = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Review, PipelineStage.Spec), (flagged.Stage, flagged.ReviewedStage));
+        Assert.Equal((PipelineStage.Review, PipelineStage.Design), (flagged.Stage, flagged.ReviewedStage));
 
         var review = Assert.IsType<PoolClaim>(rig.Claim());
         rig.FinishWith(review, new { slug = "list-sorting", text = Specced("list-sorting", "two cards may conflict").Replace("Cards:", "Review: escalated — which sort order does he want?\nCards:") });
@@ -1341,14 +1446,14 @@ public class PipelineTests
 
         // An item goes on to its build before the next item is specced: one piece of work is finished at a time.
         var build = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the build stage", build.Task);
+        Assert.Contains("You are the implement stage", build.Task);
         Assert.Contains("Work-item: one", build.Task);
         Assert.Null(rig.Claim());
         rig.FinishWith(build, new { slug = "one", text = Built("one") });
 
         var second = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Contains("Work-item: two", second.Task);
-        Assert.Contains("You are the spec stage", second.Task);
+        Assert.Contains("You are the design stage", second.Task);
     }
 
     [Fact]
@@ -1540,7 +1645,7 @@ public class PipelineTests
         rig.Note("the list should sort by date");
 
         Assert.Contains("You are the triage stage", Assert.IsType<PoolClaim>(rig.Claim()).Task);
-        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Spec);
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
     }
 
     [Fact]
@@ -1551,7 +1656,7 @@ public class PipelineTests
         rig.Pipeline!.ScheduleChanged("demo");
 
         var item = Assert.Single(rig.Pipeline.Items());
-        Assert.Equal(("beh-a", PipelineStage.Spec, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
         var bundle = Assert.IsType<ContextBundle>(rig.Pipeline.Bundle("demo", "beh-a"));
         Assert.Equal("A user sees the list", bundle.Title);
         Assert.Equal(["BEH-A"], bundle.Cards);
@@ -1560,7 +1665,7 @@ public class PipelineTests
         Assert.Contains("the list sorts by date", bundle.Context);
         Assert.Contains("the newest is first", bundle.Context);
         var claim = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the spec stage", claim.Task);
+        Assert.Contains("You are the design stage", claim.Task);
         Assert.Contains("create it from the branch you started on", claim.Task);
         Assert.Contains("Work-item: beh-a", claim.Task);
         Assert.Contains("the newest is first", claim.Task);
@@ -1577,7 +1682,7 @@ public class PipelineTests
         rig.Pipeline!.ScheduleChanged("demo");
 
         var item = Assert.Single(rig.Pipeline.Items());
-        Assert.Equal(("beh-a", PipelineStage.Spec, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
     }
 
     [Fact]
@@ -1588,7 +1693,7 @@ public class PipelineTests
         rig.Note("BEH-A is ready to schedule, start it now");
         rig.Pipeline!.ScheduleChanged("demo");
 
-        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Spec || i.Slug == "beh-a");
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design || i.Slug == "beh-a");
     }
 
     [Fact]
@@ -1600,12 +1705,12 @@ public class PipelineTests
 
         var claim = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Contains("You are the triage stage", claim.Task);
-        Assert.Contains(rig.Pipeline!.Items(), i => i.Slug == "beh-a" && i.Stage == PipelineStage.Spec && i.Status == WorkItemStatus.Queued);
+        Assert.Contains(rig.Pipeline!.Items(), i => i.Slug == "beh-a" && i.Stage == PipelineStage.Design && i.Status == WorkItemStatus.Queued);
 
         rig.Finish(claim);
 
         var spec = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the spec stage", spec.Task);
+        Assert.Contains("You are the design stage", spec.Task);
     }
 
     [Fact]
@@ -1629,11 +1734,11 @@ public class PipelineTests
 
         rig.Pipeline.ScheduleChanged("demo");
 
-        Assert.Equal(["beh-a"], rig.Pipeline.Items().Where(i => i.Stage == PipelineStage.Spec).Select(i => i.Slug));
+        Assert.Equal(["beh-a"], rig.Pipeline.Items().Where(i => i.Stage == PipelineStage.Design).Select(i => i.Slug));
 
         rig.Finish(claim, status: "failed");
 
-        Assert.Contains(rig.Pipeline.Items(), i => i.Slug == "beh-b" && i.Stage == PipelineStage.Spec && i.Status == WorkItemStatus.Running);
+        Assert.Contains(rig.Pipeline.Items(), i => i.Slug == "beh-b" && i.Stage == PipelineStage.Design && i.Status == WorkItemStatus.Running);
     }
 
     [Fact]
@@ -1802,7 +1907,7 @@ public class PipelineTests
 
         var item = Assert.Single(Listed(rig), i => i.Slug == "list-sorting");
         Assert.False(item.Merged);
-        Assert.Equal(("build", "done"), (item.Stage, item.Status));
+        Assert.Equal(("implement", "done"), (item.Stage, item.Status));
         Assert.Contains("KIT_PIPELINE_MERGE is off", item.MergeNote);
         Assert.Null(item.StoppedBecause);
     }
@@ -1905,8 +2010,8 @@ public class PipelineTests
         var byHand = rig.Store.Create("james", "demo", "m", "hand", DateTimeOffset.UtcNow);
 
         var runs = rig.Store.List();
-        Assert.Equal(["spec", "triage"], runs.Where(r => r.Stage is not null).Select(r => r.Stage!).Order());
-        Assert.Equal("list-sorting", Assert.Single(runs, r => r.Stage == "spec").WorkItem);
+        Assert.Equal(["design", "triage"], runs.Where(r => r.Stage is not null).Select(r => r.Stage!).Order());
+        Assert.Equal("list-sorting", Assert.Single(runs, r => r.Stage == "design").WorkItem);
         Assert.Null(byHand.Stage);
     }
 
@@ -1976,7 +2081,7 @@ public class PipelineTests
         using var rig = new Rig(clock: time);
         rig.Note("the list should sort by date");
         rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
-        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()), status: "failed"); // the spec run of the bundle it reported
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()), status: "failed"); // the design run of the bundle it reported
         rig.Note("the list should export");
         rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()), status: "failed");
         Assert.Null(rig.Claim());
@@ -2003,7 +2108,7 @@ public class PipelineTests
         rig.Note("the list should sort by date");
         rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
         Assert.Equal(0, time.Pending);
-        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()), status: "failed"); // the spec run of the bundle it reported
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()), status: "failed"); // the design run of the bundle it reported
 
         time.Advance(TimeSpan.FromHours(2));
         Assert.Null(rig.Claim());
@@ -2174,7 +2279,7 @@ public class PipelineTests
         rig.Finish(spec, status: "failed");
 
         var ticket = Ticket(rig);
-        Assert.Equal((TicketState.Ready, "the spec run failed", "the spec run failed"), (ticket.State, ticket.StoppedBecause, ticket.BlockedBecause));
+        Assert.Equal((TicketState.Ready, "the design run failed", "the design run failed"), (ticket.State, ticket.StoppedBecause, ticket.BlockedBecause));
     }
 
     [Fact]
@@ -2186,7 +2291,7 @@ public class PipelineTests
         rig.Finish(spec, status: "failed");
 
         var comment = Assert.Single(rig.Tickets.Comments("demo", "list-sorting"));
-        Assert.Equal(("kit", "Blocked: the spec run failed"), (comment.Author, comment.Body));
+        Assert.Equal(("kit", "Blocked: the design run failed"), (comment.Author, comment.Body));
     }
 
     [Fact]
@@ -2202,9 +2307,9 @@ public class PipelineTests
         var list = Assert.IsType<TicketList>(r.Body);
         Assert.True(list.On);
         var ticket = Assert.Single(list.Tickets);
-        Assert.Equal(("list-sorting", "ready", "the spec run failed"), (ticket.Slug, ticket.State, ticket.BlockedBecause));
+        Assert.Equal(("list-sorting", "ready", "the design run failed"), (ticket.Slug, ticket.State, ticket.BlockedBecause));
         var comment = Assert.Single(ticket.Comments);
-        Assert.Equal(("kit", "Blocked: the spec run failed"), (comment.Author, comment.Body));
+        Assert.Equal(("kit", "Blocked: the design run failed"), (comment.Author, comment.Body));
         Assert.Matches(@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\z", comment.At);
     }
 
@@ -2218,9 +2323,9 @@ public class PipelineTests
 
         Assert.Equal(200, r.Status);
         Assert.True(Assert.IsType<TicketReplyResult>(r.Body).Woke);
-        Assert.Equal(["Blocked: the spec run failed", "sort by the date column, newest first"], rig.Tickets.Comments("demo", "list-sorting").Select(c => c.Body));
+        Assert.Equal(["Blocked: the design run failed", "sort by the date column, newest first"], rig.Tickets.Comments("demo", "list-sorting").Select(c => c.Body));
         var triage = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("The reply: sort by the date column, newest first\nIt is @operator's reply on ticket list-sorting (\"Sort the list\"), blocked because: the spec run failed", triage.Task);
+        Assert.Contains("The reply: sort by the date column, newest first\nIt is @operator's reply on ticket list-sorting (\"Sort the list\"), blocked because: the design run failed", triage.Task);
         Assert.Contains("Report this note under THAT ticket's slug, list-sorting, on its branch kit/work/list-sorting", triage.Task);
         Assert.Contains("- list-sorting [ready] Sort the list", triage.Task); // listed, though blocked, so the update has a ticket to name
 
@@ -2228,7 +2333,7 @@ public class PipelineTests
 
         Assert.Null(Ticket(rig).BlockedBecause);
         var next = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the spec stage for project \"demo\"", next.Task);
+        Assert.Contains("You are the design stage for project \"demo\"", next.Task);
     }
 
     [Fact]
@@ -2254,7 +2359,7 @@ public class PipelineTests
 
         rig.FinishWith(rig.Claim()!, new { slug = "something-else", text = BundleText("something-else") });
 
-        Assert.Equal("the spec run failed", Ticket(rig).BlockedBecause);
+        Assert.Equal("the design run failed", Ticket(rig).BlockedBecause);
         var last = rig.Tickets.Comments("demo", "list-sorting")[^1];
         Assert.Equal(Pipeline.KitAuthor, last.Author);
         Assert.StartsWith("Read your reply. The triage did not update this ticket, so it is still blocked", last.Body);
@@ -2350,7 +2455,7 @@ public class PipelineTests
 
         Assert.Null(restarted.Claim());
         var item = Assert.Single(restarted.Pipeline.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((WorkItemStatus.Stopped, "the spec run wrote no test plan"), (item.Status, item.StoppedBecause));
+        Assert.Equal((WorkItemStatus.Stopped, "the design run wrote no test plan"), (item.Status, item.StoppedBecause));
         Assert.Single(restarted.Tickets.Comments("demo", "list-sorting"));
     }
 
@@ -2369,7 +2474,7 @@ public class PipelineTests
     {
         using var rig = new Rig();
 
-        var task = TriageClaim(rig, Seeded("list-sorting"), Seeded("stuck", TicketState.Ready) with { BlockedBecause = "the spec run failed" }).Task;
+        var task = TriageClaim(rig, Seeded("list-sorting"), Seeded("stuck", TicketState.Ready) with { BlockedBecause = "the design run failed" }).Task;
 
         Assert.Contains("## Open tickets (1)\n- list-sorting [ready]", task);
         Assert.DoesNotContain("stuck", task);
@@ -2385,10 +2490,10 @@ public class PipelineTests
         restarted.Pipeline!.Resume();
 
         var spec = Assert.IsType<PoolClaim>(restarted.Claim());
-        Assert.Contains("You are the spec stage for project \"demo\"", spec.Task);
+        Assert.Contains("You are the design stage for project \"demo\"", spec.Task);
         Assert.Contains("Work-item: list-sorting", spec.Task);
         var item = Assert.Single(restarted.Pipeline.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Running), (item.Stage, item.Status));
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Running), (item.Stage, item.Status));
     }
 
     [Fact]
@@ -2401,8 +2506,61 @@ public class PipelineTests
         restarted.Pipeline!.Resume();
 
         var build = Assert.IsType<PoolClaim>(restarted.Claim());
-        Assert.Contains("You are the build stage for project \"demo\"", build.Task);
+        Assert.Contains("You are the implement stage for project \"demo\"", build.Task);
         Assert.Contains("- BEH-A: the list is sorted by date", build.Task);
+    }
+
+    [Fact]
+    public void After_a_restart_a_build_run_still_going_is_the_items_run_and_is_not_started_again()
+    {
+        using var rig = new Rig();
+        var build = Specced(rig);
+
+        // A release while the build runs: the runner pod is not restarted with Kit, so the run reports to the new Kit.
+        using var restarted = rig.Restart(tickets: rig.Tickets, store: rig.Store);
+        restarted.Pipeline!.Resume();
+
+        Assert.Null(restarted.Claim());
+        var running = Assert.Single(restarted.Pipeline.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Running), (running.Stage, running.Status));
+
+        Assert.Equal(200, restarted.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting") }).Status);
+
+        var item = Assert.Single(restarted.Pipeline.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, "https://github.com/someone/demo/pull/7"), (item.Stage, item.Status, item.PullRequest));
+        Assert.Single(restarted.Pulls.Asked);
+        Assert.Single(restarted.Store.List(), r => r.Stage == "implement");
+    }
+
+    [Fact]
+    public void After_a_restart_a_design_run_still_going_is_the_items_run_and_its_report_starts_the_build()
+    {
+        using var rig = new Rig();
+        var design = Triaged(rig);
+
+        using var restarted = rig.Restart(tickets: rig.Tickets, store: rig.Store);
+        restarted.Pipeline!.Resume();
+        Assert.Null(restarted.Claim());
+
+        Assert.Equal(200, restarted.FinishWith(design, new { slug = "list-sorting", text = Specced("list-sorting") }).Status);
+
+        Assert.Contains("You are the implement stage", Assert.IsType<PoolClaim>(restarted.Claim()).Task);
+        Assert.Single(restarted.Store.List(), r => r.Stage == "design");
+    }
+
+    [Fact]
+    public void After_a_restart_a_build_run_that_had_already_ended_is_built_again()
+    {
+        using var rig = new Rig();
+        Specced(rig);
+        // Over in the store, but the old Kit went before its pipeline moved on: nothing to adopt, so the stage runs again.
+        rig.Store.SetStatus(rig.Store.List().Single(r => r.Stage == "implement").Id, AgentRunStatus.Failed, DateTimeOffset.UtcNow, "lost");
+
+        using var restarted = rig.Restart(tickets: rig.Tickets, store: rig.Store);
+        restarted.Pipeline!.Resume();
+
+        Assert.Contains("You are the implement stage", Assert.IsType<PoolClaim>(restarted.Claim()).Task);
+        Assert.Equal(2, restarted.Store.List().Count(r => r.Stage == "implement"));
     }
 
     [Fact]
@@ -2415,7 +2573,7 @@ public class PipelineTests
 
         Assert.Null(restarted.Claim());
         var item = Assert.Single(restarted.Pipeline.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Done, "https://github.com/someone/demo/pull/7"), (item.Stage, item.Status, item.PullRequest));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, "https://github.com/someone/demo/pull/7"), (item.Stage, item.Status, item.PullRequest));
         Assert.Contains("Built:", restarted.Pipeline.Bundle("demo", "list-sorting")!.Context);
     }
 
@@ -2493,14 +2651,14 @@ public class PipelineTests
         {
             store.Save(ticket);
             store.Save(ticket with { State = TicketState.Built, PullRequest = "https://github.com/someone/demo/pull/7" });
-            store.Save(ticket with { Slug = "other", State = TicketState.Stopped, StoppedBecause = "the spec run failed", Bundle = null });
+            store.Save(ticket with { Slug = "other", State = TicketState.Stopped, StoppedBecause = "the design run failed", Bundle = null });
         }
 
         using var again = new PostgresTicketStore(connection);
         var all = again.Read(project);
         Assert.Equal(["list-sorting", "other"], all.Select(t => t.Slug));
         Assert.Equal((TicketState.Built, "https://github.com/someone/demo/pull/7", (IReadOnlyList<string>)["BEH-A", "BEH-B"]), (all[0].State, all[0].PullRequest, all[0].Cards));
-        Assert.Equal(("the spec run failed", null), (all[1].StoppedBecause, all[1].Bundle));
+        Assert.Equal(("the design run failed", null), (all[1].StoppedBecause, all[1].Bundle));
         Assert.Equal(["list-sorting"], again.Open().Where(t => t.Project == project).Select(t => t.Slug));
     }
 
@@ -2623,7 +2781,7 @@ public class PipelineTests
             .ToList();
 
         var section = TriageStage.TicketSection(tickets);
-        var task = TriageStage.BuildTask("demo", [("demo.notes.md#x", new string('n', 6000))], [("BEH-A", "A card")], tickets);
+        var task = TriageStage.BuildTask("demo", [("demo.notes.md#x", new string('n', 1000))], [("BEH-A", "A card")], tickets);
 
         Assert.InRange(section.Length, 1, TriageStage.MaxTicketChars + 120);
         Assert.Contains("more open tickets not listed", section);
@@ -2634,33 +2792,7 @@ public class PipelineTests
         Assert.Equal(1, task.NotesTaken);
     }
 
-    // ---- BEH-ORCH-11, slice 3: the context job ----------------------------------------------------------
-
-    // The bundle as a context run leaves it: what a planner needs added to its Context.
-    private static string Contexted(string slug, string? flag = null) =>
-        BundleText(slug, flag).Replace("sort by date", "sort by date\n- covered by ListTests.Sorts_by_date");
-
-    // Triage of list-sorting with the context job on: a note, and the triage's report. No run follows until the job ticks.
-    private static void TriagedForContext(Rig rig)
-    {
-        rig.Note("the list should sort by date");
-        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = BundleText("list-sorting") });
-    }
-
-    // Tickets in the store at new, as a restart finds them, for a pipeline with the context job on and two projects.
-    private static Rig ContextRig(params PipelineTicket[] seeded)
-    {
-        var store = new MemoryTicketStore();
-        foreach (var ticket in seeded)
-        {
-            store.Save(ticket);
-        }
-
-        var rig = new Rig(contextJob: true, tickets: store);
-        rig.AddProject("other");
-        rig.Pipeline!.Resume();
-        return rig;
-    }
+    // ---- BEH-ORCH-11: the jobs' shared helpers ----------------------------------------------------------
 
     private static List<PoolClaim> Claims(Rig rig)
     {
@@ -2676,226 +2808,21 @@ public class PipelineTests
     private static WorkItem ItemOf(Rig rig, string slug, string project = "demo") => Assert.Single(rig.Pipeline!.Items(), i => i.Project == project && i.Slug == slug);
 
     [Fact]
-    public void BEH_ORCH_11_with_the_context_switch_off_a_triaged_item_goes_straight_to_spec_and_the_ticket_is_ready()
+    public void BEH_ORCH_11_a_triaged_item_goes_straight_to_spec_and_the_ticket_is_ready()
     {
         using var rig = new Rig();
 
         var spec = Triaged(rig);
 
-        Assert.Contains("You are the spec stage for project \"demo\"", spec.Task);
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Running), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
+        Assert.Contains("You are the design stage for project \"demo\"", spec.Task);
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Running), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
         Assert.Equal(TicketState.Ready, Ticket(rig).State);
-        rig.Pipeline!.JobTick(PipelineStage.Context);
         Assert.Null(rig.Claim());
     }
 
     [Fact]
-    public void BEH_ORCH_11_with_the_context_switch_on_a_triaged_item_waits_as_a_new_ticket_and_no_run_starts_until_the_job_ticks()
+    public void BEH_ORCH_11_the_pipeline_jobs_look_every_two_minutes_unless_set()
     {
-        using var rig = new Rig(contextJob: true);
-
-        TriagedForContext(rig);
-
-        Assert.Null(rig.Claim());
-        Assert.Equal((PipelineStage.Context, WorkItemStatus.Queued), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
-        Assert.Equal(TicketState.New, Ticket(rig).State);
-        Assert.Single(rig.Store.List());
-
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-
-        var context = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the context stage for project \"demo\"", context.Task);
-        Assert.Contains("Work-item: list-sorting", context.Task);
-        Assert.Contains("Write no spec, no tests and no code", context.Task);
-        Assert.Equal(("someone/demo", "dev", "claude-haiku-5-5", StageTurnSettings.DefaultTriage), (context.Repo, context.BaseBranch, context.Model, context.MaxTurns));
-        Assert.Equal((PipelineStage.Context, WorkItemStatus.Running), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
-        Assert.Equal("context", rig.Store.List().Single(r => r.WorkItem == "list-sorting").Stage);
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_one_tick_takes_only_the_highest_priority_new_ticket()
-    {
-        using var rig = ContextRig(Seeded("a", TicketState.New, 3), Seeded("b", TicketState.New, 1), Seeded("c", TicketState.New, 1), Seeded("d", TicketState.New, 2));
-
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-        rig.Pipeline.JobTick(PipelineStage.Context);
-
-        var claim = Assert.Single(Claims(rig));
-        Assert.Contains("Work-item: b", claim.Task);
-        Assert.Equal(WorkItemStatus.Running, ItemOf(rig, "b").Status);
-        Assert.All(new[] { "a", "c", "d" }, slug => Assert.Equal((PipelineStage.Context, WorkItemStatus.Queued), (ItemOf(rig, slug).Stage, ItemOf(rig, slug).Status)));
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_among_equal_priorities_the_oldest_ticket_goes_first()
-    {
-        using var rig = ContextRig(Seeded("old", TicketState.New, 2), Seeded("newer", TicketState.New, 2), Seeded("newest", TicketState.New, 2));
-
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-
-        Assert.Contains("Work-item: old", Assert.Single(Claims(rig)).Task);
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_a_project_with_a_run_in_flight_is_skipped_and_another_project_goes_ahead()
-    {
-        // "busy" is ready, so on start it is specced and its project has a run in flight; "waiting" is new beside it.
-        using var rig = ContextRig(Seeded("busy", TicketState.Ready), Seeded("waiting", TicketState.New, 1), Seeded("o1", TicketState.New, 3) with { Project = "other" });
-
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-
-        var claims = Claims(rig);
-        Assert.Equal(2, claims.Count);
-        Assert.Contains(claims, c => c.Task.Contains("You are the spec stage") && c.Task.Contains("Work-item: busy"));
-        Assert.Contains(claims, c => c.Task.Contains("You are the context stage") && c.Task.Contains("Work-item: o1"));
-        Assert.Equal((PipelineStage.Context, WorkItemStatus.Queued), (ItemOf(rig, "waiting").Stage, ItemOf(rig, "waiting").Status));
-        Assert.Equal(WorkItemStatus.Running, ItemOf(rig, "o1", "other").Status);
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_with_nothing_waiting_a_tick_enqueues_no_run()
-    {
-        using var empty = ContextRig();
-        empty.Pipeline!.JobTick(PipelineStage.Context);
-        Assert.Null(empty.Claim());
-        Assert.Empty(empty.Store.List());
-
-        // A ticket past new is not the context job's: its one run is the spec the start gave it, and a tick adds none.
-        using var later = ContextRig(Seeded("r", TicketState.Ready));
-        later.Pipeline!.JobTick(PipelineStage.Context);
-        Assert.Contains("You are the spec stage", Assert.Single(Claims(later)).Task);
-        Assert.Single(later.Store.List());
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_a_context_run_that_worked_makes_the_ticket_ready_and_queues_it_for_spec()
-    {
-        using var rig = new Rig(contextJob: true);
-        TriagedForContext(rig);
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-
-        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = Contexted("list-sorting") });
-
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Running), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
-        Assert.Equal(TicketState.Ready, Ticket(rig).State);
-        Assert.Contains("covered by ListTests", Ticket(rig).Bundle);
-        var spec = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the spec stage for project \"demo\"", spec.Task);
-        Assert.Contains("covered by ListTests", spec.Task);
-    }
-
-    [Theory]
-    [InlineData("failed", "the context run failed")]
-    [InlineData("unchanged", "the context run left the bundle unchanged")]
-    [InlineData("no bundle", "the context run reported no bundle for its work item")]
-    public void BEH_ORCH_11_a_context_run_that_did_not_work_stops_the_ticket_with_why(string report, string why)
-    {
-        using var rig = new Rig(contextJob: true);
-        TriagedForContext(rig);
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-        var context = Assert.IsType<PoolClaim>(rig.Claim());
-
-        var body = report switch
-        {
-            "unchanged" => Json(new { status = "finished", bundles = new[] { new { slug = "list-sorting", text = BundleText("list-sorting") } } }),
-            "no bundle" => Json(new { status = "finished", bundles = Array.Empty<object>() }),
-            _ => Json(new { status = "failed" }),
-        };
-        Assert.Equal(200, rig.Routes.Finished(context.Token, body).Status);
-
-        Assert.Equal((WorkItemStatus.Stopped, why), (ItemOf(rig, "list-sorting").Status, ItemOf(rig, "list-sorting").StoppedBecause));
-        Assert.Equal((TicketState.New, why), (Ticket(rig).State, Ticket(rig).BlockedBecause));
-        Assert.Null(rig.Claim());
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_a_flagged_context_run_is_reviewed_and_an_agreed_review_queues_spec()
-    {
-        using var rig = new Rig(contextJob: true);
-        TriagedForContext(rig);
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-
-        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = Contexted("list-sorting", flag: "unsure which tests cover it") });
-
-        var item = ItemOf(rig, "list-sorting");
-        Assert.Equal((PipelineStage.Review, WorkItemStatus.Running, PipelineStage.Context), (item.Stage, item.Status, item.ReviewedStage));
-        Assert.Equal(TicketState.New, Ticket(rig).State);
-        var review = Assert.IsType<PoolClaim>(rig.Claim());
-
-        rig.FinishWith(review, new { slug = "list-sorting", text = Contexted("list-sorting", "unsure which tests cover it").Replace("Cards:", "Review: agreed — fine\nCards:") });
-
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Running), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
-        Assert.Equal(TicketState.Ready, Ticket(rig).State);
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_a_flagged_triage_that_a_review_agreed_to_waits_for_the_context_job()
-    {
-        using var rig = new Rig(contextJob: true);
-        rig.Note("the list should sort by date");
-        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = BundleText("list-sorting", flag: "unsure which card") });
-        var review = Assert.IsType<PoolClaim>(rig.Claim());
-
-        rig.FinishWith(review, new { slug = "list-sorting", text = BundleText("list-sorting", "unsure which card").Replace("Cards:", "Review: agreed — fine\nCards:") });
-
-        Assert.Equal((PipelineStage.Context, WorkItemStatus.Queued), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
-        Assert.Null(rig.Claim());
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_after_a_restart_a_new_ticket_waits_for_the_job_when_the_switch_is_on_and_is_specced_when_it_is_off()
-    {
-        using var first = new Rig(contextJob: true);
-        TriagedForContext(first);
-        Assert.Equal(TicketState.New, Ticket(first).State);
-
-        using var on = first.Restart(tickets: first.Tickets, contextJob: true);
-        on.Pipeline!.Resume();
-        Assert.Null(on.Claim());
-        Assert.Equal((PipelineStage.Context, WorkItemStatus.Queued), (ItemOf(on, "list-sorting").Stage, ItemOf(on, "list-sorting").Status));
-        on.Pipeline.JobTick(PipelineStage.Context);
-        Assert.Contains("You are the context stage", Assert.IsType<PoolClaim>(on.Claim()).Task);
-
-        using var off = first.Restart(tickets: first.Tickets);
-        off.Pipeline!.Resume();
-        Assert.Contains("You are the spec stage", Assert.IsType<PoolClaim>(off.Claim()).Task);
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Running), (ItemOf(off, "list-sorting").Stage, ItemOf(off, "list-sorting").Status));
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_a_resumed_tickets_priority_is_kept_when_it_is_saved_again()
-    {
-        using var rig = ContextRig(Seeded("a", TicketState.New, 1));
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-
-        rig.FinishWith(rig.Claim()!, new { slug = "a", text = StoredPriority(Contexted("a")) });
-
-        Assert.Equal((TicketState.Ready, 1), (rig.Tickets.Read("demo").Single().State, rig.Tickets.Read("demo").Single().Priority));
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_KIT_PIPELINE_JOB_CONTEXT_is_off_unless_it_says_on_and_a_typo_throws()
-    {
-        Assert.False(KitSettings.ParsePipelineJobContext(null));
-        Assert.False(KitSettings.ParsePipelineJobContext(""));
-        Assert.False(KitSettings.ParsePipelineJobContext("off"));
-        Assert.True(KitSettings.ParsePipelineJobContext(" on "));
-        foreach (var bad in new[] { "true", "1", "ON", "yes" })
-        {
-            Assert.Throws<InvalidOperationException>(() => KitSettings.ParsePipelineJobContext(bad));
-        }
-
-        Assert.False(new KitSettings("d", "r", null, "dist").PipelineJobContext);
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_the_context_stage_runs_on_triages_model_and_turns_unless_set_and_the_job_looks_every_two_minutes()
-    {
-        Assert.Equal(("claude-haiku-5-5", 30), (KitSettings.ParseStageModelContext(null), KitSettings.ParseStageTurnsContext(null)));
-        Assert.Equal(("claude-haiku-5-5", 30), (new KitSettings("d", "r", null, "dist").StageModelContext, new KitSettings("d", "r", null, "dist").StageTurnsContext));
-        Assert.Equal(("claude-sonnet-5-5", 7), (KitSettings.ParseStageModelContext(" claude-sonnet-5-5 "), KitSettings.ParseStageTurnsContext(" 7 ")));
-        Assert.Equal("claude-haiku-5-5", Orchestrator.ModelFor(PipelineStage.Context, Models));
-        Assert.Equal("m-ctx", Orchestrator.ModelFor(PipelineStage.Context, Models with { Context = "m-ctx" }));
         Assert.Equal(TimeSpan.FromMinutes(2), KitSettings.ParsePipelineJobInterval(null));
         Assert.Equal(TimeSpan.FromMinutes(5), KitSettings.ParsePipelineJobInterval(" 5 "));
         foreach (var bad in new[] { "0", "-1", "soon", "1.5" })
@@ -2925,27 +2852,20 @@ public class PipelineTests
     private static PipelineTicket PlannedSeed(string slug, int priority = 3)
     {
         var ticket = Seeded(slug, TicketState.Planned, priority);
-        return ticket with { Bundle = ticket.Bundle!.Replace("sort by date", "sort by date\n" + SpecStage.TestPlanHeading + "\n- BEH-A: sorts by date") };
+        return ticket with { Bundle = ticket.Bundle!.Replace("sort by date", "sort by date\n" + DesignStage.TestPlanHeading + "\n- BEH-A: sorts by date") };
     }
 
     [Fact]
     public void BEH_ORCH_11_with_the_plan_switch_off_a_queued_spec_item_starts_as_before_and_a_plan_tick_does_nothing()
     {
-        using var rig = new Rig(contextJob: true);
-        TriagedForContext(rig);
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = Contexted("list-sorting") });
-
-        Assert.Contains("You are the spec stage", Assert.IsType<PoolClaim>(rig.Claim()).Task);
-
         using var plain = new Rig();
         Triaged(plain);
-        plain.Pipeline!.JobTick(PipelineStage.Spec);
+        plain.Pipeline!.JobTick(PipelineStage.Design);
         Assert.Null(plain.Claim());
     }
 
     [Fact]
-    public void BEH_ORCH_11_with_the_plan_switch_on_and_the_context_switch_off_a_triaged_item_waits_at_ready_until_the_plan_tick()
+    public void BEH_ORCH_11_with_the_plan_switch_on_a_triaged_item_waits_at_ready_until_the_plan_tick()
     {
         using var rig = new Rig(planJob: true);
 
@@ -2953,18 +2873,26 @@ public class PipelineTests
         rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = BundleText("list-sorting") });
 
         Assert.Null(rig.Claim());
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Queued), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Queued), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
         Assert.Equal(TicketState.Ready, Ticket(rig).State);
 
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-        Assert.Null(rig.Claim());
-
-        rig.Pipeline.JobTick(PipelineStage.Spec);
+        rig.Pipeline!.JobTick(PipelineStage.Design);
 
         var spec = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the spec stage for project \"demo\"", spec.Task);
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Running), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
-        Assert.Equal("spec", rig.Store.List().Single(r => r.WorkItem == "list-sorting").Stage);
+        Assert.Contains("You are the design stage for project \"demo\"", spec.Task);
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Running), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
+        Assert.Equal("design", rig.Store.List().Single(r => r.WorkItem == "list-sorting").Stage);
+    }
+
+    [Fact]
+    public void BEH_ORCH_11_a_resumed_tickets_priority_is_kept_when_it_is_saved_again()
+    {
+        using var rig = PlanRig(Seeded("a", TicketState.Ready, 1));
+        rig.Pipeline!.JobTick(PipelineStage.Design);
+
+        rig.FinishWith(rig.Claim()!, new { slug = "a", text = StoredPriority(Specced("a")) });
+
+        Assert.Equal((TicketState.Planned, 1), (rig.Tickets.Read("demo").Single().State, rig.Tickets.Read("demo").Single().Priority));
     }
 
     [Fact]
@@ -2973,13 +2901,13 @@ public class PipelineTests
         using var rig = PlanRig(Seeded("a", TicketState.Ready, 3), Seeded("b", TicketState.Ready, 1), Seeded("c", TicketState.Ready, 1), Seeded("d", TicketState.Ready, 2));
         Assert.Null(rig.Claim());
 
-        rig.Pipeline!.JobTick(PipelineStage.Spec);
-        rig.Pipeline.JobTick(PipelineStage.Spec);
+        rig.Pipeline!.JobTick(PipelineStage.Design);
+        rig.Pipeline.JobTick(PipelineStage.Design);
 
         var claim = Assert.Single(Claims(rig));
         Assert.Contains("Work-item: b", claim.Task);
         Assert.Equal(WorkItemStatus.Running, ItemOf(rig, "b").Status);
-        Assert.All(new[] { "a", "c", "d" }, slug => Assert.Equal((PipelineStage.Spec, WorkItemStatus.Queued), (ItemOf(rig, slug).Stage, ItemOf(rig, slug).Status)));
+        Assert.All(new[] { "a", "c", "d" }, slug => Assert.Equal((PipelineStage.Design, WorkItemStatus.Queued), (ItemOf(rig, slug).Stage, ItemOf(rig, slug).Status)));
     }
 
     [Fact]
@@ -2987,7 +2915,7 @@ public class PipelineTests
     {
         using var rig = PlanRig(Seeded("old", TicketState.Ready, 2), Seeded("newer", TicketState.Ready, 2), Seeded("newest", TicketState.Ready, 2));
 
-        rig.Pipeline!.JobTick(PipelineStage.Spec);
+        rig.Pipeline!.JobTick(PipelineStage.Design);
 
         Assert.Contains("Work-item: old", Assert.Single(Claims(rig)).Task);
     }
@@ -2998,13 +2926,13 @@ public class PipelineTests
         // "busy" is planned, so on start it is built and its project has a run in flight; "waiting" is ready beside it.
         using var rig = PlanRig(PlannedSeed("busy"), Seeded("waiting", TicketState.Ready, 1), Seeded("o1", TicketState.Ready, 3) with { Project = "other" });
 
-        rig.Pipeline!.JobTick(PipelineStage.Spec);
+        rig.Pipeline!.JobTick(PipelineStage.Design);
 
         var claims = Claims(rig);
         Assert.Equal(2, claims.Count);
-        Assert.Contains(claims, c => c.Task.Contains("You are the build stage") && c.Task.Contains("Work-item: busy"));
-        Assert.Contains(claims, c => c.Task.Contains("You are the spec stage") && c.Task.Contains("Work-item: o1"));
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Queued), (ItemOf(rig, "waiting").Stage, ItemOf(rig, "waiting").Status));
+        Assert.Contains(claims, c => c.Task.Contains("You are the implement stage") && c.Task.Contains("Work-item: busy"));
+        Assert.Contains(claims, c => c.Task.Contains("You are the design stage") && c.Task.Contains("Work-item: o1"));
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Queued), (ItemOf(rig, "waiting").Stage, ItemOf(rig, "waiting").Status));
         Assert.Equal(WorkItemStatus.Running, ItemOf(rig, "o1", "other").Status);
     }
 
@@ -3012,37 +2940,14 @@ public class PipelineTests
     public void BEH_ORCH_11_with_nothing_waiting_a_plan_tick_enqueues_no_run()
     {
         using var empty = PlanRig();
-        empty.Pipeline!.JobTick(PipelineStage.Spec);
+        empty.Pipeline!.JobTick(PipelineStage.Design);
         Assert.Null(empty.Claim());
         Assert.Empty(empty.Store.List());
 
         // A ticket past ready is not the plan job's: its one run is the build the start gave it, and a tick adds none.
         using var later = PlanRig(PlannedSeed("p"));
-        later.Pipeline!.JobTick(PipelineStage.Spec);
-        Assert.Contains("You are the build stage", Assert.Single(Claims(later)).Task);
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_with_both_switches_on_a_context_run_that_worked_leaves_the_ticket_waiting_for_the_plan_tick()
-    {
-        using var rig = new Rig(contextJob: true, planJob: true);
-        TriagedForContext(rig);
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-
-        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = Contexted("list-sorting") });
-
-        Assert.Null(rig.Claim());
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Queued), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
-        Assert.Equal(TicketState.Ready, Ticket(rig).State);
-        Assert.Contains("covered by ListTests", Ticket(rig).Bundle);
-
-        rig.Pipeline.JobTick(PipelineStage.Context);
-        Assert.Null(rig.Claim());
-
-        rig.Pipeline.JobTick(PipelineStage.Spec);
-        var spec = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the spec stage", spec.Task);
-        Assert.Contains("covered by ListTests", spec.Task);
+        later.Pipeline!.JobTick(PipelineStage.Design);
+        Assert.Contains("You are the implement stage", Assert.Single(Claims(later)).Task);
     }
 
     [Fact]
@@ -3054,10 +2959,10 @@ public class PipelineTests
 
         Assert.Null(rig.Claim());
         var item = Assert.Single(rig.Pipeline.Items());
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Queued), (item.Stage, item.Status));
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Queued), (item.Stage, item.Status));
 
-        rig.Pipeline.JobTick(PipelineStage.Spec);
-        Assert.Contains("You are the spec stage", Assert.IsType<PoolClaim>(rig.Claim()).Task);
+        rig.Pipeline.JobTick(PipelineStage.Design);
+        Assert.Contains("You are the design stage", Assert.IsType<PoolClaim>(rig.Claim()).Task);
     }
 
     [Fact]
@@ -3070,32 +2975,31 @@ public class PipelineTests
         using var on = first.Restart(tickets: first.Tickets, planJob: true);
         on.Pipeline!.Resume();
         Assert.Null(on.Claim());
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Queued), (ItemOf(on, "list-sorting").Stage, ItemOf(on, "list-sorting").Status));
-        on.Pipeline.JobTick(PipelineStage.Spec);
-        Assert.Contains("You are the spec stage", Assert.IsType<PoolClaim>(on.Claim()).Task);
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Queued), (ItemOf(on, "list-sorting").Stage, ItemOf(on, "list-sorting").Status));
+        on.Pipeline.JobTick(PipelineStage.Design);
+        Assert.Contains("You are the design stage", Assert.IsType<PoolClaim>(on.Claim()).Task);
 
         using var off = first.Restart(tickets: first.Tickets);
         off.Pipeline!.Resume();
-        Assert.Contains("You are the spec stage", Assert.IsType<PoolClaim>(off.Claim()).Task);
+        Assert.Contains("You are the design stage", Assert.IsType<PoolClaim>(off.Claim()).Task);
     }
 
     [Fact]
-    public void BEH_ORCH_11_KIT_PIPELINE_JOB_PLAN_is_off_unless_it_says_on_and_a_typo_throws()
+    public void BEH_ORCH_11_KIT_PIPELINE_JOB_DESIGN_is_off_unless_it_says_on_and_a_typo_throws()
     {
-        Assert.False(KitSettings.ParsePipelineJobPlan(null));
-        Assert.False(KitSettings.ParsePipelineJobPlan(""));
-        Assert.False(KitSettings.ParsePipelineJobPlan("off"));
-        Assert.True(KitSettings.ParsePipelineJobPlan(" on "));
+        Assert.False(KitSettings.ParsePipelineJobDesign(null));
+        Assert.False(KitSettings.ParsePipelineJobDesign(""));
+        Assert.False(KitSettings.ParsePipelineJobDesign("off"));
+        Assert.True(KitSettings.ParsePipelineJobDesign(" on "));
         foreach (var bad in new[] { "true", "1", "ON", "yes" })
         {
-            Assert.Throws<InvalidOperationException>(() => KitSettings.ParsePipelineJobPlan(bad));
+            Assert.Throws<InvalidOperationException>(() => KitSettings.ParsePipelineJobDesign(bad));
         }
 
         var settings = new KitSettings("d", "r", null, "dist");
-        Assert.False(settings.PipelineJobPlan);
+        Assert.False(settings.PipelineJobDesign);
         Assert.Empty(settings.PipelineJobs);
-        Assert.Equal([PipelineStage.Spec], (settings with { PipelineJobPlan = true }).PipelineJobs);
-        Assert.Equal([PipelineStage.Context, PipelineStage.Spec], (settings with { PipelineJobContext = true, PipelineJobPlan = true }).PipelineJobs);
+        Assert.Equal([PipelineStage.Design], (settings with { PipelineJobDesign = true }).PipelineJobs);
     }
 
     [Fact]
@@ -3110,9 +3014,9 @@ public class PipelineTests
         var baseline = new KitSettings("d", "r", null, "dist") with { Pipeline = true, RunnerPoolToken = "pool-token" };
 
         Assert.Empty(Jobs(baseline));
-        Assert.Single(Jobs(baseline with { PipelineJobPlan = true }));
-        Assert.Equal(2, Jobs(baseline with { PipelineJobContext = true, PipelineJobPlan = true }).Count);
-        Assert.Empty(Jobs(new KitSettings("d", "r", null, "dist") with { PipelineJobPlan = true }));
+        Assert.Single(Jobs(baseline with { PipelineJobDesign = true }));
+        Assert.Equal(2, Jobs(baseline with { PipelineJobImplement = true, PipelineJobDesign = true }).Count);
+        Assert.Empty(Jobs(new KitSettings("d", "r", null, "dist") with { PipelineJobDesign = true }));
     }
 
     // ---- BEH-SCHED-1 (kit.beh): each pipeline stage runs on its own schedule ----------------------------
@@ -3132,11 +3036,11 @@ public class PipelineTests
 
         // The build's wake has not fired, so the specced item waits as a planned ticket and no build runs.
         Assert.Null(rig.Claim());
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Queued), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Queued), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
 
         // Only its own wake starts the build.
-        rig.Pipeline!.JobTick(PipelineStage.Build);
-        Assert.Contains("You are the build stage for project \"demo\"", Assert.IsType<PoolClaim>(rig.Claim()).Task);
+        rig.Pipeline!.JobTick(PipelineStage.Implement);
+        Assert.Contains("You are the implement stage for project \"demo\"", Assert.IsType<PoolClaim>(rig.Claim()).Task);
     }
 
     [Fact]
@@ -3145,7 +3049,7 @@ public class PipelineTests
         using var rig = new Rig(buildJob: true);
 
         // Build's wake fires with nothing waiting for it: it makes no model call.
-        rig.Pipeline!.JobTick(PipelineStage.Build);
+        rig.Pipeline!.JobTick(PipelineStage.Implement);
         Assert.Null(rig.Claim());
 
         // Triage's wake, a note, runs triage at once, without another tick.
@@ -3175,9 +3079,9 @@ public class PipelineTests
     {
         using var rig = new Rig();
         var build = Specced(rig);
-        Assert.Contains("You are the build stage", build.Task);
+        Assert.Contains("You are the implement stage", build.Task);
 
-        rig.Pipeline!.JobTick(PipelineStage.Build);
+        rig.Pipeline!.JobTick(PipelineStage.Implement);
         Assert.Null(rig.Claim());
     }
 
@@ -3189,18 +3093,17 @@ public class PipelineTests
         rig.FinishWith(Triaged(rig), new { slug = "list-sorting", text = Specced("list-sorting") });
 
         Assert.Null(rig.Claim());
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Queued), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Queued), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
         Assert.Equal(TicketState.Planned, Ticket(rig).State);
 
-        rig.Pipeline!.JobTick(PipelineStage.Spec);
-        rig.Pipeline.JobTick(PipelineStage.Context);
+        rig.Pipeline!.JobTick(PipelineStage.Design);
         Assert.Null(rig.Claim());
 
-        rig.Pipeline.JobTick(PipelineStage.Build);
+        rig.Pipeline.JobTick(PipelineStage.Implement);
 
         var build = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the build stage for project \"demo\"", build.Task);
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Running), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
+        Assert.Contains("You are the implement stage for project \"demo\"", build.Task);
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Running), (ItemOf(rig, "list-sorting").Stage, ItemOf(rig, "list-sorting").Status));
     }
 
     [Fact]
@@ -3209,13 +3112,13 @@ public class PipelineTests
         using var rig = BuildRig(PlannedSeed("a", 3), PlannedSeed("b", 1), PlannedSeed("c", 1), PlannedSeed("d", 2));
         Assert.Null(rig.Claim());
 
-        rig.Pipeline!.JobTick(PipelineStage.Build);
-        rig.Pipeline.JobTick(PipelineStage.Build);
+        rig.Pipeline!.JobTick(PipelineStage.Implement);
+        rig.Pipeline.JobTick(PipelineStage.Implement);
 
         var claim = Assert.Single(Claims(rig));
         Assert.Contains("Work-item: b", claim.Task);
         Assert.Equal(WorkItemStatus.Running, ItemOf(rig, "b").Status);
-        Assert.All(new[] { "a", "c", "d" }, slug => Assert.Equal((PipelineStage.Build, WorkItemStatus.Queued), (ItemOf(rig, slug).Stage, ItemOf(rig, slug).Status)));
+        Assert.All(new[] { "a", "c", "d" }, slug => Assert.Equal((PipelineStage.Implement, WorkItemStatus.Queued), (ItemOf(rig, slug).Stage, ItemOf(rig, slug).Status)));
     }
 
     [Fact]
@@ -3223,7 +3126,7 @@ public class PipelineTests
     {
         using var rig = BuildRig(PlannedSeed("old", 2), PlannedSeed("newer", 2), PlannedSeed("newest", 2));
 
-        rig.Pipeline!.JobTick(PipelineStage.Build);
+        rig.Pipeline!.JobTick(PipelineStage.Implement);
 
         Assert.Contains("Work-item: old", Assert.Single(Claims(rig)).Task);
     }
@@ -3233,14 +3136,14 @@ public class PipelineTests
     {
         // "busy" is ready, so on resume its spec starts (the plan job is off) and its project has a run in flight.
         using var rig = BuildRig(Seeded("busy", TicketState.Ready), PlannedSeed("waiting", 1), PlannedSeed("o1", 3) with { Project = "other" });
-        Assert.Contains("You are the spec stage", Assert.Single(Claims(rig)).Task);
+        Assert.Contains("You are the design stage", Assert.Single(Claims(rig)).Task);
 
-        rig.Pipeline!.JobTick(PipelineStage.Build);
+        rig.Pipeline!.JobTick(PipelineStage.Implement);
 
         var claim = Assert.Single(Claims(rig));
-        Assert.Contains("You are the build stage", claim.Task);
+        Assert.Contains("You are the implement stage", claim.Task);
         Assert.Contains("Work-item: o1", claim.Task);
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Queued), (ItemOf(rig, "waiting").Stage, ItemOf(rig, "waiting").Status));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Queued), (ItemOf(rig, "waiting").Stage, ItemOf(rig, "waiting").Status));
     }
 
     [Fact]
@@ -3248,10 +3151,10 @@ public class PipelineTests
     {
         using var rig = BuildRig(Seeded("built", TicketState.Built), Seeded("merged", TicketState.Merged));
 
-        rig.Pipeline!.JobTick(PipelineStage.Build);
+        rig.Pipeline!.JobTick(PipelineStage.Implement);
 
         Assert.Null(rig.Claim());
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Done), (ItemOf(rig, "built").Stage, ItemOf(rig, "built").Status));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done), (ItemOf(rig, "built").Stage, ItemOf(rig, "built").Status));
         Assert.Empty(rig.Store.List());
     }
 
@@ -3265,79 +3168,61 @@ public class PipelineTests
         using var on = first.Restart(tickets: first.Tickets, buildJob: true);
         on.Pipeline!.Resume();
         Assert.Null(on.Claim());
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Queued), (ItemOf(on, "list-sorting").Stage, ItemOf(on, "list-sorting").Status));
-        on.Pipeline.JobTick(PipelineStage.Build);
-        Assert.Contains("You are the build stage", Assert.IsType<PoolClaim>(on.Claim()).Task);
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Queued), (ItemOf(on, "list-sorting").Stage, ItemOf(on, "list-sorting").Status));
+        on.Pipeline.JobTick(PipelineStage.Implement);
+        Assert.Contains("You are the implement stage", Assert.IsType<PoolClaim>(on.Claim()).Task);
 
         using var off = first.Restart(tickets: first.Tickets);
         off.Pipeline!.Resume();
-        Assert.Contains("You are the build stage", Assert.IsType<PoolClaim>(off.Claim()).Task);
+        Assert.Contains("You are the implement stage", Assert.IsType<PoolClaim>(off.Claim()).Task);
     }
 
     [Fact]
-    public void BEH_ORCH_11_with_all_three_switches_on_a_ticket_walks_new_then_ready_then_planned_one_tick_at_a_time()
+    public void BEH_ORCH_11_with_both_switches_on_a_ticket_walks_ready_then_planned_one_tick_at_a_time()
     {
-        using var rig = new Rig(contextJob: true, planJob: true, buildJob: true);
-        TriagedForContext(rig);
-        Assert.Equal(TicketState.New, Ticket(rig).State);
-        Assert.Null(rig.Claim());
-
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = Contexted("list-sorting") });
+        using var rig = new Rig(planJob: true, buildJob: true);
+        rig.Note("the list should sort by date");
+        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = BundleText("list-sorting") });
         Assert.Equal(TicketState.Ready, Ticket(rig).State);
         Assert.Null(rig.Claim());
 
-        rig.Pipeline.JobTick(PipelineStage.Spec);
+        rig.Pipeline!.JobTick(PipelineStage.Design);
         var spec = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the spec stage", spec.Task);
+        Assert.Contains("You are the design stage", spec.Task);
         rig.FinishWith(spec, new { slug = "list-sorting", text = Specced("list-sorting") });
         Assert.Equal(TicketState.Planned, Ticket(rig).State);
         Assert.Null(rig.Claim());
 
-        rig.Pipeline.JobTick(PipelineStage.Build);
-        Assert.Contains("You are the build stage", Assert.IsType<PoolClaim>(rig.Claim()).Task);
+        rig.Pipeline.JobTick(PipelineStage.Implement);
+        Assert.Contains("You are the implement stage", Assert.IsType<PoolClaim>(rig.Claim()).Task);
     }
 
     [Fact]
-    public void BEH_ORCH_11_KIT_PIPELINE_JOB_BUILD_is_off_unless_it_says_on_and_a_typo_throws()
+    public void BEH_ORCH_11_KIT_PIPELINE_JOB_IMPLEMENT_is_off_unless_it_says_on_and_a_typo_throws()
     {
-        Assert.False(KitSettings.ParsePipelineJobBuild(null));
-        Assert.False(KitSettings.ParsePipelineJobBuild(""));
-        Assert.False(KitSettings.ParsePipelineJobBuild("off"));
-        Assert.True(KitSettings.ParsePipelineJobBuild(" on "));
+        Assert.False(KitSettings.ParsePipelineJobImplement(null));
+        Assert.False(KitSettings.ParsePipelineJobImplement(""));
+        Assert.False(KitSettings.ParsePipelineJobImplement("off"));
+        Assert.True(KitSettings.ParsePipelineJobImplement(" on "));
         foreach (var bad in new[] { "true", "1", "ON", "yes" })
         {
-            Assert.Throws<InvalidOperationException>(() => KitSettings.ParsePipelineJobBuild(bad));
+            Assert.Throws<InvalidOperationException>(() => KitSettings.ParsePipelineJobImplement(bad));
         }
 
         var settings = new KitSettings("d", "r", null, "dist");
-        Assert.False(settings.PipelineJobBuild);
+        Assert.False(settings.PipelineJobImplement);
         Assert.Empty(settings.PipelineJobs);
-        Assert.Equal([PipelineStage.Build], (settings with { PipelineJobBuild = true }).PipelineJobs);
-        Assert.Equal([PipelineStage.Context, PipelineStage.Spec, PipelineStage.Build], (settings with { PipelineJobContext = true, PipelineJobPlan = true, PipelineJobBuild = true }).PipelineJobs);
+        Assert.Equal([PipelineStage.Implement], (settings with { PipelineJobImplement = true }).PipelineJobs);
+        Assert.Equal([PipelineStage.Design, PipelineStage.Implement], (settings with { PipelineJobDesign = true, PipelineJobImplement = true }).PipelineJobs);
     }
 
     [Fact]
     public void BEH_ORCH_11_a_job_is_registered_for_the_build_switch()
     {
-        var baseline = new KitSettings("d", "r", null, "dist") with { Pipeline = true, RunnerPoolToken = "pool-token", PipelineJobBuild = true };
+        var baseline = new KitSettings("d", "r", null, "dist") with { Pipeline = true, RunnerPoolToken = "pool-token", PipelineJobImplement = true };
 
         using var provider = new ServiceCollection().AddKitServices(baseline).BuildServiceProvider();
         Assert.Single(provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<PipelineJob>());
-    }
-
-    [Fact]
-    public void BEH_ORCH_11_the_context_task_carries_the_bundle_or_says_where_to_read_it()
-    {
-        var bundle = ContextBundle.Parse(BundleText("list-sorting")).Bundle!;
-        var task = ContextStage.BuildTask("demo", "demo.beh", bundle);
-        Assert.Contains("Check out branch kit/work/list-sorting from origin", task);
-        Assert.Contains("the spec at demo.beh", task);
-        Assert.Contains("Work-item: list-sorting", task);
-        Assert.Contains("Report the bundle back under the same Work-item slug", task);
-
-        var big = bundle with { Context = new string('x', KitRouter.MaxTask) };
-        Assert.Contains("read it at .kit/bundles/list-sorting.md on that branch first", ContextStage.BuildTask("demo", "demo.beh", big));
     }
 
     // ---- BEH-ORCH-11, slice 6: a ticket's priority comes from its cards ---------------------------------
@@ -3361,10 +3246,10 @@ public class PipelineTests
     private static string BundleWith(string slug, params string[] cards) =>
         BundleText(slug).Replace("Cards:\n- BEH-A\n", "Cards:\n" + string.Concat(cards.Select(c => $"- {c}\n")), StringComparison.Ordinal);
 
-    private static PipelineTicket NewSeed(string slug, params string[] cards)
+    private static PipelineTicket ReadySeed(string slug, params string[] cards)
     {
         var bundle = ContextBundle.Parse(BundleWith(slug, cards)).Bundle!;
-        return new PipelineTicket("demo", slug, bundle.Title, TicketState.New, 3, bundle.Cards, bundle.Render(), null, null, false);
+        return new PipelineTicket("demo", slug, bundle.Title, TicketState.Ready, 3, bundle.Cards, bundle.Render(), null, null, false);
     }
 
     private static Rig PriorityRig(params PipelineTicket[] seeded)
@@ -3375,7 +3260,7 @@ public class PipelineTests
             store.Save(ticket);
         }
 
-        var rig = new Rig(PriorityCorpus(), contextJob: true, tickets: store);
+        var rig = new Rig(PriorityCorpus(), planJob: true, tickets: store);
         rig.Pipeline!.Resume();
         return rig;
     }
@@ -3437,21 +3322,21 @@ public class PipelineTests
     [Fact]
     public void BEH_ORCH_11_a_job_tick_takes_a_priority_1_ticket_ahead_of_an_older_priority_3_one()
     {
-        using var rig = PriorityRig(NewSeed("old", "BEH-B"), NewSeed("urgent", "BEH-A"));
+        using var rig = PriorityRig(ReadySeed("old", "BEH-B"), ReadySeed("urgent", "BEH-A"));
 
-        rig.Pipeline!.JobTick(PipelineStage.Context);
+        rig.Pipeline!.JobTick(PipelineStage.Design);
 
         Assert.Contains("Work-item: urgent", Assert.Single(Claims(rig)).Task);
-        Assert.Equal((PipelineStage.Context, WorkItemStatus.Queued), (ItemOf(rig, "old").Stage, ItemOf(rig, "old").Status));
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Queued), (ItemOf(rig, "old").Stage, ItemOf(rig, "old").Status));
     }
 
     [Fact]
     public void BEH_ORCH_11_changing_a_cards_priority_between_ticks_reorders_the_waiting_tickets()
     {
-        using var rig = PriorityRig(NewSeed("first", "BEH-A"), NewSeed("second", "BEH-B"));
+        using var rig = PriorityRig(ReadySeed("first", "BEH-A"), ReadySeed("second", "BEH-B"));
         rig.SetCorpus(PriorityCorpus(urgent: 4));
 
-        rig.Pipeline!.JobTick(PipelineStage.Context);
+        rig.Pipeline!.JobTick(PipelineStage.Design);
 
         Assert.Contains("Work-item: second", Assert.Single(Claims(rig)).Task);
     }
@@ -3460,12 +3345,12 @@ public class PipelineTests
     public void BEH_ORCH_11_removing_a_cards_priority_puts_its_ticket_back_to_3()
     {
         // "urgent" takes BEH-A's 1 at the first tick's read; with the line gone it is 3, so the older ticket goes first.
-        using var rig = PriorityRig(NewSeed("old", "BEH-B"), NewSeed("urgent", "BEH-A") with { Priority = 1 });
+        using var rig = PriorityRig(ReadySeed("old", "BEH-B"), ReadySeed("urgent", "BEH-A") with { Priority = 1 });
         var corpus = PriorityCorpus().Replace("  priority 1\n", "", StringComparison.Ordinal);
         Assert.DoesNotContain("priority 1", corpus);
         rig.SetCorpus(corpus);
 
-        rig.Pipeline!.JobTick(PipelineStage.Context);
+        rig.Pipeline!.JobTick(PipelineStage.Design);
 
         Assert.Contains("Work-item: old", Assert.Single(Claims(rig)).Task);
     }
@@ -3474,7 +3359,7 @@ public class PipelineTests
     public void BEH_ORCH_11_the_triage_task_lists_tickets_by_their_cards_current_priority()
     {
         using var rig = new Rig(PriorityCorpus());
-        var many = Enumerable.Range(1, TriageStage.MaxTickets + 3).Select(i => i == 9 ? NewSeed("t-9", "BEH-A") with { State = TicketState.Ready } : NewSeed($"t-{i}", "BEH-B") with { State = TicketState.Ready }).ToArray();
+        var many = Enumerable.Range(1, TriageStage.MaxTickets + 3).Select(i => i == 9 ? ReadySeed("t-9", "BEH-A") : ReadySeed($"t-{i}", "BEH-B")).ToArray();
 
         var task = TriageClaim(rig, many).Task;
 
@@ -3485,10 +3370,10 @@ public class PipelineTests
     public void BEH_ORCH_11_a_corpus_that_cannot_be_read_in_a_tick_keeps_the_priorities_they_had_and_stops_nothing()
     {
         // "urgent" was saved at priority 1 and "old" at 3; the corpus then stops parsing (9 is not on the card scale).
-        using var rig = PriorityRig(NewSeed("old", "BEH-C"), NewSeed("urgent", "BEH-C") with { Priority = 1 });
+        using var rig = PriorityRig(ReadySeed("old", "BEH-C"), ReadySeed("urgent", "BEH-C") with { Priority = 1 });
         rig.SetCorpus("# kit:repo someone/demo@dev\n\nbehaviour BEH-A \"A\"\n  priority 9\n");
 
-        rig.Pipeline!.JobTick(PipelineStage.Context);
+        rig.Pipeline!.JobTick(PipelineStage.Design);
 
         Assert.Contains("Work-item: urgent", Assert.Single(Claims(rig)).Task);
         Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Status == WorkItemStatus.Stopped);
@@ -3500,7 +3385,7 @@ public class PipelineTests
 
     // Built tickets as a restart finds them: a done item with its pull request. Slugs ending in a number take that pull request.
     private static PipelineTicket BuiltSeed(string slug, int pull, string project = "demo", params string[] cards) =>
-        NewSeed(slug, cards.Length == 0 ? ["BEH-B"] : cards) with { Project = project, State = TicketState.Built, PullRequest = PullOf(pull) };
+        ReadySeed(slug, cards.Length == 0 ? ["BEH-B"] : cards) with { Project = project, State = TicketState.Built, PullRequest = PullOf(pull) };
 
     private static Rig MergeRig(bool mergeJob = true, bool merge = false, params PipelineTicket[] seeded)
     {
@@ -3718,7 +3603,7 @@ public class PipelineTests
         EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
 
         var item = ItemOf(rig, "a");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Done, PullOf(1), false), (item.Stage, item.Status, item.PullRequest, item.Merged));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, PullOf(1), false), (item.Stage, item.Status, item.PullRequest, item.Merged));
         Assert.Null(rig.Claim());
 
         rig.Merges.Answer = new PullRequestMerge { Merged = true };
@@ -3825,6 +3710,34 @@ public class PipelineTests
     }
 
     [Fact]
+    public async Task BEH_ORCH_19_a_resolve_that_changes_nothing_is_counted_across_restarts_and_the_third_waits_for_him()
+    {
+        // claude-code-bot#151: kit#889 had 23 resolve runs in six days, one per restart or usage-limit reset, and its head never moved.
+        using var rig = ResolveRig(null, BuiltSeed("a", 1) with { BlockedBecause = Pipeline.StillConflicts + ", 2 times" });
+        Assert.Null(rig.Tickets.Read("demo").Single().BlockedBecause);
+        rig.Merges.Answer = ConflictingAt("h0");
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        var item = ItemOf(rig, "a");
+        Assert.Equal((WorkItemStatus.Stopped, Pipeline.StillConflicts + ", 3 times"), (item.Status, item.StoppedBecause));
+        Assert.False(Pipeline.Retryable(item.StoppedBecause));
+        Assert.Null(rig.Claim());
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("its pull request was not merged: it has a conflict with its base branch", 0)]
+    [InlineData(Pipeline.StillConflicts, 1)]
+    [InlineData(Pipeline.StillConflicts + ", 2 times", 2)]
+    [InlineData(Pipeline.StillConflicts + ", 7 times", 7)]
+    [InlineData(Pipeline.StillConflicts + ", twice", 0)]
+    public void BEH_ORCH_19_the_resolve_tries_are_read_back_from_the_stop(string? because, int tries) =>
+        Assert.Equal(tries, Pipeline.ConflictTries(because));
+
+    [Fact]
     public void BEH_ORCH_11_the_resolve_task_says_how_to_resolve_each_shared_kind_of_file()
     {
         var task = ResolveStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!, "dev");
@@ -3836,6 +3749,9 @@ public class PipelineTests
         Assert.Contains("do not pick one: push nothing and say the run failed, naming that behaviour", task);
         Assert.Contains("A .tests.json map: keep every key from both sides", task);
         Assert.Contains("it must find nothing", task);
+        // kit#1005: a branch that dev already built another way is a duplicate, not something to keep both of.
+        Assert.Contains("If dev has already built what the branch builds", task);
+        Assert.Contains("do not keep both versions or add code to honour both", task);
         Assert.True(task.Length <= KitRouter.MaxTask);
     }
 
@@ -3898,7 +3814,7 @@ public class PipelineTests
 
         Assert.Equal("claude-haiku-5-5", Orchestrator.ModelFor(PipelineStage.Merge, Models));
         Assert.Equal("m-res", Orchestrator.ModelFor(PipelineStage.Merge, Models with { Resolve = "m-res" }));
-        Assert.Equal(StageTurnSettings.DefaultBuild, Orchestrator.TurnsFor(PipelineStage.Merge, StageTurnSettings.Defaults));
+        Assert.Equal(StageTurnSettings.DefaultImplement, Orchestrator.TurnsFor(PipelineStage.Merge, StageTurnSettings.Defaults));
         Assert.Equal(5, Orchestrator.TurnsFor(PipelineStage.Merge, StageTurnSettings.Defaults with { Resolve = 5 }));
     }
 
@@ -3937,6 +3853,97 @@ public class PipelineTests
         Assert.Null(rig.Claim());
     }
 
+    // ---- kit#1005: a build whose cards another change built first is superseded, not tested or merged ----------
+
+    private const string PendingA = "# kit:repo someone/demo@dev\n\nbehaviour BEH-A \"A user sees the list\"\n  actor engineer\n  pending\n";
+
+    private const string BuiltA = "# kit:repo someone/demo@dev\n\nbehaviour BEH-A \"A user sees the list\"\n  actor engineer\n";
+
+    // A planned ticket for BEH-A, built with BEH-A pending: the build run ends and its pull request is open.
+    private static Rig BuiltWhilePending()
+    {
+        var store = new MemoryTicketStore();
+        store.Save(PlannedSeed("p1"));
+        var rig = new Rig(mergeJob: true, buildJob: true, tickets: store);
+        rig.SetCorpus(PendingA);
+        rig.Pipeline!.Resume();
+        rig.Pipeline.JobTick(PipelineStage.Implement);
+        var build = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("implement", build.Stage);
+        Assert.Equal(200, rig.FinishWith(build, new { slug = "p1", text = Built("p1") }).Status);
+        Assert.NotNull(ItemOf(rig, "p1").PullRequest);
+        return rig;
+    }
+
+    [Theory]
+    [InlineData("needs-test")]
+    [InlineData("conflict")]
+    [InlineData("waiting")]
+    public async Task BEH_ORCH_11_a_build_whose_cards_were_built_on_the_base_meanwhile_stops_as_superseded_and_starts_no_run(string answer)
+    {
+        using var rig = BuiltWhilePending();
+        rig.SetCorpus(BuiltA); // another change built BEH-A on dev while this one ran
+        rig.Merges.Answer = answer switch
+        {
+            "needs-test" => NeedsTest(HeadA),
+            "conflict" => new PullRequestMerge { Conflict = true, HeadSha = HeadA },
+            _ => new PullRequestMerge { Waiting = true },
+        };
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        var item = ItemOf(rig, "p1");
+        Assert.Equal((WorkItemStatus.Stopped, false), (item.Status, item.Merged));
+        Assert.StartsWith(Pipeline.SupersededStop + "BEH-A", item.StoppedBecause);
+        Assert.False(Pipeline.Retryable(item.StoppedBecause));
+        Assert.Null(rig.Claim());
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_build_whose_cards_are_still_pending_on_the_base_goes_on_to_its_test()
+    {
+        // The other side of the seam: the base did not move, so the merge look tests the pull request as before.
+        using var rig = BuiltWhilePending();
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        Assert.Equal("test", Assert.IsType<PoolClaim>(rig.Claim()).Stage);
+        Assert.Equal(WorkItemStatus.Running, ItemOf(rig, "p1").Status);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_build_of_a_card_that_was_already_built_is_a_refinement_and_is_never_superseded()
+    {
+        // A ticket refining a built card started with nothing pending, so a base without the pending line proves nothing.
+        var store = new MemoryTicketStore();
+        store.Save(PlannedSeed("p1"));
+        using var rig = new Rig(mergeJob: true, buildJob: true, tickets: store);
+        rig.SetCorpus(BuiltA);
+        rig.Pipeline!.Resume();
+        rig.Pipeline.JobTick(PipelineStage.Implement);
+        Assert.Equal(200, rig.FinishWith(Assert.IsType<PoolClaim>(rig.Claim()), new { slug = "p1", text = Built("p1") }).Status);
+        Assert.NotNull(ItemOf(rig, "p1").PullRequest);
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        Assert.Equal("test", Assert.IsType<PoolClaim>(rig.Claim()).Stage);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_superseded_check_never_stops_a_pull_request_that_merged()
+    {
+        using var rig = BuiltWhilePending();
+        rig.SetCorpus(BuiltA); // its own merge is what removed the pending line
+        rig.Merges.Answer = new PullRequestMerge { Merged = true };
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        Assert.True(ItemOf(rig, "p1").Merged);
+        Assert.Null(ItemOf(rig, "p1").StoppedBecause);
+    }
+
     [Fact]
     public async Task BEH_ORCH_12_a_test_run_that_passed_is_remembered_and_the_next_merge_look_merges_that_commit()
     {
@@ -3946,7 +3953,7 @@ public class PipelineTests
         EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
 
         var item = ItemOf(rig, "a");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Done, PullOf(1), false), (item.Stage, item.Status, item.PullRequest, item.Merged));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, PullOf(1), false), (item.Stage, item.Status, item.PullRequest, item.Merged));
         Assert.Null(rig.Claim());
 
         rig.Merges.Answer = new PullRequestMerge { Merged = true };
@@ -3967,7 +3974,7 @@ public class PipelineTests
         EndRunFailed(rig, Assert.IsType<PoolClaim>(rig.Claim()), Red);
 
         var item = ItemOf(rig, "a");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Done, null), (item.Stage, item.Status, item.StoppedBecause));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, null), (item.Stage, item.Status, item.StoppedBecause));
         Assert.Null(rig.Tickets.Read("demo").Single().BlockedBecause);
 
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
@@ -4001,13 +4008,52 @@ public class PipelineTests
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
         EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
 
-        // Still at HeadA, the commit that already failed: no test is paid for again, and no second fix.
+        // Still at HeadA: the fix run found the suite passing (claude-code-bot#151), so HeadA is tested once more, not fixed again.
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        var retest = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("test", retest.Stage);
+        Assert.Contains(HeadA, retest.Task);
+
+        // Red again at the same head: no third run of either kind, and the ticket stops saying both were tried.
+        EndRunFailed(rig, retest, Red);
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
 
         var item = ItemOf(rig, "a");
-        Assert.Equal((WorkItemStatus.Stopped, "its tests still fail at abc1234 after a fix run changed nothing"), (item.Status, item.StoppedBecause));
+        Assert.Equal((WorkItemStatus.Stopped, "its tests still fail at abc1234 after a fix run changed nothing and a retest"), (item.Status, item.StoppedBecause));
         Assert.Null(rig.Claim());
         Assert.True(Pipeline.Retryable(item.StoppedBecause));
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_12_a_red_that_a_retest_does_not_repeat_was_load_and_the_ticket_goes_on_to_merge()
+    {
+        // claude-code-bot#151, 2026-12-02: four kit tickets were red on the runner, their fix runs changed nothing, and the
+        // same commits passed the same command elsewhere. A green retest is the head's verdict.
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        rig.Merges.Answer = NeedsTest(HeadA);
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRunFailed(rig, Assert.IsType<PoolClaim>(rig.Claim()), Red);
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true); // the retest passes
+
+        var item = ItemOf(rig, "a");
+        Assert.NotEqual(WorkItemStatus.Stopped, item.Status);
+        Assert.Null(item.StoppedBecause);
+    }
+
+    [Fact]
+    public void BEH_ORCH_12_a_fix_task_names_the_exact_test_command_that_judged_it_red()
+    {
+        var bundle = ContextBundle.Parse(Specced("a")).Bundle!;
+        var task = FixStage.BuildTask("demo", bundle, "dev", HeadA, "bash scripts/test-suite.sh");
+
+        Assert.Contains("run exactly `bash scripts/test-suite.sh`", task);
+        Assert.Contains("If it passes, run it twice more", task);
+        Assert.Contains("Kit then tests the commit once more", task);
+        Assert.DoesNotContain(TestStage.WholeSuite, task);
+        Assert.Contains("Do not delete or weaken a test", task);
     }
 
     [Fact]
@@ -4079,13 +4125,64 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_code_only_its_test_calls_is_not_built()
+    {
+        // kit#948 met "the wake names the weakest stage" with a function nothing called: the wake is the bot's.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.Reachable, task);
+        Assert.Contains("A function that only its test calls is not built", task);
+        Assert.Contains("add a Flag saying so and write no code for it", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_16_The_implement_task_says_a_card_is_built_only_when_its_tests_are_linked_and_pending_is_gone()
+    {
+        // kit#986 named NAV-6/7/8 in 14 test titles, linked none and left each pending, so the Queue offered them again.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.CloseCards, task);
+        Assert.Contains("its `pending` line is deleted", task);
+        Assert.Contains("\"contract left: <what is not built>\"", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_to_write_the_built_line_even_when_nothing_was_built()
+    {
+        // claude-code-bot#151: beh-users-13's run built nothing, flagged why, wrote no Built line, and was stopped for it.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.BuiltNothing, task);
+        Assert.Contains("\"- nothing: <one-line reason>\"", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_to_name_each_failing_test_not_count_it()
+    {
+        // claude-code-bot#151: beh-projconf-1's run counted 2 failures as ICU; they were its own BEH-STAGE-10/EPIC-5 breaks.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.NameFailures, task);
+        Assert.Contains("name each failing test in the Built line", task);
+        Assert.Contains("a test your change broke is yours to fix", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_2_Design_implement_and_review_are_told_a_cited_note_may_not_be_on_their_branch_yet()
+    {
+        // claude-code-bot#151: his notes live on kit/hosted until he commits them, so a design run that looked for one on
+        // its branch stopped epic-work-left, and another flagged notes-show-triage-tag high, on that alone.
+        var bundle = ContextBundle.Parse(Specced("a", "unsure (level: high)")).Bundle!;
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, DesignStage.BuildTask("demo", "spec.beh", bundle));
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, ImplementStage.BuildTask("demo", bundle));
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, ReviewStage.BuildTask("demo", bundle));
+        Assert.Contains("not a reason to flag, escalate or stop", FlagLevels.NotesNotYetOnBranch);
+    }
+
+    [Fact]
     public void BEH_ORCH_12_build_resolve_fix_and_test_all_name_the_same_whole_suite_with_its_ci_steps()
     {
         // claude-code-bot#151: the build ran the test projects, the test run ran every CI step, and only the second ran the spec gate.
         Assert.Contains(".github/workflows", TestStage.WholeSuite);
         Assert.Contains("spec gate", TestStage.WholeSuite);
         var bundle = ContextBundle.Parse(Specced("a")).Bundle!;
-        Assert.Contains(TestStage.WholeSuite, BuildStage.BuildTask("demo", bundle));
+        Assert.Contains(TestStage.WholeSuite, ImplementStage.BuildTask("demo", bundle));
         Assert.Contains(TestStage.WholeSuite, ResolveStage.BuildTask("demo", bundle, "dev"));
         Assert.Contains(TestStage.WholeSuite, FixStage.BuildTask("demo", bundle, "dev", HeadA));
         Assert.Contains(TestStage.WholeSuite, TestStage.BuildTask("demo", bundle, "dev", HeadA));
@@ -4117,7 +4214,7 @@ public class PipelineTests
         rig.Pipeline.RunEnded(lost.Id, false, failure: RunnerPool.LostFailure);
 
         var item = ItemOf(rig, "a");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Done, null), (item.Stage, item.Status, item.StoppedBecause));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, null), (item.Stage, item.Status, item.StoppedBecause));
         Assert.Null(rig.Tickets.Read("demo").Single().BlockedBecause);
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
         Assert.NotEqual(lost.Id, Assert.IsType<PoolClaim>(rig.Claim()).Id);
@@ -4161,7 +4258,7 @@ public class PipelineTests
         EndRunFailed(rig, build, Limited);
 
         var item = ItemOf(rig, "list-sorting");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Queued, null), (item.Stage, item.Status, item.StoppedBecause));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Queued, null), (item.Stage, item.Status, item.StoppedBecause));
         Assert.Null(Ticket(rig).BlockedBecause);
         Assert.Equal("Paused: usage limit, resumes 14:00Z", rig.Pipeline!.PausedNote());
         Assert.Equal("Paused: usage limit, resumes 14:00Z", Assert.IsType<PipelineItemList>(rig.Router.Route("GET", "/api/pipeline").Body).Paused);
@@ -4173,7 +4270,7 @@ public class PipelineTests
         clock.Advance(TimeSpan.FromMinutes(1));
         var again = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.NotEqual(build.Id, again.Id);
-        Assert.Contains("You are the build stage", again.Task);
+        Assert.Contains("You are the implement stage", again.Task);
         Assert.Null(rig.Pipeline.PausedNote());
     }
 
@@ -4198,7 +4295,7 @@ public class PipelineTests
         EndRunFailed(rig, build, last);
 
         // No retries in this rig, so the ordinary path blocks it at once.
-        Assert.Equal((WorkItemStatus.Stopped, $"the build run failed ({last})"), (ItemOf(rig, "list-sorting").Status, ItemOf(rig, "list-sorting").StoppedBecause));
+        Assert.Equal((WorkItemStatus.Stopped, $"the implement run failed ({last})"), (ItemOf(rig, "list-sorting").Status, ItemOf(rig, "list-sorting").StoppedBecause));
         Assert.Null(rig.Pipeline!.PausedNote());
     }
 
@@ -4234,7 +4331,7 @@ public class PipelineTests
         EndRunFailed(rig, fix, Limited);
 
         var item = ItemOf(rig, "a");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Done, null), (item.Stage, item.Status, item.StoppedBecause));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, null), (item.Stage, item.Status, item.StoppedBecause));
         var asked = rig.Merges.Asked.Count;
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
         Assert.Equal(asked, rig.Merges.Asked.Count);
@@ -4253,7 +4350,7 @@ public class PipelineTests
         var clock = new Ticking();
         using var rig = new Rig(clock: clock);
         EndRunFailed(rig, Specced(rig), "claude exit 1");
-        Assert.Equal("the build run failed (claude exit 1)", Ticket(rig).BlockedBecause);
+        Assert.Equal("the implement run failed (claude exit 1)", Ticket(rig).BlockedBecause);
 
         // Any run meeting the limit pauses the pipeline, even one it did not start: the limit is the whole account's.
         rig.Pipeline!.RunEnded("not-the-pipelines", false, failure: Limited);
@@ -4261,9 +4358,9 @@ public class PipelineTests
 
         clock.Advance(TimeSpan.FromHours(2));
 
-        Assert.Contains("You are the build stage", Assert.IsType<PoolClaim>(rig.Claim()).Task);
+        Assert.Contains("You are the implement stage", Assert.IsType<PoolClaim>(rig.Claim()).Task);
         Assert.Null(Ticket(rig).BlockedBecause);
-        Assert.Equal("Trying again now the usage limit has reset: the block was a run's, not a decision (the build run failed (claude exit 1))", rig.Tickets.Comments("demo", "list-sorting").Last().Body);
+        Assert.Equal("Trying again now the usage limit has reset: the block was a run's, not a decision (the implement run failed (claude exit 1))", rig.Tickets.Comments("demo", "list-sorting").Last().Body);
     }
 
     [Fact]
@@ -4339,7 +4436,7 @@ public class PipelineTests
 
         Assert.Equal([PullOf(1)], rig.Merges.Asked);
         var item = ItemOf(rig, "a");
-        Assert.Equal((PipelineStage.Build, WorkItemStatus.Done), (item.Stage, item.Status));
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done), (item.Stage, item.Status));
         Assert.Null(rig.Claim());
         Assert.DoesNotContain(rig.Store.List(), r => r.Stage == "test");
     }
@@ -4357,9 +4454,9 @@ public class PipelineTests
 
         using var rig = new Rig(mergeJob: true, buildJob: true, tickets: store);
         rig.Pipeline!.Resume();
-        rig.Pipeline.JobTick(PipelineStage.Build);
+        rig.Pipeline.JobTick(PipelineStage.Implement);
         var build = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Equal("build", build.Stage);
+        Assert.Equal("implement", build.Stage);
 
         rig.Merges.Answer = NeedsTest(HeadA);
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
@@ -4367,7 +4464,7 @@ public class PipelineTests
 
         // The build ends: the build job, looking first, leaves the project for the merge job's test.
         EndRun(rig, build, true);
-        rig.Pipeline.JobTick(PipelineStage.Build);
+        rig.Pipeline.JobTick(PipelineStage.Implement);
         Assert.Equal(WorkItemStatus.Queued, ItemOf(rig, "p2").Status);
 
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
@@ -4377,7 +4474,7 @@ public class PipelineTests
         // Once the test is going, the merge job wants nothing more: when it ends, the build job takes the project again.
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
         EndRun(rig, test, true);
-        rig.Pipeline.JobTick(PipelineStage.Build);
+        rig.Pipeline.JobTick(PipelineStage.Implement);
         Assert.Equal(WorkItemStatus.Running, ItemOf(rig, "p2").Status);
     }
 
@@ -4396,7 +4493,7 @@ public class PipelineTests
         using var rig = new Rig(mergeJob: true, tickets: store);
         rig.Pipeline!.Resume();
         var build = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Equal("build", build.Stage);
+        Assert.Equal("implement", build.Stage);
 
         rig.Merges.Answer = NeedsTest(HeadA);
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
@@ -4572,6 +4669,23 @@ public class PipelineTests
     }
 
     [Fact]
+    public async Task BEH_ORCH_12_a_fix_run_of_a_project_with_a_test_line_is_told_that_command_and_is_still_an_agent()
+    {
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        NameSuite(rig, "# kit:test bash scripts/test-suite.sh");
+        rig.Merges.Answer = NeedsTest(HeadA);
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRunFailed(rig, Assert.IsType<PoolClaim>(rig.Claim()), Red);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        var fix = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("fix", fix.Stage);
+        Assert.Contains("run exactly `bash scripts/test-suite.sh`", fix.Task);
+        Assert.Null(fix.TestCommand); // a fix run is the model's: only a test run is the command alone
+    }
+
+    [Fact]
     public async Task BEH_ORCH_18_a_test_run_of_a_project_with_no_test_line_carries_no_command()
     {
         using var rig = ResolveRig(null, BuiltSeed("a", 1));
@@ -4662,7 +4776,7 @@ public class PipelineTests
         var (rig, train) = TrainRig(BuiltSeed("a", 1, "demo", "BEH-B"), BuiltSeed("b", 2, "demo", "BEH-A"), PlannedSeed("p1", 1), PlannedSeed("p2", 2));
         using var _ = rig;
         var build = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Equal("build", build.Stage);
+        Assert.Equal("implement", build.Stage);
 
         await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
         Assert.Null(rig.Claim());
@@ -4787,7 +4901,7 @@ public class PipelineTests
         rig.Note("b should also sort by name");
         var triage = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Equal(200, rig.FinishWith(triage, new { slug = "b", text = BundleText("b") }).Status);
-        Assert.False(rig.Pipeline.Items().Any(i => i.Project == "demo" && i.Slug == "b" && i is { Stage: PipelineStage.Build, Status: WorkItemStatus.Done }));
+        Assert.False(rig.Pipeline.Items().Any(i => i.Project == "demo" && i.Slug == "b" && i is { Stage: PipelineStage.Implement, Status: WorkItemStatus.Done }));
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
         Assert.Empty(train.MergedAt);
         Assert.False(ItemOf(rig, "a").Merged);
@@ -4801,7 +4915,7 @@ public class PipelineTests
         await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
         EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), false);
 
-        Assert.All(new[] { ItemOf(rig, "a"), ItemOf(rig, "b") }, i => Assert.Equal((PipelineStage.Build, WorkItemStatus.Done), (i.Stage, i.Status)));
+        Assert.All(new[] { ItemOf(rig, "a"), ItemOf(rig, "b") }, i => Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done), (i.Stage, i.Status)));
         rig.Merges.Asked.Clear();
 
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
@@ -4823,7 +4937,7 @@ public class PipelineTests
         rig.Store.SetStatus(lost.Id, AgentRunStatus.Failed, DateTimeOffset.UtcNow, RunnerPool.LostFailure);
         rig.Pipeline.RunEnded(lost.Id, false, failure: RunnerPool.LostFailure);
 
-        Assert.All(new[] { ItemOf(rig, "a"), ItemOf(rig, "b") }, i => Assert.Equal((PipelineStage.Build, WorkItemStatus.Done), (i.Stage, i.Status)));
+        Assert.All(new[] { ItemOf(rig, "a"), ItemOf(rig, "b") }, i => Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done), (i.Stage, i.Status)));
 
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
 
@@ -4897,10 +5011,10 @@ public class PipelineTests
         var settings = new KitSettings("d", "r", null, "dist");
         Assert.Equal((null, null), (settings.StageModelTest, settings.StageTurnsTest));
 
-        var models = Models with { Triage = "m-tri", Build = "m-build" };
+        var models = Models with { Triage = "m-tri", Implement = "m-build" };
         Assert.Equal("m-tri", Orchestrator.ModelFor(PipelineStage.Test, models));
         Assert.Equal("m-test", Orchestrator.ModelFor(PipelineStage.Test, models with { Test = "m-test" }));
-        Assert.Equal(StageTurnSettings.DefaultBuild, Orchestrator.TurnsFor(PipelineStage.Test, StageTurnSettings.Defaults));
+        Assert.Equal(StageTurnSettings.DefaultImplement, Orchestrator.TurnsFor(PipelineStage.Test, StageTurnSettings.Defaults));
         Assert.Equal(5, Orchestrator.TurnsFor(PipelineStage.Test, StageTurnSettings.Defaults with { Test = 5 }));
     }
 
@@ -4921,9 +5035,9 @@ public class PipelineTests
         var list = Assert.IsType<TicketList>(rig.Router.Route("GET", "/api/projects/demo/tickets").Body);
 
         var ticket = Assert.Single(list.Tickets);
-        Assert.Equal(("ready", "the spec run failed"), (ticket.State, ticket.BlockedBecause));
-        Assert.Equal(["Blocked: the spec run failed"], ticket.Comments.Select(c => c.Body));
-        Assert.Equal(new[] { "Slug", "Title", "State", "Priority", "Cards", "PullRequest", "BlockedBecause", "Comments" }, typeof(ITicketView).GetProperties().Select(p => p.Name));
+        Assert.Equal(("ready", "the design run failed"), (ticket.State, ticket.BlockedBecause));
+        Assert.Equal(["Blocked: the design run failed"], ticket.Comments.Select(c => c.Body));
+        Assert.Equal(new[] { "Slug", "Title", "State", "Priority", "Cards", "PullRequest", "BlockedBecause", "DependsOn", "WaitingOn", "Comments" }, typeof(ITicketView).GetProperties().Select(p => p.Name));
         var json = JsonSerializer.Serialize(list);
         Assert.DoesNotContain("src/List.cs", json);
         Assert.DoesNotContain("sort by date", json);
@@ -4955,40 +5069,123 @@ public class PipelineTests
         Assert.Equal(["kit/work/list-export", "kit/work/list-sorting"], tickets.Select(t => TriageStage.Branch(t.Slug)).OrderBy(s => s, StringComparer.Ordinal));
     }
 
+    // ---- a note triage has taken shows a triage tag (BEH-TICKET-12) ---------------------------------
+
+    // The Notes page's read of the project's notes, as the route serves it.
+    private static List<JsonElement> NotesOf(Rig rig) =>
+        JsonSerializer.SerializeToElement(rig.Router.Route("GET", "/api/projects/demo/notes").Body, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            .GetProperty("notes").EnumerateArray().ToList();
+
+    private static bool TriagedTag(JsonElement note) => note.TryGetProperty("triaged", out var t) && t.GetBoolean();
+
     [Fact]
-    public void BEH_TICKET_2_a_note_reaches_triage_and_makes_a_ticket_in_the_new_state()
+    public void BEH_TICKET_12_a_note_triage_has_not_reached_shows_no_triage_tag_and_keeps_its_source_tag()
     {
-        using var rig = new Rig(contextJob: true);
+        using var rig = new Rig();
+        rig.Router.Route("POST", "/api/projects/demo/notes", body: Json(new { text = "the list should sort by date", from = "chat" }));
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.False(TriagedTag(note));
+        Assert.Equal("chat", note.GetProperty("from").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_turned_into_a_bundle_shows_the_triage_tag_beside_its_source_tag()
+    {
+        using var rig = new Rig();
+        rig.Router.Route("POST", "/api/projects/demo/notes", body: Json(new { text = "the list should sort by date", from = "chat" }));
+
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.True(TriagedTag(note));
+        Assert.Equal("chat", note.GetProperty("from").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_set_aside_shows_the_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("test");
+
+        Assert.Null(rig.Claim());
+        Assert.True(TriagedTag(Assert.Single(NotesOf(rig))));
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_put_in_the_backlog_shows_the_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("it would be nice to export the list as csv someday");
+
+        rig.FinishWith(Assert.IsType<PoolClaim>(rig.Claim()), new { slug = TriageStage.Backlog, text = BundleText(TriageStage.Backlog, "an idea for later") });
+
+        Assert.True(TriagedTag(Assert.Single(NotesOf(rig))));
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_the_triage_mark_is_stored_beside_the_note_and_the_note_text_is_byte_identical()
+    {
+        using var rig = new Rig();
+        rig.Note("the list should sort by date");
+        var bytesBefore = File.ReadAllBytes(rig.NotesFile);
+        var textBefore = NotesOf(rig)[0].GetProperty("text").GetString();
+
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
+
+        // The mark lives in the triaged-notes store, keyed by the note; the notes file is not edited.
+        Assert.Equal(bytesBefore, File.ReadAllBytes(rig.NotesFile));
+        Assert.Single(rig.Sorted.Read("demo"));
+        var note = Assert.Single(NotesOf(rig));
+        Assert.True(TriagedTag(note));
+        Assert.Equal(textBefore, note.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_the_user_writes_with_the_word_Triaged_in_its_text_shows_no_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("Triaged: the list should sort by date");
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.False(TriagedTag(note));
+        Assert.Equal("Triaged: the list should sort by date", note.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_2_a_note_reaches_triage_and_makes_a_ticket()
+    {
+        using var rig = new Rig();
         rig.Note("the list should sort by date");
 
         rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = BundleText("list-sorting") });
 
-        Assert.Equal(TicketState.New, Ticket(rig).State);
+        Assert.Equal(TicketState.Ready, Ticket(rig).State);
     }
 
     [Fact]
-    public void BEH_TICKET_2_a_comment_on_a_card_reaches_triage_and_makes_a_ticket_in_the_new_state()
+    public void BEH_TICKET_2_a_comment_on_a_card_reaches_triage_and_makes_a_ticket()
     {
-        using var rig = new Rig(contextJob: true);
+        using var rig = new Rig();
         rig.Note("sorting should be stable", behaviour: "BEH-A");
 
         var triage = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Contains("sorting should be stable", triage.Task);
         rig.FinishWith(triage, new { slug = "list-sorting", text = BundleText("list-sorting") });
 
-        Assert.Equal(TicketState.New, Ticket(rig).State);
+        Assert.Equal(TicketState.Ready, Ticket(rig).State);
     }
 
     [Fact]
-    public void BEH_TICKET_2_a_chat_message_he_has_Kit_note_reaches_triage_as_a_note_and_makes_a_ticket_in_the_new_state()
+    public void BEH_TICKET_2_a_chat_message_he_has_Kit_note_reaches_triage_as_a_note_and_makes_a_ticket()
     {
         // The Chat page saves what he asks it to note through the notes route, as a note: the server writes nothing for a chat turn.
-        using var rig = new Rig(contextJob: true);
+        using var rig = new Rig();
         rig.Note("the list should sort by date, as we discussed in chat");
 
         rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = BundleText("list-sorting") });
 
-        Assert.Equal(TicketState.New, Ticket(rig).State);
+        Assert.Equal(TicketState.Ready, Ticket(rig).State);
     }
 
     [Fact]
@@ -5098,28 +5295,11 @@ public class PipelineTests
     }
 
     [Fact]
-    public void BEH_TICKET_3_blocked_combines_with_new_and_setting_and_clearing_the_tag_leaves_the_state_new()
-    {
-        using var rig = new Rig(contextJob: true);
-        TriagedForContext(rig);
-        Assert.Equal(TicketState.New, Ticket(rig).State);
-
-        rig.Pipeline!.JobTick(PipelineStage.Context);
-        rig.Finish(rig.Claim()!, status: "failed");
-        Assert.Equal((TicketState.New, "the context run failed"), (Ticket(rig).State, Ticket(rig).BlockedBecause));
-
-        rig.Router.Route("POST", "/api/projects/demo/tickets/list-sorting/comments", body: Json(new { body = "sort by date" }));
-        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = BundleText("list-sorting") });
-
-        Assert.Equal((TicketState.New, (string?)null), (Ticket(rig).State, Ticket(rig).BlockedBecause));
-    }
-
-    [Fact]
     public void BEH_TICKET_3_blocked_combines_with_ready_and_setting_and_clearing_the_tag_leaves_the_state_ready()
     {
         using var rig = new Rig();
         rig.Finish(Triaged(rig), status: "failed");
-        Assert.Equal((TicketState.Ready, "the spec run failed"), (Ticket(rig).State, Ticket(rig).BlockedBecause));
+        Assert.Equal((TicketState.Ready, "the design run failed"), (Ticket(rig).State, Ticket(rig).BlockedBecause));
 
         rig.Router.Route("POST", "/api/projects/demo/tickets/list-sorting/comments", body: Json(new { body = "sort by date" }));
         rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = BundleText("list-sorting") });
@@ -5134,7 +5314,7 @@ public class PipelineTests
         rig.Finish(Triaged(rig), status: "failed");
 
         rig.Router.Route("POST", "/api/projects/demo/tickets/list-sorting/comments", body: Json(new { body = "sort by date, newest first" }));
-        Assert.Equal(["Blocked: the spec run failed", "sort by date, newest first"], rig.Tickets.Comments("demo", "list-sorting").Select(c => c.Body));
+        Assert.Equal(["Blocked: the design run failed", "sort by date, newest first"], rig.Tickets.Comments("demo", "list-sorting").Select(c => c.Body));
         Assert.Equal(TicketState.Ready, Ticket(rig).State);
         Assert.NotNull(Ticket(rig).BlockedBecause);
 
@@ -5224,7 +5404,7 @@ public class PipelineTests
         Assert.Equal([("demo", "BEH-A")], rig.Pipeline!.DriveTick());
 
         var claim = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the spec stage", claim.Task);
+        Assert.Contains("You are the design stage", claim.Task);
         Assert.Contains("Work-item: beh-a", claim.Task);
         Assert.Contains("create it from the branch you started on", claim.Task);
         Assert.Contains("the next card toward the goal EPIC-LIST", Assert.IsType<ContextBundle>(rig.Pipeline.Bundle("demo", "beh-a")).Context);
@@ -5279,7 +5459,7 @@ public class PipelineTests
         tickets.Save(new PipelineTicket("demo", "list-sorting", "Sort the list", TicketState.Built, 3, ["BEH-OTHER"], BundleText("list-sorting"), "https://github.com/someone/demo/pull/7", null, false));
         using var rig = new Rig(DriveCorpus, tickets: tickets);
         rig.Pipeline!.Resume();
-        Assert.Contains(rig.Pipeline.Items(), i => i is { Slug: "list-sorting", Stage: PipelineStage.Build, Status: WorkItemStatus.Done, Merged: false });
+        Assert.Contains(rig.Pipeline.Items(), i => i is { Slug: "list-sorting", Stage: PipelineStage.Implement, Status: WorkItemStatus.Done, Merged: false });
 
         Assert.Empty(rig.Pipeline.DriveTick());
     }
@@ -5487,13 +5667,13 @@ public class PipelineTests
     {
         using var rig = new Rig();
         var design = Triaged(rig);
-        Assert.Contains("You are the spec stage for project \"demo\"", design.Task);
+        Assert.Contains("You are the design stage for project \"demo\"", design.Task);
         Assert.Equal(TicketState.Ready, Ticket(rig).State);
 
         rig.FinishWith(design, new { slug = "list-sorting", text = Specced("list-sorting") });
 
         var implement = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("You are the build stage for project \"demo\"", implement.Task);
+        Assert.Contains("You are the implement stage for project \"demo\"", implement.Task);
         Assert.Equal(TicketState.Planned, Ticket(rig).State);
 
         rig.FinishWith(implement, new { slug = "list-sorting", text = Built("list-sorting") });
@@ -5566,7 +5746,7 @@ public class PipelineTests
         rig.FinishWith(spec, new { slug = "list-sorting", text = Specced("list-sorting") });
 
         Assert.Null(Ticket(rig).BlockedBecause);
-        Assert.Contains("You are the build stage for project \"demo\"", Assert.IsType<PoolClaim>(rig.Claim()).Task);
+        Assert.Contains("You are the implement stage for project \"demo\"", Assert.IsType<PoolClaim>(rig.Claim()).Task);
     }
 
     [Fact]
@@ -5587,7 +5767,7 @@ public class PipelineTests
         rig.FinishWith(triage, new { slug = "list-sorting", text = BundleText("list-sorting") });
 
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal((PipelineStage.Spec, WorkItemStatus.Running), (item.Stage, item.Status));
+        Assert.Equal((PipelineStage.Design, WorkItemStatus.Running), (item.Stage, item.Status));
         var bundle = rig.Pipeline.Bundle("demo", "list-sorting")!;
         Assert.Equal(["BEH-A"], bundle.Cards);
         Assert.Equal(["demo.notes.md#x"], bundle.Notes);
@@ -5605,5 +5785,210 @@ public class PipelineTests
         Assert.Equal("kit", fix.Author);
         Assert.Contains("It was: its bundle is malformed: line 4 is not a \"- item\" in Cards", fix.Body);
         Assert.Null(Ticket(rig).BlockedBecause);
+    }
+
+    // ---- BEH-TICKET-2, BEH-TICKET-14, BEH-TICKET-13 and BEH-ROUTE-2: a backlog ticket can depend on other tickets ----------
+
+    // A ticket with a dependency mark. Its slug is the ticket id a dependency names.
+    private static PipelineTicket Dependent(string slug, TicketState state, string[] dependsOn, string? blocked = null) =>
+        new("demo", slug, slug, state, 2, ["BEH-A"], "bundle", null, null, false, blocked, dependsOn);
+
+    private static PipelineTicket Named(string slug, TicketState state, string? stopped = null, string? blocked = null) =>
+        new("demo", slug, slug, state, 2, [], null, null, stopped, false, blocked);
+
+    private static MemoryTicketStore Tickets(params PipelineTicket[] tickets)
+    {
+        var store = new MemoryTicketStore();
+        foreach (var ticket in tickets)
+        {
+            store.Save(ticket);
+        }
+
+        return store;
+    }
+
+    // Triage's bundle for a dependent ticket, as the pipeline reads it.
+    private static string DependentBundle(string slug, params string[] dependsOn) =>
+        new ContextBundle("Sort the list", slug, ["BEH-A"], [], [], "sort by date", DependsOn: dependsOn).Render();
+
+    [Fact]
+    public void BEH_TICKET_2_triage_adds_a_backlog_ticket_marked_as_depending_on_the_tickets_it_names()
+    {
+        using var rig = new Rig(tickets: Tickets(Named("ticket-x", TicketState.Ready)));
+        rig.Note("sort the list once the import is in");
+
+        rig.FinishWith(rig.Claim()!, new { slug = "dependent", text = DependentBundle("dependent", "ticket-x") });
+
+        var ticket = Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "dependent");
+        Assert.Equal(["ticket-x"], ticket.DependsOn);
+        Assert.Null(ticket.BlockedBecause);
+        Assert.DoesNotContain(rig.Pipeline!.Items(), i => i.Stage == PipelineStage.Design);
+    }
+
+    [Fact]
+    public void BEH_TICKET_2_a_dependency_naming_no_ticket_is_a_question_on_the_dependent_ticket_and_is_not_added_silently()
+    {
+        using var rig = new Rig();
+        rig.Note("sort the list once the import is in");
+
+        rig.FinishWith(rig.Claim()!, new { slug = "dependent", text = DependentBundle("dependent", "no-such-ticket") });
+
+        var ticket = Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "dependent");
+        Assert.Contains("no-such-ticket", ticket.BlockedBecause);
+        Assert.Equal(["no-such-ticket"], ticket.DependsOn);
+        Assert.Contains(rig.Tickets.Comments("demo", "dependent"), c => c.Author == "kit" && c.Body.Contains("no-such-ticket"));
+    }
+
+    [Fact]
+    public void BEH_TICKET_14_the_mark_is_kept_on_the_ticket_not_in_the_spec_and_the_board_shows_what_it_waits_on()
+    {
+        using var rig = new Rig(tickets: Tickets(Named("ticket-x", TicketState.Ready)));
+        rig.Note("sort the list once the import is in");
+
+        rig.FinishWith(rig.Claim()!, new { slug = "dependent", text = DependentBundle("dependent", "ticket-x") });
+
+        Assert.Equal(Corpus, File.ReadAllText(Path.Combine(rig.Root, "demo.beh")));
+        var list = Assert.IsType<TicketList>(rig.Router.Route("GET", "/api/projects/demo/tickets").Body);
+        var ticket = Assert.Single(list.Tickets, t => t.Slug == "dependent");
+        Assert.Equal(["ticket-x"], ticket.DependsOn);
+        Assert.Equal(["ticket-x"], ticket.WaitingOn);
+    }
+
+    [Theory]
+    [InlineData(TicketState.Merged, new string[] { })]
+    [InlineData(TicketState.Stopped, new[] { "ticket-x" })]
+    [InlineData(TicketState.Ready, new[] { "ticket-x" })]
+    public void BEH_TICKET_14_a_dependency_reaching_merged_is_met_and_a_denied_or_unfinished_one_stays_unmet(TicketState state, string[] waits)
+    {
+        using var rig = new Rig(tickets: Tickets(
+            Named("ticket-x", state, stopped: state == TicketState.Stopped ? "denied by him" : null),
+            Dependent("dependent", TicketState.Ready, ["ticket-x"])));
+
+        var list = Assert.IsType<TicketList>(rig.Router.Route("GET", "/api/projects/demo/tickets").Body);
+        Assert.Equal(waits, Assert.Single(list.Tickets, t => t.Slug == "dependent").WaitingOn);
+    }
+
+    [Fact]
+    public void BEH_ROUTE_2_a_backlog_item_with_an_unmet_dependency_does_not_wake_the_pipeline()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Ready),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+    }
+
+    [Fact]
+    public void BEH_ROUTE_2_the_same_item_with_every_dependency_met_wakes_the_pipeline()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Merged),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items());
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_a_dependent_ticket_is_skipped_by_the_wake_and_reported_as_waiting_not_as_blocked()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Ready),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+        Assert.Empty(rig.Pipeline.Items().Where(i => i.Status == WorkItemStatus.Stopped));
+        var list = Assert.IsType<TicketList>(rig.Router.Route("GET", "/api/projects/demo/tickets").Body);
+        var ticket = Assert.Single(list.Tickets, t => t.Slug == "beh-a");
+        Assert.Null(ticket.BlockedBecause);
+        Assert.Equal(["ticket-x"], ticket.WaitingOn);
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_once_the_last_dependency_is_met_the_dependent_ticket_is_eligible_and_wakes_under_BEH_ROUTE_2_with_no_note()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Merged),
+            Named("ticket-y", TicketState.Ready),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x", "ticket-y"])));
+        rig.Pipeline!.ScheduleChanged("demo");
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+
+        rig.Tickets.Save(Named("ticket-y", TicketState.Merged));
+        rig.Pipeline.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items());
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_a_ticket_triage_made_with_a_dependency_waits_as_triaged_and_goes_to_spec_once_the_dependency_is_met_and_it_is_scheduled()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(Named("ticket-x", TicketState.Ready)));
+        rig.Note("sort the list once the import is in");
+        rig.FinishWith(rig.Claim()!, new { slug = "beh-a", text = DependentBundle("beh-a", "ticket-x") });
+        Assert.DoesNotContain(rig.Pipeline!.Items(), i => i.Stage == PipelineStage.Design);
+
+        rig.Tickets.Save(Named("ticket-x", TicketState.Merged));
+        rig.Pipeline.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+        Assert.Equal(("beh-a", WorkItemStatus.Running), (item.Slug, item.Status));
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_the_driver_skips_a_waiting_ticket_and_takes_the_next_card_by_priority_with_no_unmet_dependency()
+    {
+        using var rig = new Rig(DriveCorpus, tickets: Tickets(
+            Named("ticket-x", TicketState.Ready),
+            Dependent("dependent", TicketState.Ready, ["ticket-x"])));
+
+        Assert.Equal([("demo", "BEH-B")], rig.Pipeline!.DriveTick());
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_a_dependency_on_a_blocked_ticket_is_unmet_so_the_dependent_keeps_waiting_and_the_blocked_ticket_keeps_its_own_block()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Ready, blocked: "a question for him"),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+        Assert.Equal("a question for him", Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "ticket-x").BlockedBecause);
+        Assert.Null(Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "beh-a").BlockedBecause);
+    }
+
+    [Fact]
+    public void BEH_TICKET_2_the_triage_task_tells_triage_how_to_name_the_tickets_a_new_one_depends_on()
+    {
+        using var rig = new Rig();
+        rig.Note("sort the list once the import is in");
+
+        var task = Assert.IsType<PoolClaim>(rig.Claim()).Task;
+
+        Assert.Contains("add \"Depends-on: <ticket-slug>, ...\" before Cards", task);
+        Assert.Contains("To wait for tickets to merge, add \"Depends-on: <ticket-slug>, ...\" before Cards", task);
+        Assert.Contains("a name that matches none stops the item with a question", task);
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_regression_a_ticket_with_no_dependency_mark_is_woken_exactly_as_before()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            new PipelineTicket("demo", "beh-a", "beh-a", TicketState.Ready, 2, ["BEH-A"], "bundle", null, null, false, null)));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items());
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+        Assert.Empty(Assert.Single(rig.Tickets.Read("demo")).DependsOn ?? []);
     }
 }

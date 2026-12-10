@@ -148,6 +148,13 @@ public sealed class Behaviour : IBehaviour
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<IdRef>? DependsOn { get; set; }
 
+    // BEH-ADJ-2: a contract line in the pipeline's own words ("contract my assumption:") on a behaviour
+    // the owner has not reviewed. Absent unless true, so no committed golden changes. The review state
+    // stays `unreviewed`: an assumption is still in the queue until the owner decides.
+    [JsonPropertyOrder(28)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Assumed { get; set; }
+
     // The interface view. Explicit, so System.Text.Json — which serialises
     // public members only — never sees it, and the wire shape stays the
     // concrete properties above with their stated order.

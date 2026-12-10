@@ -71,6 +71,9 @@ public static class ServiceRegistration
             services.TryAddSingleton<IUserStore>(_ => new PostgresUserStore(settings.ConnectionString()!));
         }
 
+        // BEH-PROJCONF-1 and BEH-USERS-5: secrets go to the vault seam. No vault is configured yet, so the seam refuses (503) rather than keep values in memory.
+        services.TryAddSingleton<ISecretStore>(_ => new UnconfiguredSecretStore());
+
         // BEH-USERS-4: a user's memory is the accounts' database when there is one; without, it dies with the pod.
         services.TryAddSingleton<IUserMemoryStore>(_ => settings.Accounts ? new PostgresUserMemoryStore(settings.ConnectionString()!) : new MemoryUserMemoryStore());
 
@@ -106,11 +109,11 @@ public static class ServiceRegistration
                 sp.GetRequiredService<ICorpusDirectory>(),
                 sp.GetRequiredService<RunnerPool>(),
                 sp.GetRequiredService<IAgentRunStore>(),
-                new StageModelSettings(settings.StageModelTriage, settings.StageModelReview, settings.StageModelSpec, settings.StageModelBuild, settings.StageModelReviewLow, settings.StageModelContext, settings.StageModelResolve, settings.StageModelTest),
+                new StageModelSettings(settings.StageModelTriage, settings.StageModelReview, settings.StageModelDesign, settings.StageModelImplement, settings.StageModelReviewLow,settings.StageModelResolve, settings.StageModelTest),
                 clock: sp.GetService<TimeProvider>(),
                 projects: settings.PipelineProjects,
                 pulls: sp.GetService<IPullRequestOpener>(),
-                turns: new StageTurnSettings(settings.StageTurnsTriage, settings.StageTurnsReview, settings.StageTurnsSpec, settings.StageTurnsBuild, settings.StageTurnsContext, settings.StageTurnsResolve, settings.StageTurnsTest),
+                turns: new StageTurnSettings(settings.StageTurnsTriage, settings.StageTurnsReview, settings.StageTurnsDesign, settings.StageTurnsImplement,settings.StageTurnsResolve, settings.StageTurnsTest),
                 scheduled: settings.PipelineScheduled,
                 sorted: sp.GetRequiredService<ITriagedNoteStore>(),
                 merger: sp.GetService<IPullRequestMerger>(),
@@ -124,7 +127,7 @@ public static class ServiceRegistration
             // BEH-TICKET-9: every project's open behaviour-board work becomes tickets, once; the boards retire after this.
             services.AddHostedService(sp => new TicketMigrationStart(sp.GetRequiredService<ICorpusDirectory>(), sp.GetRequiredService<ITicketStore>()));
 
-            // BEH-ORCH-11: only a job whose switch is on (KIT_PIPELINE_JOB_CONTEXT, KIT_PIPELINE_JOB_PLAN, KIT_PIPELINE_JOB_BUILD, KIT_PIPELINE_JOB_MERGE) exists to take a waiting ticket to its run (or, for merge, its pull request to a merge).
+            // BEH-ORCH-11: only a job whose switch is on (KIT_PIPELINE_JOB_DESIGN, KIT_PIPELINE_JOB_IMPLEMENT, KIT_PIPELINE_JOB_MERGE) exists to take a waiting ticket to its run (or, for merge, its pull request to a merge).
             foreach (var stage in settings.PipelineJobs)
             {
                 services.AddSingleton<IHostedService>(sp => new PipelineJob(sp.GetRequiredService<Pipeline>(), stage, settings.PipelineJobInterval));
@@ -209,6 +212,10 @@ public static class ServiceRegistration
             GitHubClient(sp),
             sp.GetRequiredService<IGitHubTokenSource>(),
             settings.GitRepository));
+        services.TryAddSingleton<IRemoteCatchUp>(sp => new GitHubPullRequestOpener(
+            GitHubClient(sp),
+            sp.GetRequiredService<IGitHubTokenSource>(),
+            settings.GitRepository));
         services.AddSingleton<IKitRouter>(sp => new KitRouter(
             sp.GetRequiredService<ICorpusDirectory>(),
             sp.GetRequiredService<IProjectViewer>(),
@@ -246,7 +253,8 @@ public static class ServiceRegistration
             agentRunCap: settings.AgentRunCapUsd,
             runnerPool: sp.GetService<RunnerPool>(),
             pipeline: sp.GetService<Pipeline>(),
-            botReadToken: settings.BotReadSecret()));
+            botReadToken: settings.BotReadSecret(),
+            secrets: sp.GetRequiredService<ISecretStore>()));
         services.AddSingleton<IKitHost>(sp => new KitHost(
             sp.GetRequiredService<IKitRouter>(),
             sp.GetRequiredService<IUrlParser>(),

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    BEH-ORCH-7: the runner pool's claimer sidecar as a C# program, as Kit is. It does what runner/claimer.js does
+    (kit#701) and is tested against the same cases. No package references: HttpListener and HttpClient are in the
+    framework. The runner image still runs claimer.js until the switch is made.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Balenthiran.Kit.Claimer</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

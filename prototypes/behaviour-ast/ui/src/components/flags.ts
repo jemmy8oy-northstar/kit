@@ -14,6 +14,7 @@ export const FEATURE_PAGES: Record<string, { path: string; label: string }> = {
   'FEAT-EPICS': { path: '/epics', label: 'Epics' },
   'FEAT-INBOX': { path: '/inbox', label: 'Inbox' },
   'FEAT-CHAT': { path: '/chat', label: 'Chat' },
+  'FEAT-CHAT-V2': { path: '/chat2', label: 'Chat v2' },
   'FEAT-HEALTH': { path: '/health', label: 'Health' },
   'FEAT-ACTIVITY': { path: '/activity', label: 'Activity' },
   'FEAT-NOTIFICATIONS': { path: '/notifications', label: 'Notifications' },

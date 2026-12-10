@@ -80,11 +80,11 @@ describe('RunDetails', () => {
     expect(await screen.findByRole('heading', { name: 'Run b2', level: 1 })).toBeInTheDocument()
     const stages = within(await screen.findByRole('list', { name: 'Stages of this work item' })).getAllByRole('listitem')
     expect(stages.map((li) => li.textContent)).toEqual([
-      'spec · claude-sonnet-5-5 · cost $0.10',
+      'design · claude-sonnet-5-5 · cost $0.10',
       'review · claude-opus-5-5 · cost unknown',
     ])
     const reviews = within(screen.getByRole('list', { name: 'Reviews requested' })).getAllByRole('listitem')
-    expect(reviews[0]).toHaveTextContent('Review requested by claude-sonnet-5-5 at spec')
+    expect(reviews[0]).toHaveTextContent('Review requested by claude-sonnet-5-5 at design')
   })
 
   it('BEH-UI-9 shows the agents running on the run work item and any review each flagged (BEH-VIS-1)', async () => {
@@ -93,7 +93,7 @@ describe('RunDetails', () => {
 
     expect(await screen.findByRole('heading', { name: 'Run a1', level: 1 })).toBeInTheDocument()
     const agents = within(await screen.findByRole('list', { name: 'Agents running on this work item' })).getAllByRole('listitem')
-    expect(agents[0]).toHaveTextContent('build · claude-haiku-5-5')
+    expect(agents[0]).toHaveTextContent('implement · claude-haiku-5-5')
     expect(agents[0]).toHaveTextContent('Flagged: unsure which card, by claude-sonnet-5-5')
   })
 

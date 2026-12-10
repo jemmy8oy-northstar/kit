@@ -404,6 +404,8 @@ public sealed class ProjectViewer(
             OnConflict = p.Project == app && ConflictsDirective.Read(corpora.Read(app)) is var onConflict && onConflict != ConflictsDirective.Build ? onConflict : null,
             // And for how involved he is; behaviours, the default, is no key.
             Depth = p.Project == app && DepthDirective.Read(corpora.Read(app)) is var depth && depth != DepthDirective.Behaviours ? depth : null,
+            // BEH-ORCH-13: how often a stronger model reviews the pipeline; off, the default, is no key.
+            ReviewCadence = p.Project == app && ReviewDirective.Read(corpora.Read(app)) is var cadence && cadence != ReviewDirective.Off ? cadence : null,
         };
     }
 

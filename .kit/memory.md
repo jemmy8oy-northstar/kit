@@ -21,7 +21,8 @@
 - Mapping entries in `kit.tests.json` and `kit-ui.tests.json` are a human's claim that the named test asserts the behaviour. The `kit-ui` mapping can name C# tests (see the BEH-FLAGS-1 entries). `verified` is optional and nothing reads it.
 - Tester scope (BEH-FLAGS-3, BEH-SCOPE-1, BEH-SCOPE-2): what is built and what is not is recorded as `contract built (tester-feature-access)` and `contract not built (tester-feature-access)` lines on those cards.
 - **Pipeline PRs (BEH-PR-1/2, bundle pipeline-raises-pull-requests):** raising a pull request after a build is already shipped as BEH-ORCH-3 (`Pipeline.OpenPullRequestAsync`), and merge-off is BEH-ORCH-10 with `KIT_PIPELINE_MERGE` off by default. BEH-PR-2's "merge only with a corpus line" conflicts with BEH-ORCH-10's "merge on green checks when the switch is on". Raised as a review request on BEH-PR-2 in kit.beh; the built reading is BEH-ORCH-10 as shipped. Owner's answer on "complete means merge" is still open.
-- **Running the C# suite here:** the SDK is at `/tmp/dotnet`. libicu and `kill` are absent from the host, but Debian's arm64 debs can be fetched from deb.debian.org (`libicu72_72.1-3+deb12u1_arm64.deb`, `procps_4.0.2-3_arm64.deb`) and unpacked with `dpkg -x` into `/tmp/localpkgs/root`. Then `PATH=/tmp/localpkgs/root/bin:/tmp/dotnet:$PATH LD_LIBRARY_PATH=/tmp/localpkgs/root/usr/lib/aarch64-linux-gnu` and no invariant flag: all 2099 backend tests pass. Without them, `ClaimerSidecarTests` and the ICU-ordering tests fail for environmental reasons, not code reasons.
+- **Running the C# suite here:** the SDK is at `/tmp/dotnet`. libicu and `kill` are absent from the host, but Debian's arm64 debs can be fetched from deb.debian.org (`libicu72_72.1-3+deb12u1_arm64.deb`, `procps_4.0.2-3_arm64.deb`) and unpacked with `dpkg -x` into `/tmp/localpkgs/root`. Then `PATH=/tmp/killshim:/tmp/dotnet:$PATH LD_LIBRARY_PATH=/tmp/localpkgs/root/usr/lib/aarch64-linux-gnu` and no invariant flag: all 2184 backend tests pass. Without them, `ClaimerSidecarTests` and the ICU-ordering tests fail for environmental reasons, not code reasons.
+- **`kill` in this sandbox (2026-12-02):** the procps `kill` unpacked into `/tmp/localpkgs/root/usr/bin` needs GLIBC 2.38, which the host lacks, so it fails and sends no signal. `A_claim_never_reported_is_reported_failed_when_the_pod_is_stopped` then fails with "the sidecar must exit on SIGTERM". Do not rely on it. Put a shim first on PATH: `/tmp/killshim/kill` is `#!/bin/bash` + `exec bash -c 'kill "$@"' kill "$@"` (`chmod +x`). The shim is outside the repo, so recreate it there if it is gone.
 - **Tester reads by URL (kit#795, 2026-11-14):** BEH-USERS-8 refuses another user's per-project read with 403 not-yours, even for a public repo. Older tests and the tester bundle asked for a public read by URL; that was superseded, and the test now asserts the 403. Recorded as a contract on BEH-FLAGS-3.
 - **Stage-0 gate:** `dotnet run --project backend/Balenthiran.Kit.Cli --no-build -- check kit --repo . --dir prototypes/behaviour-ast/behaviours`. `--configuration Release` has no build output here, so leave it out.
 - The build agent's sandbox had no .NET SDK. Installing it with `dotnet-install.sh --channel 10.0 --install-dir /tmp/dotnet` works. The runtime also needs `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` (no ICU). With that set, three tests fail for environment reasons, not code: `ClaimerSidecarTests` (no `kill` binary), and two `ReportConformanceTests` (ICU ordering). Run them on a machine with ICU and procps to confirm.
@@ -53,7 +54,7 @@
 - **Test counts here:** `dotnet test ./backend` prints no summary in this sandbox, so use `dotnet test backend/Balenthiran.Kit.Tests` for the count: 1640 passed on 2026-11-21 after BEH-TICKET-5.
 - **BEH-UI-7 (pipeline runs, kit.beh):** kit/work/pipeline-runs-recent-first took BEH-UI-5 before dev reserved it for the agents page, and dev's ticket card took BEH-UI-6. The runs card is BEH-UI-7 after the merge of dev on 2026-11-20 (its C# tests are BEH_UI_7_*).
 - **Runs cards and run details (BEH-UI-7, BEH-UI-8, BEH-UI-9, bundle runs-page-cards-and-details):** the three cards live in kit-ui.beh now, after BEH-VIS-2. kit-ui.beh cannot tag `in FEAT-SERVER` (that feature is in kit.beh), so the moved cards have no feature tag, as BEH-VIS-1 and BEH-VIS-2 have none. The cards read `recent` from GET /api/runs/visibility, which reads cost through NoStageCostRecord, so every card shows "cost unknown" until a session cost is read there.
-- **Mapped test titles must not contain an apostrophe:** `check` reads the title as written in source (`run\'s` never matches `run's`). Write "run state", not "run's state", in any test a `.tests.json` line maps.
+- **Mapped test titles are matched by their string value:** `check` decodes JS/TS escapes, so `it('run\'s state')` matches the `.tests.json` title `run's state`. Escapes are fine.
 - **Only CommittedArtefactTests.cs may read `RepoLayout.Behaviours`** (ConformanceTests.Only_the_committed_artefact_checks_read_the_live_corpora). A corpus check in any other test file fails the suite.
 
 ## Pipeline routing (BEH-ROUTE-*)
@@ -63,6 +64,16 @@
 - Per-project promotion, conflict and depth moved off the global Settings page; their rows are filtered by `ofProject` in `Settings.tsx`.
 - The bundle called the Inbox assertion "in Project.test.tsx"; the main-navigation Inbox assertions were in `FeatureGate.test.tsx`.
 
+## Sandbox: `kill` and the claimer test (2026-12-02)
+- procps unpacks `kill` to `/tmp/localpkgs/root/usr/bin`, not `.../bin`. Put that dir on PATH, or `ClaimerSidecarTests` fails with "No such file 'kill'".
+- `ClaimerSidecarTests.A_claim_never_reported_is_reported_failed_when_the_pod_is_stopped` fails every run on this branch: "the sidecar must exit on SIGTERM" after 10 s. Standalone, `runner/claimer.js` exits about 2 s after SIGTERM when Kit is unreachable, so the hang is on the live-server path. Not investigated further; the UI-only change does not touch it.
+
+## Projects page goal line (BEH-NARR-1, bundle opening-page-working-towards)
+- Each projects-page row reads its own detail with `fetchProject` (`RowGoal` in `Projects.tsx`) and renders `WorkingTowards`, so it names the same goal as the project page. A row whose read fails shows no goal line and keeps its counts.
+- `goalOf` defaults a missing `behaviours` list to `[]`: the existing Projects tests stub every URL with the list body.
+## Note triage tag (BEH-TICKET-12, bundle notes-show-triage-tag)
+- "Triaged" on a note is the BEH-ORCH-8 sorted-notes store, keyed by `Pipeline.KeyOf(at, text)`. `Pipeline.IsTriaged(app, note)` reads it and the notes GET route sets `Note.Triaged` (omitted from JSON when false). Nothing is written to `<app>.notes.md` for it, and a user cannot set it by typing the word.
+- Only `note` and `request` kinds can carry it; bells and resolutions are never triaged.
 ## Feature folders under .kit/features (BEH-PARSE-5/6, bundle kit-feature-folder-layout)
 - Superseded by claude-code-bot#151 slice 2 (docs/design/feature-tree.md). The one reader is `backend/Balenthiran.Kit.Database/FeatureTree.cs`: it composes `.kit/project.kit` and `.kit/features/**` into ONE corpus text (each file after a `# kit:file <path>` line, which the parser reads so every location names the real file and line), and `Changes` splits an edited text back into the files it changed. `CorpusDirectory`, `GitHubCorpusDirectory` and `kit check --dir <repo>/.kit` all use it; with no `.kit` file under `features/`, everything reads the flat `<app>.beh` exactly as before.
 - A folder's feature id is `FEAT-` plus its name upper-cased (`features/notes/` is `FEAT-NOTES`). A card's own `in FEAT-X` lines are its tags. Every card must be `in` its folder's feature; a nested folder's README must carry `in FEAT-<PARENT>` (`MissingParentTag`). A README's first `#` heading is the feature's title; its `in FEAT-X` / `stage x` lines are the feature's fields.
@@ -77,6 +88,11 @@
 - The feature board (`/stages`) and the spec board (`/board` behaviour list) are out of the navbar and the view switch; the routes still work by URL. The `/board` page still lists behaviour cards under the tickets until the owner answers the spec-board question on BEH-TICKET-6.
 - `ui/src/tickets.ts` and `ui/src/components/Tickets.tsx` do exist, under `prototypes/behaviour-ast/ui/src/`.
 
+## Project home timeline (BEH-UI-11, bundle project-pipeline-timeline)
+- The card was BEH-UI-10 in kit.beh and was renumbered to BEH-UI-11, the first id free in kit.beh, kit-ui.beh and kit-hosted.beh.
+- A "stage" on the timeline is a ticket state (`TICKET_STATES` in `ui/src/tickets.ts`), built with `stageColumns` from the board's own `ticketColumns`, so the dot counts cannot drift from the board.
+- The bundle cites kit.notes.md#2026-11-24 23:20Z and #2026-12-01 23:06Z, but neither heading exists in `behaviours/kit.notes.md`; the card's contract lines carry the substance.
+- Backend `ClaimerSidecarTests` needs `kill` on PATH. Unpack Debian's `procps_4.0.2-3_arm64.deb` into `/tmp/localpkgs/root` (the same place as libicu) and add its `bin` to PATH.
 ## Site navigation (BEH-NAV-4, bundle site-navigation-github-style)
 - The top bar is Epics, Tickets, Projects and Settings: `BoardLinks` in `ui/src/App.tsx`. Ideas, Principles, Health, Activity, Chat and Notifications have no top-bar link now and keep their URLs. BEH-IDEA-1, BEH-PRIN-1, BEH-ACTIVITY-1 and BEH-NOTIFY-1 carry a `review requested` conflict line against BEH-NAV-4; the built reading is BEH-NAV-4.
 - The project tab row is `ProjectNav`. Pages under a project wrap in `InProject` (App.tsx). Chat and the board take the row from their `?project=` query, and only when it names one project. The project overview, runs, inbox and settings render it themselves.
@@ -89,3 +105,38 @@
 - `repoFiles` (README source for BEH-FEAT-8) is typed in `api/types.ts` but no backend code serves it, so the description does not appear in production until the server sends `repoFiles`.
 - Only one panel is mounted at a time, except the notes panel (hidden) for its bar count. Rendering every panel put a project's behaviours in the DOM twice.
 - Local gate setup: `dotnet` at `/tmp/dotnet`, ICU from deb `libicu72` and procps from deb `procps`, unpacked into `/tmp/localpkgs/root`. Put `/tmp/localpkgs/root/bin` on PATH and `/tmp/localpkgs/root/usr/lib/aarch64-linux-gnu` on `LD_LIBRARY_PATH`. `dotnet build backend/Balenthiran.Kit.slnx` first, then `--no-build` for the tests and for `check`.
+
+## Chat's in-hand state (BEH-CHAT-19)
+- The Chat's in-hand block only ever holds his moves: `mine()` in `ui/src/inbox.ts` keeps `ownerOf === 'james'`. So Queue and Done never appear there; their words come from `COLUMN_TITLE` in `ui/src/board.ts`, which the Board also uses.
+- Approve and Skip take the item off the block (BEH-CHAT-3), so the approved item's new column is not shown there. Undo brings it back with its earlier label.
+- The UI lives at `prototypes/behaviour-ast/ui/`, not `ui/`. Its job: `npm ci && npm run lint && npm run build && npm test`.
+
+## Project header and tickets tab (BEH-NAV-6/7/8, bundle project-tabs-and-projects-list)
+- `ProjectNav` renders the name and the tabs as `.project-head`; the project page passes `heading` so the name is its h1. On a phone (`matchMedia('(max-width: 40rem)')`) the tabs become one "Project menu" button. jsdom has no matchMedia, so tests stub it.
+- The project's Tickets tab is `/projects/:app/tickets` with `<Tickets apps={[app]} tab />`. `tab` makes its headings h4; the board's Tickets section keeps h2/h3 because `Board.test.tsx` counts them.
+- The projects list gets each project's goal from `filesOf` + `goalOf` per row (one read per project), so a row that cannot be read shows no goal instead of failing the list.
+## Top bar menu (BEH-NAV-4/5, bundle top-bar-inbox-and-menu)
+- The top bar is the Inbox and a Menu button (`ui/src/components/TopMenu.tsx`). The list is `ul[aria-label="Global pages"]` and exists only while open, so a test that reads Epics, All Tickets, Projects, Settings, Chat or Notifications must click Menu first. `openMenu()` helpers sit at the foot of App.test.tsx, FeatureGate.test.tsx and Board.test.tsx.
+- `layout.test.ts` reads the first `.top-menu {` rule in index.css, so the dropdown rule must stay before the phone override, which is its own `@media (max-width: 40rem)` block after it.
+- Claimer tests (`ClaimerSidecarTests`) start the child with a cleared environment (PATH, HOME, DOTNET_ROOT only), so `LD_LIBRARY_PATH` never reaches it. On a host with no system libicu the 13 tests fail with "claimer never listened ... ICU". That is the host, not the code: install libicu on the host.
+- A fresh checkout needs `npm ci` in `prototypes/behaviour-ast/ui` before lint, build or `npm test` will run.
+## Bundle beh-specagent-2 waits on BEH-USERS-9
+- BEH-SPECAGENT-2 is blocked until BEH-USERS-9 (the coding-agent run) is built. USERS-9 is pending, priority 2, first on kit-ui.schedule, and has no test mapping. Do not build SPECAGENT-2 on the run seam before it: flag the bundle instead.
+
+## C# child processes and the invariant flag
+- `test-suite.sh` sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` on an ICU-less host, but the C# Claimer and Pool tests start their children with a cleared environment. The flag must be on their whitelist (`ClaimerSidecarTests.StartClaimer`, `RunnerScriptTests.PoolCommand`), or 42 csharp cases abort with "Couldn't find a valid ICU package". Each whitelist passes a variable only when it is set, so ICU hosts are unaffected.
+
+## Integrations page and the secrets seam (BEH-PROJCONF-1, bundle beh-projconf-1)
+- `ISecretStore` (Abstractions/Services) is write-only: it has `Write` and `List`, and no read. The default is `UnconfiguredSecretStore`, which refuses both with 503 `no-vault`, so no value is ever kept in memory by accident. No OCI Vault adapter is written; it needs his vault and access rules (BEH-USERS-5).
+- Runner and claimer tests (`RunnerScriptTests`, `ClaimerSidecarTests`) start a child `dotnet` with a scrubbed environment (only HOME, DOTNET_ROOT, PATH and the invariant flag). `LD_LIBRARY_PATH` never reaches them, so in this sandbox they fail with "Couldn't find a valid ICU package" unless `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` is set. With that flag all 151 pass. Do not chase this as a code failure.
+- `kit/work/*` branches are cut from `dev`, not `main`. `origin/main` has about 88 commits `dev` lacks and `dev` about 65 `main` lacks, so `git rebase origin/main` replays dozens of commits and conflicts. Build on the branch as it is, and say so if a bundle asks for a rebase.
+- Stage-0 `check kit-ui` fails on a card that is mapped in `kit-ui.tests.json` but still has a `pending` line. Delete the `pending` line when the card is built.
+
+## User-database migrations (BEH-PROJCONF-2, bundle beh-projconf-2)
+- The repo has no migration request, no database target and no preprod/production setting. `TicketMigration` migrates Kit's own tickets, not a user's database. So "a migration aimed at production is refused" and "one aimed at preprod runs" have no code to test. Build them only once a user-database migration runner exists.
+- The integrations page has no migration control. Its guard test (`BEH-PROJCONF-2: ... no way to turn on production migrations`) is in `Integrations.test.tsx`. BEH-PROJCONF-2 stays `pending` and unmapped in `kit-ui.tests.json` because two of its three tests are not built.
+- Backend in this sandbox: `dotnet test` gives 2526/2528 with `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`. The 2 failures are the ICU-ordering tests in `ReportConformanceTests`. Without the flag, 42 `ClaimerSidecarTests`/child-process cases fail because the scrubbed child env has no `LD_LIBRARY_PATH`.
+
+## Spec structure and the .kit extension (BEH-SPACE-4, bundle beh-space-4)
+- BEH-SPACE-4 is a design job parked on his answer (`needs-context`, "I build nothing" until he says). Its bundle's test plan renames every `.beh` to `.kit`, which is a build. Do not build the rename until he answers.
+- The bundle says BEH-USERS-12 lands first, but it is not finished: holiday-planning's spec is already in its own repo's `.kit/` (2026-11-13), and Kit's own move waits on kit#919. Re-check BEH-USERS-12's state before sequencing any rename.

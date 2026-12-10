@@ -56,6 +56,65 @@ public sealed class UserProjects(HttpClient http, Func<long, IGitHubTokenSource>
             .ToList();
     }
 
+    // BEH-LOVABLE-1: Lovable's GitHub sync commits as this GitHub App bot (login lovable-dev[bot], id 159125892);
+    // its commits carry the git author name gpt-engineer-app[bot]. Any one of the three marks a Lovable repo.
+    private const string LovableBotLogin = "lovable-dev[bot]";
+
+    private const long LovableBotId = 159125892;
+
+    private const string LovableGitName = "gpt-engineer-app[bot]";
+
+    private const int LovableCommits = 30;
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ILovableRepo>> LovableReposAsync(long installation, string account, CancellationToken cancellationToken = default)
+    {
+        var token = await TokenAsync(installation, cancellationToken);
+        var repos = await ReposAsync(token, cancellationToken);
+
+        // Owned by the account the installation is on: GitHub's logins are case-insensitive. A repo that
+        // names no owner cannot be shown to be the user's, so it is refused.
+        var owned = repos.Where(r => r.DefaultBranch is not null && string.Equals(r.Owner, account, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        using var gate = new SemaphoreSlim(TreeReads);
+        var found = await Task.WhenAll(owned.Select(async r =>
+        {
+            await gate.WaitAsync(cancellationToken);
+            try
+            {
+                // A repo with a corpus is already a Kit project, and is in that list, not this one.
+                var lovable = (await CorpusAsync(token, r, cancellationToken)).Count == 0 && await SyncedByLovableAsync(token, r, cancellationToken);
+                return (Repo: r, Lovable: lovable);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }));
+
+        return found.Where(f => f.Lovable).Select(f => (ILovableRepo)new Lovable(f.Repo.FullName, f.Repo.Url, f.Repo.PushedAt)).ToList();
+    }
+
+    private async Task<bool> SyncedByLovableAsync(string token, Repo repo, CancellationToken cancellationToken)
+    {
+        using var json = await GetAsync(token, $"repos/{repo.FullName}/commits?per_page={LovableCommits}", $"reading {repo.FullName}", cancellationToken);
+        if (json is null)
+        {
+            return false;
+        }
+
+        if (json.RootElement is not { ValueKind: JsonValueKind.Array } commits)
+        {
+            throw new GitHubReadException($"GitHub's commits of {repo.FullName} were not in the shape Kit reads");
+        }
+
+        return commits.EnumerateArray().Any(c =>
+            c.ValueKind == JsonValueKind.Object
+            && ((c.TryGetProperty("author", out var who) && who.ValueKind == JsonValueKind.Object
+                    && (Str(who, "login") == LovableBotLogin || (who.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var n) && n == LovableBotId)))
+                || (c.TryGetProperty("commit", out var commit) && commit.ValueKind == JsonValueKind.Object && commit.TryGetProperty("author", out var git) && Str(git, "name") == LovableGitName)));
+    }
+
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, string>> FilesAsync(long installation, string fullName, Func<string, bool> wanted, CancellationToken cancellationToken = default)
     {
@@ -211,7 +270,11 @@ public sealed class UserProjects(HttpClient http, Func<long, IGitHubTokenSource>
                 if (Str(r, "name") is { } name && Str(r, "full_name") is { } full && Str(r, "html_url") is { } url)
                 {
                     // An empty repo has no default branch to read; GitHub names none for a branch-less repo.
-                    all.Add(new Repo(name, full, url, Str(r, "default_branch")));
+                    all.Add(new Repo(name, full, url, Str(r, "default_branch"))
+                    {
+                        Owner = r.TryGetProperty("owner", out var owner) ? Str(owner, "login") : null,
+                        PushedAt = Str(r, "pushed_at"),
+                    });
                 }
                 else
                 {
@@ -303,7 +366,14 @@ public sealed class UserProjects(HttpClient http, Func<long, IGitHubTokenSource>
         }
     }
 
-    private sealed record Repo(string Name, string FullName, string Url, string? DefaultBranch);
+    private sealed record Repo(string Name, string FullName, string Url, string? DefaultBranch)
+    {
+        public string? Owner { get; init; }
+
+        public string? PushedAt { get; init; }
+    }
+
+    private sealed record Lovable(string FullName, string HtmlUrl, string? PushedAt) : ILovableRepo;
 
     private sealed record Project(string Name, string FullName, string Url, IReadOnlyList<string> Corpus) : IUserProject;
 }

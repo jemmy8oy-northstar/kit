@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@jemmy8oy-northstar/design-system'
-import { chatTurn, dismissNote, fetchNotes, fetchTriage, leaveNote, setReview } from '../api/client'
+import { chatTurn, dismissNote, fetchNotes, fetchRuns, fetchTriage, leaveNote, setReview } from '../api/client'
+import { agendaOf, agendaText, isEmpty, markAgendaSeen, openingLine, openingTell, quickLine, readAgendaSeen } from '../agenda'
 import type { ReviewState, TriageAction, TriageStatus } from '../api/types'
-import { MAX_TEXT, named, splitIds, toMessages, untold, type Line } from '../chat'
+import { MAX_TEXT, named, splitIds, toMessages, untold, type Choice, type Line } from '../chat'
 import { useResource } from '../hooks/useResource'
 import ResourceView from '../components/Resource'
 import { useWrite } from '../components/useWrite'
 import { WriteFeedback } from './BehaviourPage'
 import { loadBoard, type Entry } from '../boardLoad'
-import { isIdea, isTrial, projectOf } from '../board'
+import { COLUMN_TITLE, columnOf, isIdea, isTrial, projectOf, type Column } from '../board'
 import { keyOf, mine, ordered, readSeen, type InboxCard } from '../inbox'
 
 
@@ -21,7 +22,7 @@ import { keyOf, mine, ordered, readSeen, type InboxCard } from '../inbox'
  * its "Talk it through" stay as they are; this is the same agent, key and daily allowance on a page of
  * its own. The history stays across a project change, and the first message after one says which it is.
  */
-export default function Chat() {
+export default function Chat({ v2 = false }: { v2?: boolean }) {
   const entries = useResource(loadBoard, [])
   // undefined while asking; null when the server could not say (signed out, or an older server).
   const [status, setStatus] = useState<TriageStatus | null | undefined>(undefined)
@@ -36,15 +37,15 @@ export default function Chat() {
 
   return status === undefined ? null : !status?.configured ? (
     <>
-      <h1>Chat</h1>
+      <h1>{v2 ? 'Chat v2' : 'Chat'}</h1>
       <p data-testid="chat-off">The spec agent is not switched on here, so there is no one to chat with yet.</p>
     </>
   ) : (
-    <ResourceView resource={entries}>{(all) => <Conversation entries={all} status={status} />}</ResourceView>
+    <ResourceView resource={entries}>{(all) => <Conversation entries={all} status={status} v2={v2} />}</ResourceView>
   )
 }
 
-function Conversation({ entries, status }: { entries: Entry[]; status: TriageStatus }) {
+function Conversation({ entries, status, v2 }: { entries: Entry[]; status: TriageStatus; v2: boolean }) {
   // The projects he can talk about: what the board shows as work, so ideas and trials are left out.
   const apps = entries
     .filter((e) => !e.error && !isIdea(e.summary) && !isTrial(e.summary))
@@ -84,9 +85,10 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
   const [designing, setDesigning] = useState<string | null>(null)
   const started = useRef(false)
   // The top item is in the thread from the first render rather than an effect later, so it never flashes in.
+  // Chat v2 opens on Kit's own line instead, which names the top item and links it (BEH-CHATV2-3).
   const [lines, setLines] = useState<Line[]>(() => {
     const top = queue.find((c) => projectOfApp(c.app) === first)
-    return top ? [itemLine(top)] : []
+    return top && !v2 ? [itemLine(top)] : []
   })
   // The same lines, current inside an awaited reply, which may land after he has acted with a button.
   const linesNow = useRef<Line[]>(lines)
@@ -107,24 +109,62 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
     end.current?.scrollIntoView?.({ block: 'end' })
   }, [lines.length, busy])
 
+  // BEH-CHATV2-3 (his kit#1003 19:35Z note): how he chose to take what is waiting on him in Chat v2: a quick
+  // run-through, Kit asking each item itself, or talking items through with the agent. Null until he picks one,
+  // and while it is null no item is in hand, so what he types is about whatever he has in mind.
+  const [mode, setMode] = useState<Mode | null>(null)
   const waiting = queue.filter((c) => !handled.has(keyOf(c)))
   // The item in hand: the top one waiting in any app of this project, on the page with no click (his 14:12Z note).
-  const focus = waiting.find((c) => projectOfApp(c.app) === project) ?? null
-  const elsewhere = focus ? null : (waiting[0] ?? null)
+  // In Chat v2 the mode picks it: quick takes the items he can answer at a glance; talk takes the rest first.
+  const focus = (v2 ? inHand(waiting.filter((c) => projectOfApp(c.app) === project), mode) : waiting.find((c) => projectOfApp(c.app) === project)) ?? null
+  // The next item waiting in another project; in the Chat that is the top waiting item, as none is in this one.
+  const elsewhere = focus ? null : (waiting.find((c) => projectOfApp(c.app) !== project) ?? null)
+  // BEH-CHAT-19: the item in hand's board column, read the way the board reads it (its schedule place included).
+  const focusColumn = focus ? columnOf(focus.b, entries.find((e) => e.summary.app === focus.app)?.places.get(focus.b.id)) : null
 
   // His 19:04Z note: the top of his stack is in the thread as soon as it is in hand (on open, after a project
   // switch, after Kit's "Next up", after an undo), unless it is already the latest item there. Not while a
   // reply is on its way, so a message that switched project by naming it is never followed mid-turn by the
   // new project's item; it comes in when the reply lands.
   const focusKey = focus ? keyOf(focus) : null
+  // In Chat v2 the item Kit opened on is in its opening line, not a card of its own, until he moves off it.
+  const openedOn = useRef<string | null>(null)
+  // The items the agent has been asked to talk through, so each is put to it once.
+  const talked = useRef(new Set<string>())
+  const approving = useRef(new Set<string>())
+  // A choice is tapped renders after its line was written, so it acts through this render's functions, which
+  // see the thread as it is now rather than as it was when the line was added.
+  const latest = useRef({ approve, done, take, talkThrough })
+  latest.current = { approve, done, take, talkThrough }
   useEffect(() => {
     if (busy || !focus) return
+    if (openedOn.current !== null) {
+      if (focusKey === openedOn.current) return
+      openedOn.current = null
+    }
+    // Chat v2 (his kit#1003 13:40Z note): Kit brings the next item up in its own words, so the chat keeps
+    // guiding him; the card is only for when he asks to see it again.
+    if (v2) {
+      const key = keyOf(focus)
+      // His kit#1003 19:35Z note: talking an item through puts it to the agent, which asks it and offers the
+      // answers it would suggest as options (BEH-CHAT-10). One reply per item, from the day's allowance.
+      if (mode === 'talk') {
+        if (!talked.current.has(key)) void talkThrough(focus)
+        return
+      }
+      setLines((ls) => {
+        const last = [...ls].reverse().find((l) => (l.from === 'kit' && l.brings) || l.from === 'item')
+        const same = last?.from === 'kit' ? last.brings === key : last?.from === 'item' && `${last.app}/${last.id}` === key
+        return same ? ls : [...ls, { from: 'kit', text: quickLine(focus.b, focus.b.review.state === 'requested' ? focus.b.review.note : null), tell: inViewTell(focus), brings: key, choices: quickChoices(focus) }]
+      })
+      return
+    }
     setLines((ls) => {
       const last = [...ls].reverse().find((l) => l.from === 'item')
       return last?.from === 'item' && last.app === focus.app && last.id === focus.b.id ? ls : [...ls, itemLine(focus)]
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusKey, busy])
+  }, [focusKey, busy, mode])
 
   // A link with &design=1 is a deliberate ask, so the first turn goes once, with no further tap.
   useEffect(() => {
@@ -133,6 +173,110 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
     design(asked)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // BEH-CHATV2-3 (kit#1003): Chat v2 speaks first, from Kit's agenda for the project it opens on.
+  useEffect(() => {
+    if (!v2 || started.current || first === '') return
+    started.current = true
+    void openAgenda(first)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /**
+   * BEH-CHATV2-2/3: the agenda is built here from Kit's runs and his waiting items, and Kit opens from it in
+   * its own line, with no model call (his 2026-12-08 kit#1003 note: preloaded, not a ticket). The agent is
+   * told the line with his first message, so it carries on from it. An empty agenda gets Kit's fixed line.
+   */
+  async function openAgenda(p: string) {
+    const since = readAgendaSeen(p)
+    const at = new Date().toISOString()
+    // Runs are the operator's to read; a session that may not read them opens on what is waiting alone.
+    const runs = await fetchRuns().then((r) => (Array.isArray(r?.runs) ? r.runs : []), () => [])
+    const ofProject = apps.filter((a) => a.project === p).map((a) => a.app)
+    const waitingHere = queue.filter((c) => projectOfApp(c.app) === p).map((c) => ({ id: c.b.id, title: c.b.title }))
+    // BEH-CHATV2-4: notes answered since, which is how background work started in the chat comes back.
+    // A project whose notes cannot be read opens without them rather than not at all.
+    const notes = (await Promise.all(ofProject.map((a) => fetchNotes(a).then((r) => (Array.isArray(r?.notes) ? r.notes : []), () => [])))).flat()
+    const agenda = agendaOf(ofProject, runs, since, waitingHere, notes)
+    if (isEmpty(agenda)) {
+      markAgendaSeen(p, at)
+      setLines((ls) => [...ls, { from: 'kit', text: `Nothing new on ${label(p)} since we last talked, and nothing is waiting on you here. What's on your mind?`, tell: '' }])
+      return
+    }
+    const text = openingLine(agenda)
+    const choices = agenda.waiting.length ? openingChoices() : undefined
+    setLines((ls) => [...ls, { from: 'kit', text, tell: openingTell(p, text, since, agendaText(label(p), agenda)), opens: true, choices }])
+    markAgendaSeen(p, at)
+  }
+
+  /** His pick, shown as his words in the thread; the agent never sees it, as the item it brings up tells it. */
+  const picked = (text: string): Line => ({ from: 'user', text, sent: text, app, item: null, local: true })
+
+  /** BEH-CHATV2-3: the ways to take what is waiting, offered on Kit's opening line. */
+  function openingChoices(): Choice[] {
+    return [
+      { label: MODES.quick, pick: () => latest.current.take('quick') },
+      { label: MODES.talk, pick: () => latest.current.take('talk') },
+      {
+        label: 'Something else',
+        pick: () => setLines((ls) => [...ls, picked('Something else'), { from: 'kit', text: "Go ahead, what's on your mind?", tell: '' }]),
+      },
+    ]
+  }
+
+  /** He picked how to take what is waiting: the item it brings up comes in by itself. */
+  function take(m: Mode) {
+    setLines((ls) => [...ls, picked(MODES[m])])
+    setMode(m)
+  }
+
+  /**
+   * BEH-CHATV2-3 (his kit#1003 19:35Z note: "I liked it before where the proposed answers were given as options"):
+   * a quick item's answers, one tap each, done by the page with no model call. Talking it through hands it to
+   * the agent, whose reply offers the answers it would suggest.
+   */
+  function quickChoices(card: InboxCard): Choice[] {
+    return [
+      { label: 'Approve', pick: () => void latest.current.approve(card) },
+      { label: 'Skip for now', pick: () => !handledNow.current.has(keyOf(card)) && latest.current.done(card, 'skipped') },
+      { label: 'Talk it through', pick: () => void latest.current.talkThrough(card) },
+    ]
+  }
+
+  async function approve(card: InboxCard) {
+    const key = keyOf(card)
+    // A second tap while the first write is on its way would write twice.
+    if (handledNow.current.has(key) || approving.current.has(key)) return
+    approving.current.add(key)
+    const { app: on, b } = card
+    try {
+      await setReview(on, b.id, 'approved')
+      done(card, 'approved', () => setReview(on, b.id, b.review.state as ReviewState, b.review.note))
+    } catch (e) {
+      setError(`Could not approve it: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      approving.current.delete(key)
+    }
+  }
+
+  /**
+   * Puts the item to the agent, which asks him it in a line or two and offers its suggested answers. A turn that
+   * fails is not retried by itself, which could spend his allowance in a loop; Kit offers to try again.
+   */
+  async function talkThrough(card: InboxCard) {
+    talked.current.add(keyOf(card))
+    const ok = await send(
+      `${inViewTell(card)} [He wants to talk this item through. In a sentence or two, ask him what it needs him to decide, without its id or title, and offer the answers you would suggest with offer_options.]`,
+      undefined,
+      true,
+    )
+    if (!ok) {
+      setLines((ls) => [
+        ...ls,
+        { from: 'kit', text: 'I could not reach the agent to talk that one through.', tell: '', choices: [{ label: 'Try again', pick: () => void latest.current.talkThrough(card) }] },
+      ])
+    }
+  }
 
   if (apps.length === 0) return <p>There are no projects to talk about yet.</p>
 
@@ -150,6 +294,11 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
   // Kit's own lines and the item coming into the thread do not retire them.
   const lastAgent = lines.map((l) => l.from).lastIndexOf('agent')
   const optionsAt = lines.slice(lastAgent + 1).some((l) => l.from === 'user' || l.from === 'switch') ? -1 : lastAgent
+  // BEH-CHATV2-3: Kit's choices, the same way: on its newest line with choices, until anything of his or the
+  // agent's follows it.
+  // Any later line retires them, Kit's own included: the line saying an item was done ends that item's choices.
+  const lastChoices = lines.map((l) => l.from === 'kit' && !!l.choices).lastIndexOf(true)
+  const choicesAt = lastChoices === lines.length - 1 ? lastChoices : -1
 
   const label = (a: string) => {
     const p = apps.find((x) => x.app === a)?.project ?? a
@@ -160,6 +309,7 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
   function pick(p: string) {
     if (p === project) return
     setProject(p)
+    setMode(null)
     setLines((ls) => [...ls, { from: 'switch', app: p }])
     setAnnounce(true)
   }
@@ -174,8 +324,16 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
     const next = rest.find((c) => projectOfApp(c.app) === projectOfApp(card.app)) ?? null
     const other = next ? null : (rest[0] ?? null)
     const here = label(projectOfApp(card.app))
-    const then = next
-      ? `Reply to answer the next item, or we can define new spec or discuss ${here}.`
+    // In Chat v2 Kit's next line brings the next item up and asks it, so this one only says what was done.
+    // In a quick run-through, the next quick item; when only items to talk through are left, Kit offers them.
+    const nextHere = v2 ? inHand(rest.filter((c) => projectOfApp(c.app) === projectOfApp(card.app)), mode) : next
+    const restHere = v2 && !nextHere && !!next
+    const then = restHere
+      ? "That's the quick ones done. The rest need a word from you."
+      : next
+      ? v2
+        ? ''
+        : `Reply to answer the next item, or we can define new spec or discuss ${here}.`
       : other
         ? `Nothing else is waiting in ${here}. The next waiting item is in ${label(projectOfApp(other.app))}, below. Or we can define new spec or discuss ${here}.`
         : `That was the last item waiting on you. We can define new spec or discuss ${here}.`
@@ -184,7 +342,8 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
       await undo?.()
       mark(card, false)
     }
-    setLines((ls) => [...ls, { from: 'kit', text: `${ACTED[how].said} “${card.b.title}”${words ? `: “${words}”` : ''}. ${then}`, tell: `[He ${ACTED[how].told} ${card.b.id}]`, undo: back }])
+    const choices = restHere ? [{ label: MODES.talk, pick: () => latest.current.take('talk') }] : undefined
+    setLines((ls) => [...ls, { from: 'kit', text: `${ACTED[how].said} “${card.b.title}”${words ? `: “${words}”` : ''}.${then ? ` ${then}` : ''}`, tell: `[He ${ACTED[how].told} ${card.b.id}]`, undo: back, choices }])
   }
 
   /** Marks an item off this chat, or brings it back after an undo. */
@@ -329,25 +488,30 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
     void send(`Let's design ${label(p)} from the start. Please lead, one topic at a time.`, p)
   }
 
-  /** `said` is a message Kit's own buttons send for him; his draft stays in the box. `designed` starts design mode. */
-  async function send(said?: string, designed?: string) {
+  /**
+   * `said` is a message Kit's own buttons send for him; his draft stays in the box. `designed` starts design mode.
+   */
+  async function send(said?: string, designed?: string, hidden = false): Promise<boolean> {
     const text = (said ?? draft).trim()
-    if (text === '' || busy) return
+    if (text === '' || busy) return false
     // His 19:28Z note: help is answered here, with no model call and no reply spent.
     if (asksHelp(text)) {
       setLines((ls) => [...ls, { from: 'user', text, sent: text, app, item: null, local: true }, helpLine()])
       if (said === undefined) setDraft('')
-      return
+      return true
     }
     // Naming another project moves the chat there before the message goes, so it goes with that project.
     // Naming another app of this project is not a move (BEH-CHAT-11).
-    const hit = named(text, apps, app)
+    // A turn Kit sends for him carries the item's title, which may name a project; it never moves the chat.
+    const hit = hidden ? null : named(text, apps, app)
     const to = hit !== null && projectOfApp(hit) !== project ? projectOfApp(hit) : null
     const tell = announce || to !== null
     let before = lines
     if (to !== null) {
       before = [...lines, { from: 'switch', app: to, named: true }]
       setProject(to)
+      // A new project starts with no mode picked (BEH-CHATV2-3).
+      setMode(null)
     }
     // A message that moves the chat by naming a project was not about the new project's item, which he has
     // not seen yet, so it cannot be posted as the answer to it.
@@ -357,14 +521,14 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
     const heads = [...(tell ? [`[Now talking about ${to ?? project}]`] : []), ...untold(before)]
     // His words always go whole; what goes ahead of them is cut to fit the server's limit.
     const sent = heads.length > 0 ? `${heads.join(' ').slice(0, MAX_TEXT - text.length - 1)} ${text}` : text
-    const after: Line[] = [...before, { from: 'user', text, sent, app: about, item: item?.b.id ?? null }]
+    const after: Line[] = [...before, { from: 'user', text, sent, app: about, item: item?.b.id ?? null, ...(hidden ? { hidden } : {}) }]
     setLines(after)
     if (said === undefined) setDraft('')
     setBusy(true)
     setError(null)
     // The project is fixed while a reply is awaited: the project picker is disabled.
     try {
-      const answer = await chatTurn(about, item?.b.id ?? null, toMessages(after.slice(forgotten)), (to ?? project) === (designed ?? designing))
+      const answer = await chatTurn(about, item?.b.id ?? null, toMessages(after.slice(forgotten), v2), (to ?? project) === (designed ?? designing), v2)
       // The chat takes turns, so a reply that only acted still has a line of its own. Appended, not set:
       // anything Kit said while the reply was on its way stays.
       setLines((ls) => [
@@ -376,6 +540,7 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
       setAnnounce(false)
       setRemaining(answer.remaining)
       if (answer.action) await act(answer.action, item, about)
+      return true
     } catch (e) {
       // His message goes back in the box, so a failed turn costs him nothing to retry. A switch he made by
       // naming a project stays: that was what he said, whether or not the agent answered.
@@ -383,6 +548,7 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
       if (said === undefined) setDraft(text)
       if (to !== null) setAnnounce(true)
       setError(e instanceof Error ? e.message : String(e))
+      return false
     } finally {
       setBusy(false)
     }
@@ -391,7 +557,7 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
   return (
     <section aria-label="Chat" data-testid="chat" className="chat">
       <header className="chat-head">
-        <h1>Chat</h1>
+        <h1>{v2 ? 'Chat v2' : 'Chat'}</h1>
         <label className="chat-project">
           <span className="muted">Talking about</span>
           <select aria-label="Project" value={project} onChange={(e) => pick(e.target.value)} disabled={busy}>
@@ -455,6 +621,15 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
             <li key={i} className="chat-msg" data-from="kit">
               <span className="sr-only">Kit: </span>
               <div className="chat-bubble">{linked(l.text)}</div>
+              {l.choices && i === choicesAt && (
+                <div className="chat-actions chat-options" role="group" aria-label="Choices">
+                  {l.choices.map((c) => (
+                    <Button key={c.label} type="button" size="sm" variant="ghost" onClick={c.pick} disabled={busy}>
+                      {c.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
               {l.undo && (
                 <div className="chat-actions">
                   <Button type="button" size="sm" variant="ghost" onClick={() => void undoLine(l)} disabled={busy || l.undone}>
@@ -463,7 +638,7 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
                 </div>
               )}
             </li>
-          ) : (
+          ) : l.from === 'user' && l.hidden ? null : (
             <li key={i} className="chat-msg" data-from={l.from}>
               <span className="sr-only">{l.from === 'user' ? 'You: ' : 'Spec agent: '}</span>
               <div className="chat-bubble">{linked(l.text)}</div>
@@ -493,11 +668,25 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
           <Focus
             key={keyOf(focus)}
             card={focus}
+            column={focusColumn}
             onDone={(how, undo) => done(focus, how, undo)}
             // His 13:49Z note: the item again at the foot of the chat, with no model call and no reply spent.
             onShow={() => setLines((ls) => [...ls, itemLine(focus)])}
             busy={busy}
           />
+        ) : v2 && waiting.some((c) => projectOfApp(c.app) === project) ? (
+          // BEH-CHATV2-3: nothing is in hand until he picks how to take what is waiting, or when the quick ones are
+          // done and only items to talk through are left; he can pick at any time.
+          <div className="chat-focus" data-testid="chat-modes">
+            {mode !== 'quick' && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => take('quick')} disabled={busy}>
+                {MODES.quick}
+              </Button>
+            )}
+            <Button type="button" size="sm" variant="ghost" onClick={() => take('talk')} disabled={busy}>
+              {MODES.talk}
+            </Button>
+          </div>
         ) : (
           <div className="chat-focus muted" data-testid="chat-nothing">
             Nothing is waiting on you in {label(project)}. Ask about it, or describe something new for it.
@@ -538,16 +727,18 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
         <p className="chat-foot muted">
           Name another project in a message to talk about it instead.
           {remaining !== null && ` ${remaining} replies left today.`}{' '}
-          {/* His 19:04Z note: Kit decides what is worth noting; this only asks it to. */}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => void send(`Please add what we have agreed in this chat as a note on ${label(project)}.`)}
-            disabled={busy || !lines.some((l) => l.from === 'user' && !l.local)}
-          >
-            Ask Kit to note this chat
-          </Button>{' '}
+          {/* His 19:04Z note: Kit decides what is worth noting; this only asks it to. On v2 it notes by itself (BEH-CHATV2-5). */}
+          {!v2 && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => void send(`Please add what we have agreed in this chat as a note on ${label(project)}.`)}
+              disabled={busy || !lines.some((l) => l.from === 'user' && !l.local)}
+            >
+              Ask Kit to note this chat
+            </Button>
+          )}{' '}
           {canForget && (
             <Button type="button" size="sm" variant="ghost" onClick={forget} disabled={busy}>
               Forget the chat before {label(project)}
@@ -563,6 +754,20 @@ function Conversation({ entries, status }: { entries: Entry[]; status: TriageSta
       <div ref={end} aria-hidden="true" className="chat-end" />
     </section>
   )
+}
+
+/**
+ * BEH-CHATV2-3 (his kit#1003 19:35Z note: "two different modes where we can run through quick easy to address
+ * items or have more of a discussion"): a quick run-through takes the items he can answer at a glance (none
+ * needing context from him), each asked by Kit; talking through puts each to the agent, those needing context
+ * first.
+ */
+type Mode = 'quick' | 'talk'
+const MODES: Record<Mode, string> = { quick: 'Run through quick ones', talk: 'Talk some through' }
+const isQuick = (c: InboxCard) => !c.b.needsContext
+function inHand(here: InboxCard[], mode: Mode | null): InboxCard | undefined {
+  if (mode === null) return undefined
+  return mode === 'quick' ? here.find(isQuick) : (here.find((c) => !isQuick(c)) ?? here[0])
 }
 
 /** How he acted on an item, and how Kit says it in the chat and to the agent (his 17:54Z note). */
@@ -593,10 +798,14 @@ async function dismissAnswer(app: string, id: string | null, text: string): Prom
 const MAX_TOLD = 500
 
 /** The item in the thread, with what the agent is told of it (his 19:04Z note). */
-function itemLine(card: InboxCard): Line {
+/** What the agent is told about the item in hand. */
+function inViewTell(card: InboxCard): string {
   const ask = askOf(card)
-  const tell = `[In view now: ${card.b.id} "${card.b.title}"${ask ? `, asking: ${ask.slice(0, MAX_TOLD)}` : ''}]`
-  return { from: 'item', app: card.app, id: card.b.id, title: card.b.title, ask, tell }
+  return `[In view now: ${card.b.id} "${card.b.title}"${ask ? `, asking: ${ask.slice(0, MAX_TOLD)}` : ''}]`
+}
+
+function itemLine(card: InboxCard): Line {
+  return { from: 'item', app: card.app, id: card.b.id, title: card.b.title, ask: askOf(card), tell: inViewTell(card) }
 }
 
 /** His 19:28Z note: what Kit is, and that the chat changes nothing itself. */
@@ -624,11 +833,14 @@ function askOf({ b }: InboxCard): string | null {
  */
 function Focus({
   card,
+  column,
   onDone,
   onShow,
   busy,
 }: {
   card: InboxCard
+  /** The item's board column (BEH-CHAT-19); null when the board shows it in none. */
+  column: Column | null
   onDone: (how: Acted, undo?: () => Promise<unknown>) => void
   onShow: () => void
   // While a reply is on its way the agent may act on this item itself, so its buttons wait (BEH-CHAT-6).
@@ -646,6 +858,8 @@ function Focus({
         <Link to={`/projects/${encodeURIComponent(app)}/behaviours/${encodeURIComponent(b.id)}`} className="muted id" title={b.title}>
           {b.id}
         </Link>
+        {/* BEH-CHAT-19 (his note): the state the board shows for it, in words, next to its id. */}
+        {column && <span className="chat-state">{COLUMN_TITLE[column]}</span>}
         <Button type="button" size="sm" onClick={() => run(() => setReview(app, b.id, 'approved'))} disabled={saving || busy}>
           Approve
         </Button>

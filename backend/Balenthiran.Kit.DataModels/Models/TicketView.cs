@@ -29,4 +29,10 @@ public sealed class TicketView : ITicketView
 
     [JsonPropertyOrder(8)]
     public required IReadOnlyList<ITicketCommentView> Comments { get; init; }
+
+    [JsonPropertyOrder(9)]
+    public required IReadOnlyList<string> DependsOn { get; init; }
+
+    [JsonPropertyOrder(10)]
+    public required IReadOnlyList<string> WaitingOn { get; init; }
 }

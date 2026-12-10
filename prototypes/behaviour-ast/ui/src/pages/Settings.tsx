@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router-dom'
-import { addUser, changePassword, connectGitHub, fetchIdle, fetchProjects, fetchWake, requestWake, setConflictMode, setDepth, setFeatureSwitch, setIdleOrder, setPipeline, setPromote, signOut } from '../api/client'
-import type { ConflictMode, DepthMode, IdleItem, SessionState, SwitchGroup } from '../api/types'
+import { addUser, changePassword, connectGitHub, fetchIdle, fetchProjects, fetchWake, requestWake, setConflictMode, setDepth, setFeatureSwitch, setIdleOrder, setPipeline, setPromote, setReviewCadence, signOut } from '../api/client'
+import type { ConflictMode, DepthMode, IdleItem, ReviewCadence, SessionState, SwitchGroup } from '../api/types'
 import { isIdea, isTrial, projectOf } from '../board'
 import { FEATURE_PAGES, useFlags } from '../components/flags'
 import { githubNavigation } from '../components/githubNavigation'
@@ -203,6 +203,7 @@ export function ProjectSettings() {
       {operator ? (
         <>
           <PipelineSetting only={app} />
+          <ReviewSetting only={app} />
           <PromotionSetting only={app} />
           <ConflictSetting only={app} />
           <DepthSetting only={app} />
@@ -315,6 +316,72 @@ function PipelineSetting({ only }: { only?: string }) {
               </li>
             ))}
           </ul>
+        )}
+      </ResourceView>
+      <Say outcome={outcome} />
+    </section>
+  )
+}
+
+const REVIEW_CADENCES: { cadence: ReviewCadence; label: string }[] = [
+  { cadence: 'off', label: 'Off' },
+  { cadence: 'daily', label: 'Daily' },
+  { cadence: 'every-two-days', label: 'Every two days' },
+  { cadence: 'weekly', label: 'Weekly' },
+]
+
+/**
+ * BEH-ORCH-13: how often a stronger model reviews a project's pipeline (neglected tickets, a sample of finished
+ * work, the architecture) and writes what it finds as notes. Each choice is the `# kit:review` line in that
+ * project's own corpus; off, the default, is no line. One row per project (its primary file), ideas and trials left out.
+ */
+function ReviewSetting({ only }: { only?: string }) {
+  const { resource, reload } = useReloadableResource(async () => {
+    const { projects } = await fetchProjects()
+    return projects
+      .filter((p) => !p.error && !isIdea(p) && !isTrial(p) && projectOf(p) === p.app)
+      .map((p) => ({ app: p.app, cadence: (p.reviewCadence ?? 'off') as ReviewCadence }))
+      .sort((a, b) => a.app.localeCompare(b.app))
+  }, [])
+  const [busy, setBusy] = useState<string | null>(null)
+  const [outcome, setOutcome] = useState<Outcome>(null)
+
+  function change(app: string, cadence: ReviewCadence) {
+    setBusy(app)
+    setOutcome(null)
+    setReviewCadence(app, cadence)
+      .then(() => {
+        const label = REVIEW_CADENCES.find((c) => c.cadence === cadence)!.label.toLowerCase()
+        setOutcome({ ok: true, text: cadence === 'off' ? `The scheduled review of ${app} is now off.` : `A stronger model will now review ${app} ${label}.` })
+        reload()
+      })
+      .catch((err: unknown) => setOutcome({ ok: false, text: err instanceof Error ? err.message : String(err) }))
+      .finally(() => setBusy(null))
+  }
+
+  return (
+    <section aria-labelledby="scheduled-review">
+      <h2 id="scheduled-review">Scheduled review</h2>
+      <p>
+        On a timer you choose, a stronger model looks over the pipeline: neglected tickets, a sample of finished
+        work, and the architecture. It writes what it finds as notes and changes no code. Each review spends your subscription.
+      </p>
+      <p className="muted">Every project starts with the review off.</p>
+      <ResourceView resource={resource}>
+        {(rows) => (
+          <div>
+            {ofProject(rows, only).map((r) => (
+              <p key={r.app}>
+                <label>
+                  {r.app}{' '}
+                  <select aria-label={`${r.app}: scheduled review`} value={r.cadence} disabled={busy === r.app}
+                    onChange={(e) => change(r.app, e.target.value as ReviewCadence)}>
+                    {REVIEW_CADENCES.map((c) => <option key={c.cadence} value={c.cadence}>{c.label}</option>)}
+                  </select>
+                </label>
+              </p>
+            ))}
+          </div>
         )}
       </ResourceView>
       <Say outcome={outcome} />
