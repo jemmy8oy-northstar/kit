@@ -2316,7 +2316,7 @@ feature FEAT-ACTIVITY "Recent activity"
   stage ui
 
 behaviour BEH-ACTIVITY-1 "An activity page lists what changed recently, newest first"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
+  review approved
   in FEAT-ACTIVITY
   in FEAT-NAV
   source defined kit.notes.md#2026-10-20-1221
