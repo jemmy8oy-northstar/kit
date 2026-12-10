@@ -360,7 +360,7 @@ behaviour BEH-UI-6 "A ticket keeps its state column and sits by priority, blocke
   contract my assumption: a ticket in state merged counts as merged and resolved, since a ticket has no separate resolved field
   contract my assumption: the ticket board shows its state columns on screen the same way the spec board shows its status columns, one visible column per state that has open tickets
   contract built (ui/src/tickets.ts ticketColumns, ui/src/components/Tickets.tsx): each state is a column of the Tickets section, ordered by priority 1 first and within one priority blocked first
-  review requested conflict with BEH-ORCH-16 (built, slice 4), which lists every blocked ticket first across the whole Tickets section; this card builds priority first, blocked within one priority, per state column. Approve to keep this reading; deny to say which is true and I rebuild to it
+  review approved
 
 behaviour BEH-UI-11 "A project's home page shows what the pipeline is running, as dots coloured by stage on a timeline"
   in FEAT-SERVER
