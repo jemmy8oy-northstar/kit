@@ -1,6 +1,7 @@
 # Production Kit has a splash page with a register-interest page
 Work-item: beh-splash-1
 Flag: BEH-SPLASH-1 has contract lines that conflict: "he approved it on 2026-11-03, so it is closed" and "stays open with no new build work"; the "contract my assumption: stays open" line is already on the card so this bundle adds nothing; the needs-context deadline (2026-11-09) has passed (today 2026-12-10) (level: high)
+Review: escalated — the flag holds: the card already carries the "stays open" line, so this bundle changes nothing; "approved on 2026-11-03, so it is closed" predates the www 526 and is superseded by it, not a true conflict; and the needs-context default (move BEH-SPLASH-1 into balenthiran's spec after 2026-11-09) lapsed without being acted on. He needs to decide: merge balenthiran.co.uk#42 so the card closes, and say whether the card moves to balenthiran's spec. Silence: drop this bundle's spec change, leave BEH-SPLASH-1 pending with no build work, and move the card into balenthiran's spec (the lapsed needs-context default) once #42 is merged.
 Cards:
 - BEH-SPLASH-1
 Notes:
