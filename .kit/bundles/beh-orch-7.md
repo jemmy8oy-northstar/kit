@@ -1,6 +1,7 @@
 # The runner that takes Kit's runs is a C# program, as Kit is
 Work-item: beh-orch-7
 Flag: the default moves the pool token out of the CLI container, a secrets-handling choice he has not answered on the ticket (level: high)
+Review: agreed — the default does not move the pool token: runner/claimer.js (BEH-USERS-9, kit#701) already holds it outside the runner container, and the C# claimer keeps that same split, so no new secrets choice is made.
 Cards:
 - BEH-ORCH-7
 Notes:
