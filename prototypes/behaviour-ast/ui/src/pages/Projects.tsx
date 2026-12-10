@@ -6,11 +6,11 @@ import { useResource } from '../hooks/useResource'
 import type { GitHubProject, ProjectSummary, SessionState } from '../api/types'
 import CoverageBadge from '../components/CoverageBadge'
 import Count from '../components/Count'
+import WorkingTowards from '../components/WorkingTowards'
 import ResourceView from '../components/Resource'
 import { useSession } from '../components/session'
 import { useFlags } from '../components/flags'
 import Tour from '../components/Tour'
-import WorkingTowards from '../components/WorkingTowards'
 import { tourSeen } from '../components/tourStore'
 import { byProject } from '../features'
 import { isIdea } from '../board'
@@ -18,6 +18,7 @@ import { isIdea } from '../board'
 /** Step 1 of his loop: see the projects Kit knows about. */
 export default function Projects() {
   const projects = useResource(fetchProjects, [])
+  const [filter, setFilter] = useState('')
   const session = useSession()
   const inboxOn = useFlags().isOn('FEAT-INBOX')
   // BEH-WELCOME-1: a user, not the operator, whose GitHub is not connected yet has nothing to list,
@@ -50,26 +51,44 @@ export default function Projects() {
       )}
 
       <ResourceView resource={projects}>
-        {({ projects: rows, gitHub, gitHubError }) => (
-          <>
-            <ul className="cards" aria-label="Project list">
-              {/* Ideas have their own page in the nav, and are not projects yet (kit#284 slice 4). */}
-              {byProject(rows.filter((r) => !isIdea(r))).map((g) =>
-                // BEH-FEAT-4: one file that is its own project reads as it always did.
-                g.files.length === 1 && g.files[0].app === g.project ? (
-                  <li key={g.project}>
-                    <ProjectRow project={g.files[0]} />
-                  </li>
-                ) : (
-                  <li key={g.project}>
-                    <ProjectGroup project={g.project} files={g.files} />
-                  </li>
-                ),
+        {({ projects: rows, gitHub, gitHubError }) => {
+          // Ideas have their own page in the nav, and are not projects yet (kit#284 slice 4).
+          const groups = byProject(rows.filter((r) => !isIdea(r)))
+          // BEH-NAV-8: the filter narrows the rows by project name, ignoring case; an empty filter shows every row.
+          const needle = filter.trim().toLowerCase()
+          const shown = needle ? groups.filter((g) => g.project.toLowerCase().includes(needle)) : groups
+          return (
+            <>
+              {groups.length > 0 && (
+                <>
+                  <input
+                    className="project-filter"
+                    aria-label="Filter projects"
+                    placeholder="Filter by name"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                  />
+                  {shown.length === 0 && <p className="muted">No project is called “{filter.trim()}”.</p>}
+                </>
               )}
-            </ul>
-            <GitHubProjects projects={gitHub} error={gitHubError} />
-          </>
-        )}
+              <ul className="project-list" aria-label="Project list">
+                {shown.map((g) =>
+                  // BEH-FEAT-4: one file that is its own project reads as it always did.
+                  g.files.length === 1 && g.files[0].app === g.project ? (
+                    <li key={g.project} className="project-row">
+                      <ProjectRow project={g.files[0]} />
+                    </li>
+                  ) : (
+                    <li key={g.project} className="project-row">
+                      <ProjectGroup project={g.project} files={g.files} />
+                    </li>
+                  ),
+                )}
+              </ul>
+              <GitHubProjects projects={gitHub} error={gitHubError} />
+            </>
+          )
+        }}
       </ResourceView>
       {session?.gitHub && <OnboardLovable />}
     </>
@@ -267,11 +286,13 @@ function ProjectGroup({ project, files }: { project: string; files: ProjectSumma
   const conflicts = sum((f) => f.conflicts)
   const unreviewed = sum((f) => f.unreviewed)
   return (
-    <Card interactive>
-      <h2>
-        <Link to={`/projects/${encodeURIComponent(project)}`}>{project}</Link>
-      </h2>
-      <RowGoal apps={files.filter((f) => !f.error).map((f) => f.app)} />
+    <>
+      <div className="project-line">
+        <h2>
+          <Link to={`/projects/${encodeURIComponent(project)}`}>{project}</Link>
+        </h2>
+        <RowGoal apps={files.filter((f) => !f.error).map((f) => f.app)} />
+      </div>
       <div className="badges">
         <Count n={sum((f) => f.behaviours)} one="behaviour" tone="primary" />
         {conflicts ? <Count n={conflicts} one="conflict" tone="warning" /> : null}
@@ -283,7 +304,7 @@ function ProjectGroup({ project, files }: { project: string; files: ProjectSumma
           {f.app}: {f.error}
         </p>
       ))}
-    </Card>
+    </>
   )
 }
 
@@ -305,20 +326,24 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
   // than showing a plausible-looking "0 behaviours".
   if (project.error) {
     return (
-      <Card elevation="flat">
-        <h2>{project.app}</h2>
-        <Badge tone="danger">corpus will not parse</Badge>
+      <>
+        <div className="project-line">
+          <h2>{project.app}</h2>
+          <Badge tone="danger">corpus will not parse</Badge>
+        </div>
         <p role="alert">{project.error}</p>
-      </Card>
+      </>
     )
   }
 
   return (
-    <Card interactive>
-      <h2>
-        <Link to={`/projects/${encodeURIComponent(project.app)}`}>{project.app}</Link>
-      </h2>
-      <RowGoal apps={[project.app]} />
+    <>
+      <div className="project-line">
+        <h2>
+          <Link to={`/projects/${encodeURIComponent(project.app)}`}>{project.app}</Link>
+        </h2>
+        <RowGoal apps={[project.app]} />
+      </div>
       <p className="muted">{project.corpus}</p>
       <div className="badges">
         {/* A trial corpus describes an app that does not exist. It belongs in
@@ -353,6 +378,6 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
           <Badge tone="warning">{project.unreviewed} unreviewed</Badge>
         ) : null}
       </div>
-    </Card>
+    </>
   )
 }

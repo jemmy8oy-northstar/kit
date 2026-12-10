@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import Board from './Board'
 import App from '../App'
+import { openMenu } from '../test/menu'
 import { byCompletion, byPriority, columnOf, hueOf, HUES, isQuestion, ownerOf } from '../board'
 import type { Behaviour, CompletionList } from '../api/types'
 
@@ -1343,9 +1344,3 @@ describe('BEH-SPACE-5: the global board still shows every project', () => {
     expect(await column('Done').findByText('B-DONE')).toBeInTheDocument()
   })
 })
-
-/** BEH-NAV-4: opens the top bar's menu and returns its list of pages. */
-async function openMenu(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }))
-  return screen.getByRole('list', { name: 'Global pages' })
-}

@@ -872,6 +872,49 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "links the id in a card the agent shows with show_note" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "splits text around the known ids only" }
   ],
+  "BEH-CHATV2-1": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on Kit's own short line with no model call and no count, offering how to take what is waiting" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the Chat itself still sends nothing on open" }
+  ],
+  "BEH-CHATV2-2": [
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "keeps each work item's newest ended run in the project since he last talked, newest first" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "takes every ended run when he has never opened it, and lists waiting items in order" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "names at most three worked items and never counts them; the agent is told the agenda in full" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on what is waiting alone when runs cannot be read" }
+  ],
+  "BEH-CHATV2-3": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "opens on Kit's own short line with no model call and no count, offering how to take what is waiting" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "tells the agent the line it opened with and the agenda behind it, so it carries on rather than opening again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "tells the agent the opening line and the agenda with his first message, which is about no item until he picks one" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "\"Something else\" asks what is on his mind and puts no item in hand" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a quick run-through asks each quick item in its own words alone, with its answers to tap" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "talking through puts the item to the agent, whose reply offers its suggested answers" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a talk-through that fails is not retried by itself, and Kit offers to try again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "moving off an item, Kit brings the next one up in its own words, not as a card" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "the card still shows when he asks to see the item again" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "is what the item asks, and nothing else" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "asks whether to keep a proposal that asks nothing in words" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "opens in a line with no model call and no count, asking how he wants to take what is waiting" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
+  ],
+  "BEH-CHATV2-4": [
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists notes whose newest answer came since he last talked, newest first, and leaves the rest out" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "cuts a long note to AGENDA_NOTE_CHARS and names the answers in the opening, so show_note can fetch them" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-4: a note answered in the background since he last talked opens the chat, with nothing else new" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_v2_instructions_explore_an_unprepared_topic_and_start_background_work_without_blocking" }
+  ],
+  "BEH-CHATV2-6": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a long v2 chat folds what no longer fits into one turn of his, carrying its agenda and its notes" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a fold that cannot hold every note keeps the newest, within the server's limit" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first, with the line it opened on" }
+  ],
+  "BEH-CHATV2-5": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no \"Ask Kit to note this chat\"" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "BEH-CHATV2-5: the Chat itself never asks for auto-notes" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_v2_turn_adds_the_v2_instructions_and_a_plain_turn_does_not" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "A_v2_flag_that_is_not_a_boolean_is_refused_and_reaches_no_model" },
+    { "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs", "title": "The_v2_instructions_save_a_closed_topic_without_asking_and_only_once" }
+  ],
   "BEH-CHAT-19": [
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with an item in hand, the chat-in-hand block shows its board column as text next to its id" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "each column is labelled as the board names it" },
@@ -1086,6 +1129,18 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_2_A_high_unlevelled_or_unreadable_flag_is_reviewed_on_the_review_model" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_2_The_spec_and_build_tasks_say_what_the_levels_mean" }
   ],
+  "BEH-ORCH-16": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "leads a project's own board with its open tickets, blocked first, each with its thread (BEH-ORCH-16)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "takes his reply under a blocked ticket, posts it to that ticket, and says the first agent will read it (BEH-ORCH-16 slice 3)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "leads the all-projects board with every project's tickets, each naming its project (BEH-ORCH-16)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx", "title": "shows only the filtered project's tickets on its own board, and no project name on them (BEH-ORCH-16)" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-16 shows and sums runs recorded as spec and build under design and implement" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_16_The_implement_task_says_a_card_is_built_only_when_its_tests_are_linked_and_pending_is_gone" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_pending_card_an_unlinked_test_title_names_fails_the_gate" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_pending_card_with_a_left_line_says_why_and_passes" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_pending_card_holding_a_question_says_why_and_passes" },
+    { "file": "backend/Balenthiran.Kit.Tests/PendingNamedByTestTests.cs", "title": "A_title_naming_a_longer_id_is_not_the_pending_card" }
+  ],
   "BEH-ORCH-17": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_17_The_runs_list_says_when_a_runner_took_each_run_still_going_and_when_it_counts_as_lost" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-17 shows each run still going: how long it has run and when it counts as lost, or how long it has waited" },
@@ -1098,6 +1153,10 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-17 shows the give-up time the claim carries, not one counted from thirty minutes" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_17_A_run_with_no_limit_of_its_own_keeps_the_150_minute_lease_and_no_give_up_time" },
     { "file": "backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs", "title": "BEH_ORCH_17_The_pool_gives_a_run_the_claims_time_limit_and_none_when_the_claim_has_none" }
+  ],
+  "BEH-DEBT-2": [
+    { "file": "backend/Balenthiran.Kit.Tests/SourceSizeTests.cs", "title": "BEH_DEBT_2_no_hand_written_backend_file_grows_past_the_ceiling_and_those_past_it_only_shrink" },
+    { "file": "backend/Balenthiran.Kit.Tests/SourceSizeTests.cs", "title": "BEH_DEBT_2_the_grandfathered_list_names_only_files_that_exist_and_are_still_over_the_ceiling" }
   ],
   "BEH-ORCH-19": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_19_a_build_run_that_fails_is_run_again_twice_and_then_blocked_saying_where_it_stopped" },
@@ -1204,6 +1263,10 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-10 shows a Merged line under the pull request link once Kit merged it" }
   ],
   "BEH-ORCH-11": [
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_build_whose_cards_were_built_on_the_base_meanwhile_stops_as_superseded_and_starts_no_run" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_build_whose_cards_are_still_pending_on_the_base_goes_on_to_its_test" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_build_of_a_card_that_was_already_built_is_a_refinement_and_is_never_superseded" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_11_a_superseded_check_never_stops_a_pull_request_that_merged" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_branch_behind_its_base_is_updated_and_waited_on_before_its_checks_are_read" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_branch_not_behind_goes_on_to_the_checks_and_the_merge_as_before" },
     { "file": "backend/Balenthiran.Kit.Tests/GitHubPullRequestOpenerTests.cs", "title": "BEH_ORCH_11_a_branch_github_cannot_update_has_a_conflict_and_is_refused" },
@@ -1368,5 +1431,17 @@
     { "file": "backend/Balenthiran.Kit.Tests/RunVisibilityTests.cs", "title": "BEH_VIS_2_a_finished_run_lists_the_reviews_it_requested_with_the_stage_and_agent" },
     { "file": "backend/Balenthiran.Kit.Tests/AgentRunTests.cs", "title": "BEH_VIS_2_with_no_session_cost_record_every_stage_cost_is_unknown_and_the_page_still_renders" },
     { "file": "backend/Balenthiran.Kit.Tests/RunVisibilityTests.cs", "title": "BEH_VIS_2_the_page_only_reads_the_cost_record_and_writes_none" }
+  ],
+  "BEH-PROJCONF-1": [
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: opening a project's integrations page (KitIntegrations) shows its secrets in KitMain, with each key name and when it was written" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: a saved value is posted to this project's secret and never appears on the page again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: a project's secrets are listed on its own page and not on another project's" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Integrations.test.tsx", "title": "BEH-PROJCONF-1: a signed-in non-operator is told only the operator changes integrations, and is shown no form or secret (BEH-USERS-8)" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_opening_the_integrations_read_lists_each_secret_by_name_key_names_and_time_never_a_value" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_saved_value_goes_through_the_seam_and_is_never_read_back" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_one_projects_secrets_are_not_shown_on_another_projects_integrations_page" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_signed_in_non_operator_is_refused_every_write_with_403_and_a_signed_out_request_gets_401" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_bad_name_an_empty_or_oversized_value_is_refused_and_stores_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_with_no_vault_configured_a_secret_is_neither_saved_nor_listed" }
   ]
 }

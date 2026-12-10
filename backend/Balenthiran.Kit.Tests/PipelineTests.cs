@@ -1102,6 +1102,21 @@ public class PipelineTests
         Assert.Equal((WorkItemStatus.Stopped, because), (item.Status, item.StoppedBecause));
     }
 
+    [Fact]
+    public void BEH_ORCH_19_after_a_restart_a_design_unchanged_every_time_stays_blocked_and_holds_no_runner()
+    {
+        // claude-code-bot#151: epic-work-left was re-armed at each restart from 12-07, three unchanged design runs each time.
+        const string because = "the design run left the bundle unchanged, 3 runs in a row";
+        var store = new MemoryTicketStore();
+        store.Save(Seeded("list-sorting", TicketState.Planned) with { BlockedBecause = because });
+        using var rig = new Rig(tickets: store);
+
+        rig.Pipeline!.Resume();
+
+        Assert.Null(rig.Claim());
+        Assert.Equal(because, store.Read("demo").Single(t => t.Slug == "list-sorting").BlockedBecause);
+    }
+
     [Theory]
     [InlineData("the build run failed", true)]
     [InlineData("the spec run left the bundle unchanged", true)]
@@ -1112,6 +1127,9 @@ public class PipelineTests
     [InlineData("the review run failed (claude exit 1), 3 runs in a row", true)]
     [InlineData("the review run failed (lost), 3 runs in a row", false)]
     [InlineData("the review run left the bundle unchanged", true)]
+    // claude-code-bot#151: unchanged every time means the run has nothing to do without an answer; it waits for a reply.
+    [InlineData("the design run left the bundle unchanged, 3 runs in a row", false)]
+    [InlineData("the implement run left the bundle unchanged, 2 runs in a row", false)]
     [InlineData("the project's tests failed at abc1234", true)]
     [InlineData("the build run failed (claude exit 1), 3 runs in a row", true)]
     // claude-code-bot#151: lost every time means the ticket's own work kills its runner; it waits for a reply instead.
@@ -3731,6 +3749,9 @@ public class PipelineTests
         Assert.Contains("do not pick one: push nothing and say the run failed, naming that behaviour", task);
         Assert.Contains("A .tests.json map: keep every key from both sides", task);
         Assert.Contains("it must find nothing", task);
+        // kit#1005: a branch that dev already built another way is a duplicate, not something to keep both of.
+        Assert.Contains("If dev has already built what the branch builds", task);
+        Assert.Contains("do not keep both versions or add code to honour both", task);
         Assert.True(task.Length <= KitRouter.MaxTask);
     }
 
@@ -3830,6 +3851,97 @@ public class PipelineTests
 
         Assert.Equal([PullOf(1)], rig.Merges.Asked);
         Assert.Null(rig.Claim());
+    }
+
+    // ---- kit#1005: a build whose cards another change built first is superseded, not tested or merged ----------
+
+    private const string PendingA = "# kit:repo someone/demo@dev\n\nbehaviour BEH-A \"A user sees the list\"\n  actor engineer\n  pending\n";
+
+    private const string BuiltA = "# kit:repo someone/demo@dev\n\nbehaviour BEH-A \"A user sees the list\"\n  actor engineer\n";
+
+    // A planned ticket for BEH-A, built with BEH-A pending: the build run ends and its pull request is open.
+    private static Rig BuiltWhilePending()
+    {
+        var store = new MemoryTicketStore();
+        store.Save(PlannedSeed("p1"));
+        var rig = new Rig(mergeJob: true, buildJob: true, tickets: store);
+        rig.SetCorpus(PendingA);
+        rig.Pipeline!.Resume();
+        rig.Pipeline.JobTick(PipelineStage.Implement);
+        var build = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("implement", build.Stage);
+        Assert.Equal(200, rig.FinishWith(build, new { slug = "p1", text = Built("p1") }).Status);
+        Assert.NotNull(ItemOf(rig, "p1").PullRequest);
+        return rig;
+    }
+
+    [Theory]
+    [InlineData("needs-test")]
+    [InlineData("conflict")]
+    [InlineData("waiting")]
+    public async Task BEH_ORCH_11_a_build_whose_cards_were_built_on_the_base_meanwhile_stops_as_superseded_and_starts_no_run(string answer)
+    {
+        using var rig = BuiltWhilePending();
+        rig.SetCorpus(BuiltA); // another change built BEH-A on dev while this one ran
+        rig.Merges.Answer = answer switch
+        {
+            "needs-test" => NeedsTest(HeadA),
+            "conflict" => new PullRequestMerge { Conflict = true, HeadSha = HeadA },
+            _ => new PullRequestMerge { Waiting = true },
+        };
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        var item = ItemOf(rig, "p1");
+        Assert.Equal((WorkItemStatus.Stopped, false), (item.Status, item.Merged));
+        Assert.StartsWith(Pipeline.SupersededStop + "BEH-A", item.StoppedBecause);
+        Assert.False(Pipeline.Retryable(item.StoppedBecause));
+        Assert.Null(rig.Claim());
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_build_whose_cards_are_still_pending_on_the_base_goes_on_to_its_test()
+    {
+        // The other side of the seam: the base did not move, so the merge look tests the pull request as before.
+        using var rig = BuiltWhilePending();
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        Assert.Equal("test", Assert.IsType<PoolClaim>(rig.Claim()).Stage);
+        Assert.Equal(WorkItemStatus.Running, ItemOf(rig, "p1").Status);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_build_of_a_card_that_was_already_built_is_a_refinement_and_is_never_superseded()
+    {
+        // A ticket refining a built card started with nothing pending, so a base without the pending line proves nothing.
+        var store = new MemoryTicketStore();
+        store.Save(PlannedSeed("p1"));
+        using var rig = new Rig(mergeJob: true, buildJob: true, tickets: store);
+        rig.SetCorpus(BuiltA);
+        rig.Pipeline!.Resume();
+        rig.Pipeline.JobTick(PipelineStage.Implement);
+        Assert.Equal(200, rig.FinishWith(Assert.IsType<PoolClaim>(rig.Claim()), new { slug = "p1", text = Built("p1") }).Status);
+        Assert.NotNull(ItemOf(rig, "p1").PullRequest);
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        Assert.Equal("test", Assert.IsType<PoolClaim>(rig.Claim()).Stage);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_superseded_check_never_stops_a_pull_request_that_merged()
+    {
+        using var rig = BuiltWhilePending();
+        rig.SetCorpus(BuiltA); // its own merge is what removed the pending line
+        rig.Merges.Answer = new PullRequestMerge { Merged = true };
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        Assert.True(ItemOf(rig, "p1").Merged);
+        Assert.Null(ItemOf(rig, "p1").StoppedBecause);
     }
 
     [Fact]
@@ -4023,12 +4135,32 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_16_The_implement_task_says_a_card_is_built_only_when_its_tests_are_linked_and_pending_is_gone()
+    {
+        // kit#986 named NAV-6/7/8 in 14 test titles, linked none and left each pending, so the Queue offered them again.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.CloseCards, task);
+        Assert.Contains("its `pending` line is deleted", task);
+        Assert.Contains("\"contract left: <what is not built>\"", task);
+    }
+
+    [Fact]
     public void BEH_ORCH_6_The_implement_task_says_to_write_the_built_line_even_when_nothing_was_built()
     {
         // claude-code-bot#151: beh-users-13's run built nothing, flagged why, wrote no Built line, and was stopped for it.
         var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
         Assert.Contains(ImplementStage.BuiltNothing, task);
         Assert.Contains("\"- nothing: <one-line reason>\"", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_to_name_each_failing_test_not_count_it()
+    {
+        // claude-code-bot#151: beh-projconf-1's run counted 2 failures as ICU; they were its own BEH-STAGE-10/EPIC-5 breaks.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.NameFailures, task);
+        Assert.Contains("name each failing test in the Built line", task);
+        Assert.Contains("a test your change broke is yours to fix", task);
     }
 
     [Fact]

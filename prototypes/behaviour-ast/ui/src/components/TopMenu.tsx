@@ -36,6 +36,7 @@ export default function TopMenu() {
     { label: 'Activity', to: '/activity', shown: isOn('FEAT-ACTIVITY') },
     { label: 'Health', to: '/health', shown: isOn('FEAT-HEALTH') },
     { label: 'Chat', to: '/chat', shown: isOn('FEAT-CHAT') },
+    { label: 'Chat v2', to: '/chat2', shown: isOn('FEAT-CHAT-V2') },
     { label: 'Notifications', to: '/notifications', shown: !notOperator && isOn('FEAT-NOTIFICATIONS') },
   ]
 
