@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { STAGES } from '../stages'
+import { kitSpecText } from './kitSpec'
 
 // FEAT-STAGE-READING (was BEH-STAGE-2): the agent puts every feature at a rough stage. It is the agent's
 // job, not a screen's, so nothing in the UI would notice a feature it forgot: that
@@ -69,9 +70,14 @@ function tags(source: string): { features: Map<string, string[]>; epics: { id: s
   return { features, epics }
 }
 
-const files = fs.readdirSync(CORPORA).filter((f) => f.endsWith('.beh'))
-const real = files.filter((f) => !NOT_A_PROJECT.test(fs.readFileSync(path.join(CORPORA, f), 'utf8')))
-const read = (f: string) => fs.readFileSync(path.join(CORPORA, f), 'utf8')
+// The flat corpora, plus Kit's own spec, which is a feature tree under .kit/ since claude-code-bot#151 and is
+// read here composed as the server reads it. Without it every check below would skip Kit and still pass.
+const KIT = '.kit'
+const sources = new Map<string, string>(
+  fs.readdirSync(CORPORA).filter((f) => f.endsWith('.beh')).map((f) => [f, fs.readFileSync(path.join(CORPORA, f), 'utf8')]))
+sources.set(KIT, kitSpecText())
+const real = [...sources].filter(([, text]) => !NOT_A_PROJECT.test(text)).map(([f]) => f)
+const read = (f: string) => sources.get(f) ?? ''
 
 describe('stage reading', () => {
   // BEH-STAGE-10: once anything in a feature is built, its stage is development or ui.
@@ -79,7 +85,7 @@ describe('stage reading', () => {
   // reading the agent has, so a feature that has one and still says problem is a miss.
   it('puts a feature with a built behaviour at development or ui (BEH-STAGE-10)', () => {
     const early = real.flatMap((f) => {
-      const source = fs.readFileSync(path.join(CORPORA, f), 'utf8')
+      const source = read(f)
       const built = new Set(behaviourBuilt(source).filter((b) => b.built).flatMap((b) => b.in))
       return featureStages(source)
         .filter((x) => built.has(x.id) && x.stage !== 'development' && x.stage !== 'ui')
@@ -152,7 +158,7 @@ describe('stage reading', () => {
   })
 
   it('has drafted the first epic, Kit for users other than James (BEH-EPIC-7)', () => {
-    const { features, epics } = tags(read('kit-ui.beh'))
+    const { features, epics } = tags(read(KIT))
     expect(epics.map((e) => e.id)).toContain('EPIC-KIT-USERS')
     expect([...features.values()].filter((p) => p.includes('EPIC-KIT-USERS')).length).toBeGreaterThan(0)
   })
@@ -172,7 +178,7 @@ describe('stage reading', () => {
 
   it('gives every feature in a real project a stage line (BEH-STAGE-9)', () => {
     const missing = real.flatMap((f) =>
-      featureStages(fs.readFileSync(path.join(CORPORA, f), 'utf8'))
+      featureStages(read(f))
         .filter((x) => x.stage === null)
         .map((x) => `${f} ${x.id}`))
     expect(missing).toEqual([])
@@ -181,7 +187,7 @@ describe('stage reading', () => {
   it('writes only the stage words the board has columns for (BEH-STAGE-9)', () => {
     const words = new Set(STAGES.map((s) => s.id as string))
     const wrong = real.flatMap((f) =>
-      featureStages(fs.readFileSync(path.join(CORPORA, f), 'utf8'))
+      featureStages(read(f))
         .filter((x) => x.stage !== null && !words.has(x.stage))
         .map((x) => `${f} ${x.id}: ${x.stage}`))
     expect(wrong).toEqual([])
@@ -190,12 +196,12 @@ describe('stage reading', () => {
   // Pins the seam: a filter that skipped every file, or a reader that found no
   // features, would pass both tests above while checking nothing.
   it('reads the real projects and skips the ideas and trial corpora', () => {
-    expect(real).toContain('kit-ui.beh')
+    expect(real).toContain(KIT)
     expect(real).toContain('macro-metrics.beh') // snip-it.beh was this example until it moved to its own repo (BEH-USERS-12)
     expect(real).not.toContain('ideas.beh')
     expect(real).not.toContain('trial-lend.beh')
     expect(real).not.toContain('trial-habits-a.beh')
-    expect(featureStages(fs.readFileSync(path.join(CORPORA, 'kit-ui.beh'), 'utf8')).length).toBeGreaterThan(10)
+    expect(featureStages(read(KIT)).length).toBeGreaterThan(10)
   })
 
   it('reads a stage only from directly under its own feature', () => {
