@@ -884,3 +884,361 @@ The agents pick up top priority work from features in the appropriate state. The
 Maybe it is worth having a priority agents which wakes when the bell gets hit and it can reprioritise work or something like this, maybe the first agent can prioritise the new and ready backlog including prioritisation. This was ccb doesnt need to wake to a bell either.
 
 Get to this state where the pipeline is handling new and backlog tasks by itself and ccb is just a watcher.
+
+## 2026-11-16 22:56Z
+
+<!-- from: note-button -->
+
+Kit pipeline has a component that monitors blocked items and untags them if a blocker changes
+
+## 2026-11-16 22:58Z
+
+<!-- from: note-button -->
+
+The pipeline stages are scheduled via separate jobs, they wake and deterministicly check for changes and then sleep if no changes. Overtime we can fine tune the wake frequencies
+
+## 2026-11-18 00:10Z
+
+<!-- from: note-button -->
+
+There should be an option to disconnect your GitHub
+
+## 2026-11-18 00:13Z
+
+<!-- from: note-button -->
+
+Each pipeline stage independently runs on a schedule
+
+## 2026-11-18 00:14Z
+
+<!-- from: note-button -->
+
+Maybe kit should show hints when it isn’t taking action of what the user needs to do. Eg. Pipeline not running items in states: new, ready, planning, development need action. Or something like this
+
+## 2026-11-18 00:23Z
+
+<!-- from: note-button -->
+
+Can we have an agents page which lets you pick the agent and see what it has done recently, what’s unblocked in its queue and what’s in its queue?
+
+## 2026-11-18 08:12Z
+
+<!-- from: note-button -->
+
+Pipeline runs page should show most recent runs first
+
+## 2026-11-18 08:14Z
+
+<!-- from: note-button -->
+
+Pipeline stage agents should as agents or workers instead of as pipeline stages. The workers should be woken using a Kubernetes job schedule, kind of like ccb. Idk whether we should have one backend which just gets pinged when the job wakes.
+
+## 2026-11-18 08:14Z
+
+<!-- from: note-button -->
+
+The merge agent should be merging open PRs into dev and also should manage for the allowed repos promotion to main
+
+## 2026-11-18 08:17Z
+
+<!-- from: note-button -->
+
+Triage and merge agent run sequentially. I feel like for now plan and implement agents can run in parallel
+
+## 2026-11-18 18:27Z
+
+<!-- from: note-button -->
+
+A setting to configure whether the developer gets assigned to all PRs or not (do they appear on inbox)
+
+## 2026-11-18 21:10Z
+
+<!-- from: note-button -->
+
+Tickets still have states and should still have state columns. Tickets also have priority and are organised in their column board by priority. Within priority blocked tickets appear at the top
+
+## 2026-11-18 22:51Z
+
+<!-- from: note-button -->
+
+Blocked: the build run left the bundle unchanged
+
+If this is intentional I guess we need to know why or if it’s not it needs to rerun
+
+## 2026-11-19 16:55Z
+
+<!-- from: note-button -->
+
+Kit pipeline agents need to be able to make assumptions in the same way that ccb was able to. It can merge features tied to behaviour which have not been approved. This indicates to future agents that this was an assumed behaviour and can be quietly superseded by new owner defined behaviour
+
+## 2026-11-19 16:57Z
+
+<!-- from: note-button -->
+
+Important: the merge agent needs to be merging I don’t see it merging so there are lots of PRs hanging
+
+## 2026-11-19 19:02Z
+
+<!-- from: note-button -->
+
+Merge agent still doesn’t seem to be working
+
+## 2026-11-19 19:29Z
+
+<!-- from: note-button -->
+
+Maybe we can reduce the time to determine that a test run hung, how long does a test run actually take atm
+
+## 2026-11-21 13:30Z
+
+<!-- from: note-button -->
+
+Kit bundle is malformed kit needs a way to resolve this
+
+## 2026-11-21 13:31Z
+
+<!-- from: note-button -->
+
+Ticket tests are failing or merge conflicts kit needs a strategy to resolve this
+
+## 2026-11-23 22:55Z
+
+<!-- from: note-button -->
+
+With kit pipeline we have started to move towards a ticket board model instead of a spec board model.
+
+I think the epic -> feature -> spec hierarchy is still valuable but not in the boards view
+
+I kind of feel that we should have an epic board and a ticket board only. I feel that usually a ticket may touch lots of features or specs but is only ever really progressing towards one or a couple epics. I think that kit should remain big picture. Tickets show granularly what kit is up to without having to go into the detail of features and specs. Epic show on a high level, what are the goals that we are progressing towards and what status are they in.
+
+Please work on moving all of the projects towards the ticket model and decomissioning the feature and spec boards
+
+## 2026-11-23 22:55Z
+
+<!-- from: note-button -->
+
+Kit tickets board, we should be able to see the columns of statuses just like the spec board
+
+## 2026-11-23 22:57Z
+
+<!-- from: note-button -->
+
+In Kit everything should be organised by project (repo). Just like in git.
+
+We should be able to view the boars, the inbox, the chat, the runs, settings etc all specific to an app one by one individually. There should obviously still be a settings page for global settings, a notifications page is still valuable at a global level but I think we should be moving towards isolated by repo just like github
+
+## 2026-11-23 22:58Z
+
+<!-- from: note-button -->
+
+I feel like the agents page adds nothing, lets scrap it
+
+## 2026-11-23 23:00Z
+
+<!-- from: note-button -->
+
+I feel that the runs page is at the moment just a tremendous amount of text lets work on improving the ui ux here. I think here we want to see maybe cards which show all the recent runs, with tags to show their state maybe, maybe total cost then maybe we can click on them to get more detail. You can design the details page. This was really functional whilst we were trying to get things working but we need to start moving it towards being usable.
+
+## 2026-11-24 18:29Z
+
+<!-- from: note-button -->
+
+Kit tickets could have a closed column when they are merged and resolved
+
+## 2026-11-24 22:28Z
+
+<!-- from: note-button -->
+
+"TL;DR Yes, let's discuss it. The conflicts come from one cause: nearly every ticket edits the same three big files, so each merge breaks the PRs still open. The fix run from this morning works (kit#825, kit#865 and kit#881 have merged since), but at about one merge an hour.
+
+Your call (if you don't reply, I do the default on 11-26)
+
+Split the hot files by area. kit-ui.beh becomes one file per area (UI, ORCH, USERS…), with its tests.json split the same way, and Pipeline.cs/PipelineTests.cs become one file per stage. Two tickets in different areas then stop touching the same lines. Default: I do this as one mechanical PR to dev, after kit#832 lands, since kit#832 moves the spec.
+Don't build two tickets on the same area at once. Kit would hold a ticket back while another open PR touches the same area. Default: I write this into the spec as a proposal and don't build it until you say yes."
+
+I do not like this kit structure, i believe that the behaviours should be defined in .kit/ under features/ maybe and we should have a folder hierarchy which defines the features which children best align with, children can still tag other features as their parent as well - we should have some health check to ensure that kits and readme mds do in fact tag their parent, then under the feature folders there are either further feature folders and/or {name}.kit files which define the specs. The feature folders can also have readmes, the readmes for features describe the features - these dont need .kit (previously .beh) files right?
+
+Breaking everything up will reduce clashes, i guess we can have readme clashes but hopefully the top level features will change less. We should document that the readmes are not meant to index the folders but should be explanations of their concept. They should change if their concept changes tho i guess. Hopefully we should run into less merge conflicts this way.
+
+Whilst we are at it we need to ditch the distinction between kit and kit-ui there is only one project per repo this project is kit!
+
+Lets update kit first and then migrate the other projects.
+
+## 2026-11-24 22:31Z
+
+<!-- from: note-button -->
+
+kit is able to make multiple tickets per note
+
+## 2026-11-24 22:31Z
+
+<!-- from: note-button -->
+
+kit triage should run in serial to ensure that there are no duplicates or overlap in parallel additions
+
+## 2026-11-24 22:41Z
+
+<!-- from: note-button -->
+
+instead of tickets being under board -> behaviours, it should be under board -> tickets
+
+## 2026-11-24 22:45Z
+
+<!-- from: note-button -->
+
+notes should show a triage tag if they have been triaged
+
+## 2026-11-24 22:46Z
+
+<!-- from: note-button -->
+
+When the ui is separated my projects, the opening page should show the current projects page
+
+I want working towards: {epic}
+
+to be the first thing that shows
+
+## 2026-11-24 23:07Z
+
+<!-- from: note-button -->
+
+"TL;DR Yes, let's discuss it. The conflicts come from one cause: nearly every ticket edits the same three big files, so each merge breaks the PRs still open. The fix run from this morning works (kit#825, kit#865 and kit#881 have merged since), but at about one merge an hour.
+
+Your call (if you don't reply, I do the default on 11-26)
+
+Split the hot files by area. kit-ui.beh becomes one file per area (UI, ORCH, USERS…), with its tests.json split the same way, and Pipeline.cs/PipelineTests.cs become one file per stage. Two tickets in different areas then stop touching the same lines. Default: I do this as one mechanical PR to dev, after kit#832 lands, since kit#832 moves the spec.
+Don't build two tickets on the same area at once. Kit would hold a ticket back while another open PR touches the same area. Default: I write this into the spec as a proposal and don't build it until you say yes."
+
+I do not like this kit structure, i believe that the behaviours should be defined in .kit/ under features/ maybe and we should have a folder hierarchy which defines the features which children best align with, children can still tag other features as their parent as well - we should have some health check to ensure that kits and readme mds do in fact tag their parent, then under the feature folders there are either further feature folders and/or {name}.kit files which define the specs. The feature folders can also have readmes, the readmes for features describe the features - these dont need .kit (previously .beh) files right?
+
+Breaking everything up will reduce clashes, i guess we can have readme clashes but hopefully the top level features will change less. We should document that the readmes are not meant to index the folders but should be explanations of their concept. They should change if their concept changes tho i guess. Hopefully we should run into less merge conflicts this way.
+
+Whilst we are at it we need to ditch the distinction between kit and kit-ui there is only one project per repo this project is kit!
+
+Lets update kit first and then migrate the other projects.
+
+
+This is about the file structure not the view structure
+
+## 2026-11-24 23:08Z
+
+<!-- from: note-button -->
+
+kit is able to perform a dev -> main release (this can be toggled in the projects settings and is default off) lets switch this on for kit though
+
+## 2026-11-24 23:20Z
+
+<!-- from: note-button -->
+
+I have a vision when kit is organised by project where it can show a visual on the project home page of what is running in the pipeline atm, just a simple cluster dots coloured by stage in the stages across some timeline stile diagram showing what work is actively being worked on and in what stage
+
+## 2026-11-25 19:16Z
+
+<!-- from: note-button -->
+
+Please take inspiration from GitHub and restructure this site to closer match this navigation wise, nav bar, project tabs etc
+
+## 2026-11-28 09:36Z
+
+<!-- from: note-button -->
+
+Kit tab when u scroll but the movement is not exactly horizontal the items move out of the tab area. They should be locked vertically
+
+## 2026-11-28 09:38Z
+
+<!-- from: note-button -->
+
+Kit the top level buttons can be inline with the kit title atm they take up quite a lot of space. We can take inspiration from
+GitHub again and reduce the buttons available to just the inbox and a menu button which shows all the options or maybe a burger and hide the board and settings in there
+
+## 2026-11-28 09:40Z
+
+<!-- from: note-button -->
+
+Do we need principles visible in the ui? I am not sure it’s adding anything.
+
+## 2026-11-28 09:41Z
+
+<!-- from: note-button -->
+
+Can we fold the features, questions, notes etc tabs into the same tab bar as overview, chat, inbox, board etc
+
+## 2026-11-28 09:42Z
+
+<!-- from: note-button -->
+
+Can we think about the content which is shown in overview. I feel like top level features is actually good and then maybe an overview of what the project actually is.
+
+In the same way that GitHub shows files and then the readme.
+
+## 2026-11-28 09:45Z
+
+<!-- from: note-button -->
+
+I left a note before about features in the overview, can we take inspo from GitHub again and show some of them and then show a view all features button
+
+## 2026-11-28 09:48Z
+
+<!-- from: note-button -->
+
+An epic should show work left. This can be plan x features if they haven’t been planted yet. This can be reviewing assumed behaviour or spec. This can be defining definition of done, this will help it figure out what is left to do. This can be planning user experience. Or for new features this can be defining requirements. You get the idea
+
+## 2026-11-28 09:50Z
+
+<!-- from: note-button -->
+
+When definition of done is defined if some features seem out of scope of the epic kit can create a new epic to move these backlog items to
+
+## 2026-11-28 09:52Z
+
+<!-- from: note-button -->
+
+All kit projects need to be migrated to ticket boards and behaviour boards need to be retired. This includes writing tickets that will represent the status of all the remaining open tickets
+
+## 2026-12-01 23:04Z
+
+<!-- from: note-button -->
+
+Let’s streamline the ui the top nav bar doesn’t need to have global epics and tickets necessarily. Maybe instead we can do what GitHub does and have a button for the inbox and a button which opens a menu. Then the menu shows all Epics, All Tickets, Projects, Settings. Maybe the experience is different on bigger screens
+
+Streamline it. Also those two buttons can be inline with the menu.
+
+Then when in a project view the tabs can be inline with the project name, maybe we could even use a menu or a burger to make this better ux in mobile.
+
+## 2026-12-01 23:05Z
+
+<!-- from: note-button -->
+
+Notifications is a feature for me this should be visible in the new top level menu (but not for other users)
+
+## 2026-12-01 23:06Z
+
+<!-- from: note-button -->
+
+The pipelines view needs to be streamlined currently it is just so much text. Not process able at all would be good to see some graphic maybe each stage as bubble or something a ball idk with this size or colour changing by pressure idk just an idea. Not clear at all what is going on atm
+
+## 2026-12-01 23:07Z
+
+<!-- from: note-button -->
+
+Kit when you click project currently there are massive cards not easy to find the project that you want to get to maybe we could refine this ux
+
+## 2026-12-01 23:08Z
+
+<!-- from: note-button -->
+
+There should be a tab in the projects view which lets you view that projects tixkets
+
+## 2026-12-01 23:11Z
+
+<!-- from: note-button -->
+
+I almost feel like once a ticket has been implemented a design ticket should be added to the backlog.
+
+I am thinking, we could have it configurable in each projects settings. Maybe also when you create the settings it is an immediate option how would you like to develop your app rapid development - prioritise function or idk designed features design first. With the former we create a ticket for discussing design after implementing the feature and add that to the backlog. Then for the latter design is part of the pipeline. This is about getting the functionality there va refining the user experience
+
+## 2026-12-02 08:01Z
+
+<!-- from: note-button -->
+
+Kit pipeline triage can add a ticket to the backlog marked as depends on another ticket or other tickets. This means it won’t get picked up immediately, only when the rest of the code base is ready

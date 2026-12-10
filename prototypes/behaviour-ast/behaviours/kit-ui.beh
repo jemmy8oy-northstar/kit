@@ -1983,7 +1983,7 @@ behaviour BEH-SETTINGS-7 "He can wake the agent from Settings at its next look"
 
 feature FEAT-KIT-DEBT "Kit's backend carries less code: interfaces only at its boundaries"
   in EPIC-KIT-USERS
-  stage logic
+  stage development
 
 behaviour BEH-DEBT-1 "Kit's backend has interfaces only at its boundaries, and its tests run through the host against a test database"
   in FEAT-KIT-DEBT
@@ -1991,7 +1991,7 @@ behaviour BEH-DEBT-1 "Kit's backend has interfaces only at its boundaries, and i
   review approved
   priority 4
   pending
-  paused until 2026-11-25
+  paused until 2026-12-24
   actor engineer
   when opens page:KitProjects
   then sees region:KitMain
@@ -2001,6 +2001,20 @@ behaviour BEH-DEBT-1 "Kit's backend has interfaces only at its boundaries, and i
   contract my assumption, the migration plan: three PRs, data-model interfaces first, then internal services, keeping the boundaries; tests that mocked a deleted interface move to the in-memory host
   contract his answer (kit#671, 2026-11-11 22:32Z): "Deleting all our interface create a backlog item and we can action this when we have addressed the cost issues". So the deletion is approved, and it waits on the cost work
   contract my assumption: it starts only once the cost work (FEAT-AGENT-PIPELINE) frees capacity, as he said; it is paused, and on 2026-11-25 I check whether the cost work has landed and either start it or pause it again
+  contract my assumption (2026-12-10, a check owed since 2026-11-25): the cost work has not landed in the sense he meant. Bot spend fell (about $192 a week, down from $484), but what a merged Kit ticket costs is still unmeasured (kit#751), so nothing shows capacity was freed. Paused again to 2026-12-24; it starts when kit#751 gives a cost per ticket, or that day I check again
+
+behaviour BEH-DEBT-2 "No hand-written backend file grows past 1,500 lines, and the ones already past it only shrink"
+  in FEAT-KIT-DEBT
+  source defined claude-code-bot#35
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract my assumption (Northstar Review 2026-12-10): Pipeline.cs went from 2,247 to 2,912 lines in 14 days and PipelineTests.cs from 4,978 to 5,994, while the split waited on the spec move. The size rule does not depend on where the spec lives, so it does not wait for it
+  contract my assumption: the backend test suite (SourceSizeTests) fails a non-generated .cs file over 1,500 lines, unless the file is on a list of files already over that size. Each listed file records its line count, and the test fails if the file grows past it. A test, not kit check, because kit check reads a project's spec and this is a rule about Kit's own code. So the rule lands today without a big refactor, and Kit's agents, who write these files most, meet it on their next run
+  contract my assumption: when a listed file shrinks, its recorded count goes down in the same PR, and a file under 1,500 lines comes off the list
+  contract my assumption: splitting Pipeline.cs is not a separate slice. The ratchet makes the split due the next time the file needs to grow: the run that needs room splits it by stage into partial-class files first, with no behaviour change. Kit's own run of this card (kit#1027, superseded) had already split it that way, a pure move, so that split was kept and Pipeline.cs left the list on 2026-12-10
 
 feature FEAT-USER-PROCESS "One shared dev process, with memory per user"
   in EPIC-KIT-USERS
