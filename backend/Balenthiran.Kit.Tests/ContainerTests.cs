@@ -444,6 +444,36 @@ public class ContainerTests
         }
     }
 
+    /// <summary>
+    /// BEH-ORCH-7: the CLI container (the runner container, where pool.sh or the C# pool starts kit-run) is given no
+    /// pool credential. The pool token is a secret in the claimer container alone, which is the only one that claims.
+    /// Read from the chart on disk, so a change that moves the secret into the runner fails here, before a deploy.
+    /// </summary>
+    [Fact]
+    public void BEH_ORCH_7_The_CLI_container_cannot_read_the_pool_token()
+    {
+        var chart = Path.Combine(RepoLayout.Root, "helm", "templates", "runner.yaml");
+        Assert.True(File.Exists(chart), $"could not look: no runner chart at {chart}");
+        var text = File.ReadAllText(chart);
+
+        // Each container of the runner pod starts on its own `- name:` line at this indent.
+        var containers = Regex.Split(text, @"(?m)^(?=        - name: )")
+            .Where(c => c.StartsWith("        - name: ", StringComparison.Ordinal)).ToList();
+        var runner = containers.SingleOrDefault(c => c.StartsWith("        - name: runner\n", StringComparison.Ordinal));
+        var claimer = containers.SingleOrDefault(c => c.StartsWith("        - name: claimer\n", StringComparison.Ordinal));
+        Assert.True(runner is not null && claimer is not null,
+            "could not look: the runner pod no longer has a `runner` and a `claimer` container");
+
+        Assert.DoesNotContain("KIT_RUNNER_POOL_TOKEN", runner);
+        Assert.DoesNotContain("kit-runner-pool", runner);
+        Assert.DoesNotContain("envFrom", runner);
+        Assert.Contains("name: KIT_RUNNER_POOL_TOKEN", claimer);
+        Assert.Contains("name: kit-runner-pool", claimer);
+
+        // The pool secret is referenced once in the whole pod, so no volume or other container can hand it over.
+        Assert.Equal(1, Regex.Matches(text, "name: kit-runner-pool").Count);
+    }
+
     private static GitStore.Call Git(params string[] args) => GitStore.Git(args, RepoLayout.Root);
 
     /// <summary>A real remote, a real clone, and one committed corpus file inside it.</summary>
