@@ -54,6 +54,7 @@ behaviour BEH-USERS-12 "Each project's spec lives in a hidden .kit/ directory in
   pending
   paused
   contract my assumption (2026-12-10, after his kit#919 merge): Kit's own spec has moved into .kit/ (scripts/feature-tree-move.mjs, claude-code-bot#151 slice 3). What is left is the other corpora still in prototypes/behaviour-ast/behaviours (ideas, macro-metrics, the trials), slice 5, which the bot does one repo per pull request; the card is paused so the pipeline does not build it alongside
+  contract left: the corpora still in prototypes/behaviour-ast/behaviours (ideas, macro-metrics, james-habits-app, the trials and the longlist) move to their own .kit/, one repo per pull request (feature-tree slice 5)
   actor engineer
   when opens page:KitProjects
   then sees region:KitMain
