@@ -111,6 +111,10 @@
 - Approve and Skip take the item off the block (BEH-CHAT-3), so the approved item's new column is not shown there. Undo brings it back with its earlier label.
 - The UI lives at `prototypes/behaviour-ast/ui/`, not `ui/`. Its job: `npm ci && npm run lint && npm run build && npm test`.
 
+## Project header and tickets tab (BEH-NAV-6/7/8, bundle project-tabs-and-projects-list)
+- `ProjectNav` renders the name and the tabs as `.project-head`; the project page passes `heading` so the name is its h1. On a phone (`matchMedia('(max-width: 40rem)')`) the tabs become one "Project menu" button. jsdom has no matchMedia, so tests stub it.
+- The project's Tickets tab is `/projects/:app/tickets` with `<Tickets apps={[app]} tab />`. `tab` makes its headings h4; the board's Tickets section keeps h2/h3 because `Board.test.tsx` counts them.
+- The projects list gets each project's goal from `filesOf` + `goalOf` per row (one read per project), so a row that cannot be read shows no goal instead of failing the list.
 ## Top bar menu (BEH-NAV-4/5, bundle top-bar-inbox-and-menu)
 - The top bar is the Inbox and a Menu button (`ui/src/components/TopMenu.tsx`). The list is `ul[aria-label="Global pages"]` and exists only while open, so a test that reads Epics, All Tickets, Projects, Settings, Chat or Notifications must click Menu first. `openMenu()` helpers sit at the foot of App.test.tsx, FeatureGate.test.tsx and Board.test.tsx.
 - `layout.test.ts` reads the first `.top-menu {` rule in index.css, so the dropdown rule must stay before the phone override, which is its own `@media (max-width: 40rem)` block after it.
@@ -121,3 +125,18 @@
 
 ## C# child processes and the invariant flag
 - `test-suite.sh` sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` on an ICU-less host, but the C# Claimer and Pool tests start their children with a cleared environment. The flag must be on their whitelist (`ClaimerSidecarTests.StartClaimer`, `RunnerScriptTests.PoolCommand`), or 42 csharp cases abort with "Couldn't find a valid ICU package". Each whitelist passes a variable only when it is set, so ICU hosts are unaffected.
+
+## Integrations page and the secrets seam (BEH-PROJCONF-1, bundle beh-projconf-1)
+- `ISecretStore` (Abstractions/Services) is write-only: it has `Write` and `List`, and no read. The default is `UnconfiguredSecretStore`, which refuses both with 503 `no-vault`, so no value is ever kept in memory by accident. No OCI Vault adapter is written; it needs his vault and access rules (BEH-USERS-5).
+- Runner and claimer tests (`RunnerScriptTests`, `ClaimerSidecarTests`) start a child `dotnet` with a scrubbed environment (only HOME, DOTNET_ROOT, PATH and the invariant flag). `LD_LIBRARY_PATH` never reaches them, so in this sandbox they fail with "Couldn't find a valid ICU package" unless `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` is set. With that flag all 151 pass. Do not chase this as a code failure.
+- `kit/work/*` branches are cut from `dev`, not `main`. `origin/main` has about 88 commits `dev` lacks and `dev` about 65 `main` lacks, so `git rebase origin/main` replays dozens of commits and conflicts. Build on the branch as it is, and say so if a bundle asks for a rebase.
+- Stage-0 `check kit-ui` fails on a card that is mapped in `kit-ui.tests.json` but still has a `pending` line. Delete the `pending` line when the card is built.
+
+## User-database migrations (BEH-PROJCONF-2, bundle beh-projconf-2)
+- The repo has no migration request, no database target and no preprod/production setting. `TicketMigration` migrates Kit's own tickets, not a user's database. So "a migration aimed at production is refused" and "one aimed at preprod runs" have no code to test. Build them only once a user-database migration runner exists.
+- The integrations page has no migration control. Its guard test (`BEH-PROJCONF-2: ... no way to turn on production migrations`) is in `Integrations.test.tsx`. BEH-PROJCONF-2 stays `pending` and unmapped in `kit-ui.tests.json` because two of its three tests are not built.
+- Backend in this sandbox: `dotnet test` gives 2526/2528 with `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`. The 2 failures are the ICU-ordering tests in `ReportConformanceTests`. Without the flag, 42 `ClaimerSidecarTests`/child-process cases fail because the scrubbed child env has no `LD_LIBRARY_PATH`.
+
+## Spec structure and the .kit extension (BEH-SPACE-4, bundle beh-space-4)
+- BEH-SPACE-4 is a design job parked on his answer (`needs-context`, "I build nothing" until he says). Its bundle's test plan renames every `.beh` to `.kit`, which is a build. Do not build the rename until he answers.
+- The bundle says BEH-USERS-12 lands first, but it is not finished: holiday-planning's spec is already in its own repo's `.kit/` (2026-11-13), and Kit's own move waits on kit#919. Re-check BEH-USERS-12's state before sequencing any rename.

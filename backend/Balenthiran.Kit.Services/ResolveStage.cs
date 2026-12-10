@@ -32,7 +32,12 @@ public static class ResolveStage
             .Append(baseBranch).Append("'s first. If both sides gave a new behaviour the same id, keep ").Append(baseBranch)
             .Append("'s id and give the branch's behaviour the next free one, changing it everywhere the branch used it (tests, .tests.json, bundle). If both sides changed the same existing line of a behaviour differently, do not pick one: push nothing and say the run failed, naming that behaviour.\n");
         sb.Append("- A .tests.json map: keep every key from both sides, and make sure the file still parses as JSON (no doubled or missing commas).\n");
-        sb.Append("- Code and tests: keep both sides' changes working together; the test suite decides.\n\n");
+        sb.Append("- Code and tests: keep both sides' changes working together; the test suite decides.\n");
+        // kit#1005: the branch built a card that the base had meanwhile built another way, and the run kept both by sending
+        // two flags "so either reading is honoured". Two implementations of one behaviour are a duplicate, not a merge.
+        sb.Append("- If ").Append(baseBranch).Append(" has already built what the branch builds (the same behaviour, done another way), do not keep both versions or add code to honour both. ")
+            .Append("Push nothing and say the run failed, naming the behaviour and what on ")
+            .Append(baseBranch).Append(" already does it.\n\n");
         sb.Append("Do not open a pull request, do not touch any other branch, and never force-push. If you cannot resolve a conflict so that the tests pass, push nothing and say the run failed.\n\n");
         var path = TriageStage.BundlePath(bundle.Slug);
         var rendered = bundle.Render();

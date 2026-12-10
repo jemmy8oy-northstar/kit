@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import Chat from './Chat'
 import { named, splitIds, toMessages, type Line } from '../chat'
-import type { Behaviour } from '../api/types'
+import type { AgentRun, Behaviour } from '../api/types'
 import { columnOf, COLUMN_TITLE } from '../board'
 
 function beh(id: string, over: Partial<Behaviour> = {}): Behaviour {
@@ -41,6 +41,8 @@ let notesNow: { at: string; kind: string; behaviour: string | null; resolves: nu
 let posts: [string, { behaviour?: string; messages?: { from: string; text: string }[]; text?: string; from?: string }][] = []
 // A POST to a path this matches is refused 403, as a write the server will not make.
 let refuse: RegExp | null = null
+// What GET /api/runs answers (BEH-CHATV2-2); null is refused, as for a session that may not read runs.
+let runsNow: Partial<AgentRun>[] | null = []
 
 function mockApi(
   triage: unknown = { configured: true, model: 'claude-haiku-5-5', remaining: 9 },
@@ -52,6 +54,7 @@ function mockApi(
   posts = []
   refuse = null
   notesNow = []
+  runsNow = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init?: { method?: string; body?: string }) => {
@@ -66,6 +69,7 @@ function mockApi(
         return { ...ok, json: async () => ({ ok: true }) }
       }
       if (path.endsWith('/api/triage')) return { ...ok, json: async () => triage }
+      if (path.endsWith('/api/runs')) return runsNow === null ? { ok: false, status: 403, statusText: 'Forbidden', json: async () => ({}) } : { ...ok, json: async () => ({ capUsd: 1, runs: runsNow }) }
       const rest = decodeURIComponent(path.split('/api/projects/')[1] ?? '')
       if (path.endsWith('/api/session')) return { ...ok, json: async () => ({ required: false, signedIn: true }) }
       if (rest.endsWith('/history')) return { ...ok, json: async () => ({ history: 'none', reason: 'no git', completed: [], added: [] }) }
@@ -76,10 +80,10 @@ function mockApi(
   )
 }
 
-async function open() {
+async function open(v2 = false) {
   render(
     <MemoryRouter>
-      <Chat />
+      <Chat v2={v2} />
     </MemoryRouter>,
   )
   await screen.findByTestId('chat')
@@ -209,6 +213,52 @@ describe('BEH-CHAT-1: a Chat page talks about one project at a time', () => {
     expect(sent[0].from).toBe('user')
     expect(sent.at(-1)).toEqual({ from: 'user', text: 'last' })
     expect(Math.max(...sent.map((m) => m.text.length))).toBe(4000)
+  })
+
+  it('BEH-CHATV2-6: a long v2 chat folds what no longer fits into one turn of his, carrying its agenda and its notes', () => {
+    const undone = { from: 'kit' as const, text: 'x', tell: '[Kit saved a note: taken back]', undone: true }
+    const lines: Line[] = [
+      { from: 'kit', text: 'I have one question for you.', tell: '[Kit opened Chat v2 on alpha for him with this message, from its agenda: A-ASK]', opens: true },
+      { from: 'user', text: 'hi', sent: 'hi', app: 'alpha', item: null },
+      { from: 'agent', text: 'hello', app: 'alpha', item: null },
+      { from: 'kit', text: 'x', tell: '[Kit saved a note: dots for runs]' },
+      undone,
+      { from: 'kit', text: 'x', tell: '[Kit asked the coding agent: what do others charge?]' },
+      { from: 'kit', text: 'x', tell: '[He approved A-ASK]' },
+    ]
+    for (let i = 0; i < 30; i++)
+      lines.push({ from: 'user', text: `q${i}`, sent: `q${i}`, app: 'alpha', item: null }, { from: 'agent', text: `a${i}`, app: 'alpha', item: null })
+    lines.push({ from: 'user', text: 'last', sent: 'last', app: 'alpha', item: null })
+
+    const sent = toMessages(lines, true)
+    expect(sent).toHaveLength(39)
+    expect(sent.map((m) => m.from)).toEqual(sent.map((_, i) => (i % 2 ? 'agent' : 'user')))
+    expect(sent.at(-1)).toEqual({ from: 'user', text: 'last' })
+    const fold = sent[0].text
+    expect(fold).toMatch(/^\[25 earlier turns of this chat are folded away/)
+    expect(fold).toMatch(/The agenda the chat opened on:\n\[Kit opened Chat v2 on alpha for him with this message, from its agenda: A-ASK\]/)
+    expect(fold).toMatch(/\[Kit saved a note: dots for runs\]/)
+    expect(fold).toMatch(/\[Kit asked the coding agent: what do others charge\?\]/)
+    expect(fold).not.toMatch(/taken back|He approved/)
+    expect(fold.length).toBeLessThanOrEqual(4000)
+
+    // Short, or not v2: nothing is folded, and v1 keeps its plain window.
+    expect(toMessages(lines.slice(0, 9), true)[0]).toEqual({ from: 'user', text: 'hi' })
+    expect(toMessages(lines)[0]).toEqual({ from: 'user', text: 'q11' })
+  })
+
+  it('BEH-CHATV2-6: a fold that cannot hold every note keeps the newest, within the server\'s limit', () => {
+    const lines: Line[] = []
+    for (let i = 0; i < 60; i++) {
+      lines.push({ from: 'kit', text: 'x', tell: `[Kit saved a note: n${i} ${'y'.repeat(100)}]` })
+      lines.push({ from: 'user', text: `q${i}`, sent: `q${i}`, app: 'alpha', item: null }, { from: 'agent', text: `a${i}`, app: 'alpha', item: null })
+    }
+    lines.push({ from: 'user', text: 'last', sent: 'last', app: 'alpha', item: null })
+    const fold = toMessages(lines, true)[0].text
+    expect(fold.length).toBeLessThanOrEqual(4000)
+    expect(fold).toMatch(/n59 /)
+    expect(fold).not.toMatch(/n0 /)
+    expect(fold).toMatch(/Saved and started in this chat so far:/)
   })
 
   it('the project cannot change while a reply is awaited', async () => {
@@ -1102,5 +1152,196 @@ describe('BEH-CHAT-19: the chat shows the state of the item it is showing him', 
     expect(label.textContent).toBe('Review requested')
     expect(label.closest('[aria-hidden="true"]')).toBeNull()
     expect(label.closest('.sr-only')).toBeNull()
+  })
+})
+
+describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s agenda', () => {
+  afterEach(() => localStorage.clear())
+  const run = (over: Partial<AgentRun>): Partial<AgentRun> => ({ project: 'alpha', status: 'succeeded', started: '2026-12-07T10:00:00Z', ended: '2026-12-07T10:05:00Z', workItem: 'w1', stage: 'build', ...over })
+
+  // His kit#1003 notes (2026-12-08): the first message is Kit's, preloaded; 19:35Z: no count, little text, and
+  // asking whether to get into it, talk things through, or talk about what he has in mind.
+  const OPENS = /Shall we run through a few quick ones, talk some through, or is there something you want to get into\?$/
+  const choice = (name: string) => within(screen.getByRole('group', { name: 'Choices' })).getByRole('button', { name })
+
+  it('opens on Kit\'s own short line with no model call and no count, offering how to take what is waiting', async () => {
+    mockApi()
+    runsNow = [run({ workItem: 'chat-agenda' }), run({ project: 'beta', workItem: 'not-here' })]
+    await open(true)
+    expect(screen.getByRole('heading', { name: 'Chat v2' })).toBeTruthy()
+    const line = await kitLine(/^Since we last talked I've been working on chat-agenda\. Shall we/)
+    expect(line.textContent).not.toMatch(/not-here|\d|A-ASK/)
+    expect(within(line.closest('li')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Run through quick ones', 'Talk some through', 'Something else'])
+    // Nothing is in hand until he picks.
+    expect(screen.queryByTestId('chat-in-hand')).toBeNull()
+    expect(screen.getByTestId('chat-modes')).toBeTruthy()
+    expect(order()).toEqual(['kit'])
+    expect(chats()).toEqual([])
+    expect(JSON.parse(localStorage.getItem('kit.chatV2Seen')!).alpha).toMatch(/^\d{4}-/)
+  })
+
+  it('tells the agent the opening line and the agenda with his first message, which is about no item until he picks one', async () => {
+    mockApi()
+    runsNow = [run({ workItem: 'chat-agenda' })]
+    await open(true)
+    await kitLine(OPENS)
+    await say('how is the build going?', 'reply 1')
+    const [path, body] = chats()[0]
+    expect(path).toBe('/api/projects/alpha/chat')
+    expect(body.behaviour).toBeUndefined()
+    const sent = body.messages!
+    expect(sent).toHaveLength(1)
+    expect(sent[0].text).toMatch(/^\[Now talking about alpha\] \[Kit opened Chat v2 on alpha for him with this message, from its agenda/)
+    expect(sent[0].text).toMatch(/- chat-agenda: build succeeded/)
+    expect(sent[0].text).toMatch(/Waiting on him \(2 items\):\n- A-ASK “title of A-ASK”/)
+    expect(sent[0].text).toMatch(/how is the build going\?$/)
+  })
+
+  it('opens on what is waiting alone when runs cannot be read', async () => {
+    mockApi()
+    runsNow = null
+    await open(true)
+    const line = await kitLine(OPENS)
+    expect(line.textContent).not.toMatch(/working on/)
+  })
+
+  it('"Something else" asks what is on his mind and puts no item in hand', async () => {
+    mockApi()
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Something else'))
+    await kitLine(/^Go ahead, what's on your mind\?$/)
+    expect(screen.queryByTestId('chat-in-hand')).toBeNull()
+    expect(chats()).toEqual([])
+  })
+
+  // His 19:35Z note: "run through quick easy to address items", "just the direct question", and the answers as options.
+  it('a quick run-through asks each quick item in its own words alone, with its answers to tap', async () => {
+    mockApi()
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    const ask = await kitLine(/^Which colour\?$/)
+    expect(within(ask.closest('li')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Approve', 'Skip for now', 'Talk it through'])
+    expect(order().filter((f) => f === 'item')).toHaveLength(0)
+    expect(inHandId()).toBe('A-ASK')
+    // A second tap while the first write is on its way writes nothing more.
+    const approve = choice('Approve')
+    fireEvent.click(approve)
+    fireEvent.click(approve)
+    // A-NEEDS needs his words, so it is not a quick one: Kit offers to talk it through.
+    await kitLine(/^Approved “title of A-ASK”\. That's the quick ones done\. The rest need a word from you\.$/)
+    expect(posts.filter(([p, b]) => p.endsWith('/behaviours/A-ASK/review') && (b as { state?: string }).state === 'approved')).toHaveLength(1)
+    // Only the newest line's choices are live: the handled item's Approve is gone.
+    expect(screen.getAllByRole('group', { name: 'Choices' })).toHaveLength(1)
+    expect(choice('Talk some through')).toBeTruthy()
+    // And talking through stays one tap away at the foot, even after he types.
+    expect(within(screen.getByTestId('chat-modes')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Talk some through'])
+    expect(chats()).toEqual([])
+  })
+
+  it('a talk-through that fails is not retried by itself, and Kit offers to try again', async () => {
+    mockApi(undefined, () => ({ ok: false, status: 429, body: { error: 'limit' } }))
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Talk some through'))
+    await kitLine(/^I could not reach the agent to talk that one through\.$/)
+    expect(chats()).toHaveLength(1)
+    expect(choice('Try again')).toBeTruthy()
+    expect(screen.queryByText(/He wants to talk this item through/)).toBeNull()
+  })
+
+  it('talking through puts the item to the agent, whose reply offers its suggested answers', async () => {
+    mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: 'Which key should it use?', remaining: 8, options: ['The live key', 'A test key'] } }))
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Talk some through'))
+    await screen.findByText('Which key should it use?')
+    const [, body] = chats()[0]
+    // The item needing context comes first, and his turn is Kit's, not shown as his words.
+    expect(body.behaviour).toBe('A-NEEDS')
+    expect(body.messages!.at(-1)!.text).toMatch(/\[In view now: A-NEEDS .*\] \[He wants to talk this item through\..*offer_options\.\]$/)
+    expect(screen.queryByText(/He wants to talk this item through/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'The live key' })).toBeTruthy()
+    expect(chats()).toHaveLength(1)
+  })
+
+  it('with nothing on the agenda, says so in Kit\'s own line and spends nothing', async () => {
+    mockApi(undefined, undefined, { beta: [beh('B-DONE')] })
+    await open(true)
+    await kitLine(/Nothing new on beta since we last talked/)
+    expect(chats()).toEqual([])
+  })
+
+  // His kit#1003 13:40Z note: "After 1 item kit is just showing me rather than guiding me again".
+  it('moving off an item, Kit brings the next one up in its own words, not as a card', async () => {
+    mockApi(undefined, undefined, { alpha: [beh('A-1', { review: { state: 'requested', note: 'First?' } }), beh('A-2', { review: { state: 'requested', note: 'Second?' } })], beta: [beh('B-DONE')] })
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    await kitLine(/^First\?$/)
+    fireEvent.click(choice('Skip for now'))
+    await kitLine(/^Second\?$/)
+    expect(order().filter((f) => f === 'item')).toHaveLength(0)
+    expect(order().at(-1)).toBe('kit')
+  })
+
+  it('the card still shows when he asks to see the item again', async () => {
+    mockApi()
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    await kitLine(/^Which colour\?$/)
+    fireEvent.click(screen.getByRole('button', { name: 'Show again' }))
+    await waitFor(() => expect(order().at(-1)).toBe('item'))
+    expect(order().filter((f) => f === 'item')).toHaveLength(1)
+  })
+
+  it('BEH-CHATV2-5: every v2 turn asks for auto-notes, a note it saves shows with an Undo, and there is no "Ask Kit to note this chat"', async () => {
+    let n = 0
+    mockApi(undefined, () => ({ ok: true, status: 200, body: ++n === 1 ? { reply: 'reply 1', remaining: 8 } : { reply: 'Saved that.', remaining: 7, action: { kind: 'note', text: 'Runs show as coloured dots.' } } }))
+    runsNow = []
+    await open(true)
+    await say('hello', 'reply 1')
+    expect(screen.queryByRole('button', { name: 'Ask Kit to note this chat' })).toBeNull()
+    await say('agreed, dots it is', 'Saved that.')
+    expect(chats().map(([, b]) => (b as { v2?: boolean }).v2)).toEqual([true, true])
+    const kit = await screen.findByText('Saved as a note on alpha: “Runs show as coloured dots.”')
+    expect(within(kit.closest('li')!).getByRole('button', { name: 'Undo' })).toBeTruthy()
+  })
+
+  it('BEH-CHATV2-4: a note answered in the background since he last talked opens the chat, with nothing else new', async () => {
+    mockApi(undefined, undefined, { beta: [beh('B-DONE')] })
+    notesNow = [{ at: '2026-12-06 10:00Z', kind: 'note', behaviour: null, resolves: null, text: 'Question for the coding agent: what do others charge?', from: 'chat', thread: [{ kind: 'answer', at: '2026-12-07 09:00Z', text: 'About £5.' }] }]
+    await open(true)
+    await kitLine(/^Some background work came back too\. Nothing is waiting on you\. What's on your mind\?$/)
+    expect(chats()).toEqual([])
+  })
+
+  it('BEH-CHATV2-6: a v2 chat that outgrows the window sends its folded turn first, with the line it opened on', async () => {
+    mockApi()
+    runsNow = []
+    await open(true)
+    await kitLine(OPENS)
+    for (let i = 1; i <= 21; i++) await say(`m${i}`, `reply ${i}`)
+    const sent = chats().at(-1)![1].messages!
+    expect(sent).toHaveLength(39)
+    expect(sent[0].text).toMatch(/^\[3 earlier turns of this chat are folded away/)
+    expect(sent[0].text).toMatch(/Kit opened Chat v2 on alpha/)
+  }, 20000)
+
+  it('BEH-CHATV2-5: the Chat itself never asks for auto-notes', async () => {
+    mockApi()
+    await open()
+    await say('hello', 'reply 1')
+    expect(chats()[0][1]).not.toHaveProperty('v2')
+  })
+
+  it('the Chat itself still sends nothing on open', async () => {
+    mockApi()
+    runsNow = [run({})]
+    await open()
+    await screen.findByTestId('chat')
+    expect(chats()).toEqual([])
   })
 })

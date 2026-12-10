@@ -144,6 +144,19 @@ describe('what a refusal does to the caller', () => {
     await expect(addStep('gamma', 'BEH-G', 'then sees region:Main')).rejects.toThrow(/dotnet run --project backend\/Balenthiran\.Kit\.WebApi/)
     await expect(addStep('gamma', 'BEH-G', 'then sees region:Main')).rejects.toBeInstanceOf(ApiError)
   })
+
+  // His kit#1003 screenshot (2026-12-08): a deployed Kit showed him how to start the server from a repo root.
+  it('in a deployed build, says to try again rather than how to start a local server', async () => {
+    vi.stubEnv('DEV', false)
+    try {
+      vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed') }))
+      const failed = addStep('gamma', 'BEH-G', 'then sees region:Main')
+      await expect(failed).rejects.toThrow('Could not reach Kit at /api/projects/gamma/behaviours/BEH-G/steps. Check your connection and try again.')
+      await expect(fetchProject('gamma')).rejects.toThrow(/^Could not reach Kit at \/api\/projects\/gamma\. Check your connection and try again\.$/)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })
 
 describe('the path Kit is served under (kit#49, rule 8)', () => {
