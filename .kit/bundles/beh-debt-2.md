@@ -13,6 +13,17 @@ Kit made this bundle from the next card toward the goal EPIC-KIT-USERS BEH-DEBT-
 - my assumption: kit check fails a non-generated .cs file over 1,500 lines, unless the file is on a list of files already over that size. Each listed file records its line count, and the check fails if the file grows past it. So the rule lands today without a big refactor, and Kit's agents, who write these files most, meet it on their next run
 - my assumption: when a listed file shrinks, its recorded count goes down in the same PR, and a file under 1,500 lines comes off the list
 - my assumption, first slice after the check: Pipeline.cs is split by stage (triage, design, implement, review, merge) into partial-class files, with no behaviour change and the tests unchanged
+Built:
+- BEH_DEBT_2_a_new_hand_written_cs_file_over_1500_lines_fails_the_gate
+- BEH_DEBT_2_a_hand_written_cs_file_of_exactly_1500_lines_passes
+- BEH_DEBT_2_a_generated_cs_file_over_1500_lines_is_ignored
+- BEH_DEBT_2_a_listed_cs_file_at_its_recorded_count_passes
+- BEH_DEBT_2_a_listed_cs_file_grown_past_its_recorded_count_fails_the_gate
+- BEH_DEBT_2_a_listed_cs_file_shrunk_below_its_recorded_count_fails_until_the_count_is_lowered
+- BEH_DEBT_2_a_listed_cs_file_now_under_1500_lines_fails_until_it_leaves_the_list
+- BEH_DEBT_2_the_size_check_reads_the_recorded_count_from_the_list_and_names_the_file_and_both_counts
+- BEH_DEBT_2_the_pipeline_stages_each_live_in_their_own_partial_file_with_the_tests_unchanged
+The whole suite (dotnet test backend/Balenthiran.Kit.slnx, Release) ran 2557 tests: 2555 passed with DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1; 2 failed under it, ReportConformanceTests.Globalization_is_ICU_so_locale_order_is_reachable and ReportConformanceTests.Report_reproduces_Node_on_the_branches_the_goldens_miss, and both pass when run again without the flag (ICU is needed for them, and the flag is what the sandbox needs so its child processes start).
 
 Test plan:
 - BEH-DEBT-2: kit check fails a new non-generated .cs file over 1,500 lines that is not on the list

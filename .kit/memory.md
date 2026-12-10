@@ -140,3 +140,11 @@
 ## Spec structure and the .kit extension (BEH-SPACE-4, bundle beh-space-4)
 - BEH-SPACE-4 is a design job parked on his answer (`needs-context`, "I build nothing" until he says). Its bundle's test plan renames every `.beh` to `.kit`, which is a build. Do not build the rename until he answers.
 - The bundle says BEH-USERS-12 lands first, but it is not finished: holiday-planning's spec is already in its own repo's `.kit/` (2026-11-13), and Kit's own move waits on kit#919. Re-check BEH-USERS-12's state before sequencing any rename.
+
+## Hand-written .cs size ceiling (BEH-DEBT-2, claude-code-bot#35)
+- `kit check` fails a non-generated `.cs` file over 1,500 lines unless `.kit/size-ceilings.json` lists it at its line count (`SizeCeiling.cs`, read in `KitCheck.ReadSizeCeilings`). A listed file may not grow past its count, must lower the count in the same change when it shrinks, and comes off the list at 1,500 or under.
+- Still listed (2026-12-10): `PipelineTests.cs` 5994, `KitRouter.cs` 1865, `RunnerScriptTests.cs` 1720. `Pipeline.cs` is split by stage into `Pipeline.{Triage,Design,Implement,Review,Merge}.cs` and is no longer listed.
+
+## Running the backend suite's child processes in this sandbox (2026-12-10)
+- The pool and claimer tests with `impl: "csharp"` start `dotnet` with a cleared environment. With no ICU they abort with "Couldn't find a valid ICU package". `dotnet test` prepends its own directory to PATH for children, so a wrapper on PATH does not reach them, and `LD_LIBRARY_PATH` is cleared.
+- Workaround that works: export `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` for the run. The suite then passes except `ReportConformanceTests.Globalization_is_ICU_so_locale_order_is_reachable` and `Report_reproduces_Node_on_the_branches_the_goldens_miss`, which pass when run again without the flag.

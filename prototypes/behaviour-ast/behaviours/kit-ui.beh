@@ -2016,6 +2016,12 @@ behaviour BEH-DEBT-2 "No hand-written backend file grows past 1,500 lines, and t
   contract my assumption: kit check fails a non-generated .cs file over 1,500 lines, unless the file is on a list of files already over that size. Each listed file records its line count, and the check fails if the file grows past it. So the rule lands today without a big refactor, and Kit's agents, who write these files most, meet it on their next run
   contract my assumption: when a listed file shrinks, its recorded count goes down in the same PR, and a file under 1,500 lines comes off the list
   contract my assumption, first slice after the check: Pipeline.cs is split by stage (triage, design, implement, review, merge) into partial-class files, with no behaviour change and the tests unchanged
+  contract my assumption (build 2026-12-10): the list is .kit/size-ceilings.json at the repo root, a JSON object of repo-relative path to recorded line count, read by kit check --repo
+  contract my assumption (build 2026-12-10): a generated file is one named *.g.cs, *.g.i.cs, *.generated.cs or *.Designer.cs, or one with an auto-generated header in its first ten lines; bin and obj folders are not read
+  contract my assumption (build 2026-12-10): a line count is what wc -l gives, with one more for a last line that has no newline
+  contract my assumption (build 2026-12-10): a listed file that is no longer in the repo fails the gate until its entry is removed
+  contract my assumption (build 2026-12-10): the size rule runs inside kit check, so the Stage-0 gate in CI enforces it for kit and kit-ui
+  contract left: PipelineTests.cs (5,994 lines), KitRouter.cs (1,865) and RunnerScriptTests.cs (1,720) are still over 1,500 and stay on .kit/size-ceilings.json at their recorded counts; they are not split yet
 
 feature FEAT-USER-PROCESS "One shared dev process, with memory per user"
   in EPIC-KIT-USERS

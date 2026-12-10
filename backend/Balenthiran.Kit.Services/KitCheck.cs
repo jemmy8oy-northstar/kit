@@ -253,6 +253,14 @@ public sealed class KitCheck(
             return 2;
         }
 
+        // claude-code-bot#35 (BEH-DEBT-2): the hand-written .cs files, and the list of those allowed past 1,500 lines.
+        var (codeFiles, ceilings, badList) = ReadSizeCeilings(repo);
+        if (badList is not null)
+        {
+            Err($"cannot look: {badList}");
+            return 2;
+        }
+
         IReadOnlyList<IBehaviour> covered, notBuilt, missing;
         List<string> errors;
         Func<string, IEnumerable<string>> filesOf;
@@ -320,6 +328,8 @@ public sealed class KitCheck(
             errors = [.. mapped.Errors];
             filesOf = id => linkedFiles.TryGetValue(id, out var linked) ? linked : [];
         }
+
+        errors.AddRange(SizeCeiling.Problems(codeFiles, ceilings));
 
         foreach (var b in covered.Where(x => x.Pending))
         {
@@ -414,6 +424,46 @@ public sealed class KitCheck(
     public const string LeftPrefix = "left:";
 
     private static bool IsLeftLine(IStep s) => s.Kind == "contract" && s.Text.TrimStart().StartsWith(LeftPrefix, StringComparison.Ordinal);
+
+    // BEH-DEBT-2: every .cs file under the repo with its text, and the list in SizeCeiling.ListPath (none when absent).
+    private (List<(string Path, string Text)> Sources, IReadOnlyDictionary<string, int> Ceilings, string? Refusal) ReadSizeCeilings(string repo)
+    {
+        var sources = new List<(string Path, string Text)>();
+        WalkSources(repo, string.Empty, sources);
+        var listPath = Join(repo, SizeCeiling.ListPath);
+        if (!disk.Exists(listPath))
+        {
+            return (sources, new Dictionary<string, int>(), null);
+        }
+
+        try
+        {
+            return (sources, SizeCeiling.ParseList(disk.ReadText(listPath)), null);
+        }
+        catch (JsonException)
+        {
+            return (sources, new Dictionary<string, int>(), $"{SizeCeiling.ListPath} is not a JSON object of line counts");
+        }
+    }
+
+    private void WalkSources(string root, string rel, List<(string Path, string Text)> output)
+    {
+        foreach (var (name, isDirectory) in disk.Entries(Join(root, rel)))
+        {
+            if (isDirectory)
+            {
+                if (!counts.SkipsDirectory(name))
+                {
+                    WalkSources(root, Join(rel, name), output);
+                }
+            }
+            else if (name.EndsWith(".cs", StringComparison.Ordinal))
+            {
+                var path = Join(rel, name);
+                output.Add((path, disk.ReadText(Join(root, path))));
+            }
+        }
+    }
 
     // `readTests`: every test file under the repo, its titles, and its text. A reader whose two
     // counts disagree is losing or inventing tests, so that is a refusal, never a number.
