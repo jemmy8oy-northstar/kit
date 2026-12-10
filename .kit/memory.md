@@ -140,3 +140,7 @@
 ## Spec structure and the .kit extension (BEH-SPACE-4, bundle beh-space-4)
 - BEH-SPACE-4 is a design job parked on his answer (`needs-context`, "I build nothing" until he says). Its bundle's test plan renames every `.beh` to `.kit`, which is a build. Do not build the rename until he answers.
 - The bundle says BEH-USERS-12 lands first, but it is not finished: holiday-planning's spec is already in its own repo's `.kit/` (2026-11-13), and Kit's own move waits on kit#919. Re-check BEH-USERS-12's state before sequencing any rename.
+
+## Triage ids that name two cards (2026-12-10)
+- `BEH-SCHED-1` is two cards: kit.beh's "Each pipeline stage runs on its own schedule" (the stage-schedule card, where the parallel-stages conflict line sits) and kit-ui.beh's "A project lists its scheduled behaviours" (the project schedule list). A note that cites SCHED-1 for stage runs means the kit.beh card, which a kit-ui triage cannot edit: flag it rather than editing the kit-ui card.
+- A malformed bundle whose Cards is empty needs a real card id to pass the parser, even when its Context parks the card. Name the parked card and keep Context saying "build nothing".
