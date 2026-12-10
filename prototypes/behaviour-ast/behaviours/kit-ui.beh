@@ -1829,6 +1829,7 @@ behaviour BEH-ORCH-15 "The pipeline is switched on and off per project, and star
   contract my assumption: "kit" means kit and kit-ui, which both live in the kit repo; every other project starts off
   contract my assumption: the switch is a # kit:pipeline on|off line in the project's primary file, written from its Settings page like # kit:promote self, so each change is a commit he can see. No line means the starting value: on when KIT_PIPELINE_PROJECTS names the project (or it is unset), else off
   contract built (PipelineDirective, Pipeline.On, POST /api/projects/{app}/pipeline, ProjectSettings row)
+  contract my assumption: built, by the default on ticket beh-orch-15 (no reply from him): the switch and its per-project rows are as built, so no build work is spent on the card. The two Test plan lines with no named test (the 400/403 refusal and the PipelineTests per-project switch) are checked at a later triage, and tests are added only if they are missing
 
 behaviour BEH-ORCH-16 "A ticket is not a spec card: the first agent turns new input into a spec change on a branch and one ticket, and asks its questions on that ticket"
   in FEAT-AGENT-PIPELINE
