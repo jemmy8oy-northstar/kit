@@ -140,3 +140,10 @@
 ## Spec structure and the .kit extension (BEH-SPACE-4, bundle beh-space-4)
 - BEH-SPACE-4 is a design job parked on his answer (`needs-context`, "I build nothing" until he says). Its bundle's test plan renames every `.beh` to `.kit`, which is a build. Do not build the rename until he answers.
 - The bundle says BEH-USERS-12 lands first, but it is not finished: holiday-planning's spec is already in its own repo's `.kit/` (2026-11-13), and Kit's own move waits on kit#919. Re-check BEH-USERS-12's state before sequencing any rename.
+
+## ICU in the runner tests' child processes (2026-12-10, BEH-SPECAGENT-5 build)
+- `ClaimerSidecarTests` and `RunnerScriptTests` start the C# claimer/pool with a cleared environment that passes only PATH, HOME, DOTNET_ROOT and the invariant flag. A host ICU put on `LD_LIBRARY_PATH` does not reach the child, so the `csharp` cases die with "Couldn't find a valid ICU package" (42 cases, 37 methods). The same 42 fail on the base commit: pre-existing, not a code fault. The `bash` cases pass.
+- The parent test run needs ICU (see the Running-the-tests section); the child does not inherit it. Fixing this means changing the harness, not the sandbox.
+
+## KitRouter.cs size cap (BEH-DEBT-2)
+- `SourceSizeTests` grandfathers `KitRouter.cs` at its measured size (1857 after BEH-SPECAGENT-5). Growing it fails the suite. New routes go in a partial file: `KitRouter.Research.cs` (research, its GET trigger), `KitRouter.Notes.cs` (TriagedNotes). Lower the cap in the same change when the file shrinks.
