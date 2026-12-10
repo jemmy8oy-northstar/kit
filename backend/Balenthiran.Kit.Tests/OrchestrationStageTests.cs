@@ -1,3 +1,4 @@
+using Balenthiran.Kit.Abstractions.Services;
 using Balenthiran.Kit.Services;
 using Balenthiran.Kit.WebApi;
 
@@ -377,6 +378,25 @@ public class OrchestrationStageTests
         var ex = Assert.Throws<InvalidOperationException>(() => TriageStage.BuildTask("kit", [(huge, "x")], Cards));
 
         Assert.Contains($"does not fit a triage task of {KitRouter.MaxTask} characters", ex.Message);
+    }
+
+    [Fact]
+    public void BEH_ORCH_1_Full_ticket_malformed_and_blocked_lists_never_crowd_out_a_short_note()
+    {
+        // kit-ui, 2026-12-10: a 400-character note stopped triage as "does not fit a triage task of 8000 characters",
+        // because each list was capped on its own and the three together outgrew the task (claude-code-bot#151).
+        var title = new string('t', TriageStage.MaxTicketTitle);
+        var open = Enumerable.Range(0, 50).Select(i => new PipelineTicket("kit-ui", $"open-ticket-{i}", title, TicketState.Ready, 3, ["BEH-A-1", "BEH-B-2", "BEH-C-3", "BEH-D-4"], null, null, null, false)).ToList();
+        var malformed = Enumerable.Range(0, 12).Select(i => new PipelineTicket("kit-ui", $"bad-bundle-{i}", title, TicketState.New, 3, ["BEH-A-1"], null, null, TriageStage.MalformedPrefix + new string('m', 300), false)).ToList();
+        var silent = Enumerable.Range(0, 25).Select(i => new PipelineTicket("kit-ui", $"blocked-{i}", title, TicketState.New, 3, ["BEH-A-1"], null, null, null, false, "he must decide. " + TriageStage.SilencePrefix + new string('d', 200))).ToList();
+        var note = ("kit-ui.notes.md#2026-12-10 19:01Z", new string('n', 400));
+
+        var built = TriageStage.BuildTask("kit-ui", [note], Cards, open, "kit-ui.beh", silent, malformed);
+
+        Assert.Equal(1, built.NotesTaken);
+        Assert.Contains(note.Item2, built.Text);
+        Assert.True(built.Text.Length <= KitRouter.MaxTask, $"task is {built.Text.Length} characters");
+        Assert.Contains("open-ticket-49", built.Text);
     }
 
     [Fact]
