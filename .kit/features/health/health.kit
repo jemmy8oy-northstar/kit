@@ -1,0 +1,68 @@
+behaviour BEH-HEALTH-1 "A health page shows, per project and in total, the share of behaviours a test names"
+  in FEAT-HEALTH
+  source defined kit.notes.md#2026-10-27-2133
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitHealth
+  then sees region:KitMain
+  contract "can we work on a kit health feature which shows percentage of features or behaviours with test coverage this kind of thing"
+  contract what exists: each project already carries a "N/M covered" badge, but on live Kit all 15 read "not measured" (checked 2026-10-27 21:55Z), because the deployed Kit reads no app's test files
+  contract my assumption: so the first step is reading coverage where it lives, each app's own repo, through the same GitHub reads Kit already makes; this page then shows a percentage per project and in total (listing the behaviours no test names is BEH-HEALTH-3)
+  contract my assumption: a project with no reading says "not measured" and why, in the page text, and stays out of the total; the percentage is rounded down, so only a complete project reads 100%
+  contract my assumption: one row per corpus file, lowest percentage first, so kit, kit-ui and kit-hosted are three rows, not one Kit row
+  contract my assumption: "covered" means a test names the behaviour, as kit check counts it today; it does not mean the test passes
+  contract my assumption: pending (not built) behaviours are left out of the percentage, as kit check leaves them out
+  contract my assumption: each corpus names the repo its tests live in with a `# kit:repo owner/repo@branch` line, read on that repo's dev branch; a corpus with no such line, or no `<app>.tests.json` mapping, shows "not measured" and says which is missing
+  contract my assumption: Kit reads each repo's test files in the background every few minutes and keeps the result, re-reading only files whose content changed, so opening a page never waits on GitHub
+  contract my assumption: the shared counting moves out of `kit check` into one place both use, so the page and CI can never count differently
+
+behaviour BEH-HEALTH-2 "When the agent has no priority work, it improves the project with the worst test health"
+  in FEAT-HEALTH
+  source defined kit.notes.md#2026-10-27-2133
+  source defined kit.notes.md#2026-11-03-1117
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitHealth
+  then sees region:KitMain
+  contract "Kit should also probably try to schedule in improving the test health when it isn't busy with new requests or priority work. I guess this is kind of like tech debt"
+  contract "the whole point of kit is spec driven where the spec drives tests and the tests drive the code"
+  contract my assumption: on a wake with nothing on the Queue and nothing of his to act on, the agent writes or maps tests for the lowest-scoring project's uncovered behaviours, one project per PR, instead of sleeping
+  contract my assumption: it only maps a test to a behaviour when the test checks what the behaviour says; a test is never renamed just to raise the number
+  contract my assumption: the health page shows the last such PR, so the work is visible
+  contract my assumption: Kit reads Swift XCTest methods (`func test…`, in `*Tests.swift`) as tests, so an iOS app's tests count; Swift Testing's `@Test` is refused, not skipped, until a project uses it
+  contract done so far 2026-10-28: tracks mapped 23/23 (kit#522); snip-it 5 → 23 of 30 (kit#526, kit#528, and new tests in snip-it#70 and snip-it#71), with Kit reading Swift tests (kit#527). snip-it's last 7 are app-only SwiftUI (TELE-1, TELE-2, EDITION-2) or hardware/config (TELE-3 to 6). language-vocab unmeasured → 31/31 (kit#534, its first frontend tests in language-vocab#24, kit#536); kit-hosted 16 → 18/18 (kit#538); earnyourbeers 19 → 21/21 (earnyourbeers#22); balenthiran 6 → 7/7 (balenthiran.co.uk#31, 2026-10-29). The corpora still unmeasured (whos-accountable, macro-metrics, james-habits-app) belong to repos nobody has pushed since 08-14, 09-10 and 10-13, so they wait until one is active again rather than grow work on a paused project; ideas has no repo
+  contract built: each project's tests.json may carry "lastImprovedBy" { pr, url, on }, and the Health page shows "Last improved by <PR> on <date>" under that project; a missing or malformed value shows nothing and never fails coverage
+  contract his question, does reading the Queue need to be built into CLAUDE.md (kit.notes.md#2026-11-03-1117): no, it says so already, and the prose has lost three times (kit#388, kit#401, 2026-11-03). Instead a hook refuses my idle suspend while the Queue holds a card that is not built, paused or marked needs-context; registering it is his (claude-code-bot#132)
+  contract my assumption, 2026-11-06: it is built, so it leaves the Queue. Every active corpus has a test map (whos-accountable's was the last, kit#726), the Health page's "Last improved by" line has its test, and the agent keeps doing this work on idle wakes because the idle choice says "health" (BEH-SETTINGS-6), not because the card is pending. What is left is snip-it's last 7, which are SwiftUI or hardware and need an iPhone test runner the agent's pod does not have
+
+behaviour BEH-HEALTH-3 "The health page lists, under each project, the behaviours no test names"
+  in FEAT-HEALTH
+  source inferred kit.notes.md#2026-10-27-2133
+  review approved
+  priority 3
+  actor engineer
+  when opens page:KitHealth
+  then sees region:KitMain
+  contract my assumption: split from BEH-HEALTH-1, which shows the numbers; the list endpoint only carries counts, so this reads each project's own view for the ids, and each id links to its behaviour page
+  contract built 2026-10-29: under each measured project with unnamed behaviours the Health page reads that project's own /api/projects/<app> view and lists each uncovered id (linked to its behaviour page) with its title; a project with none says nothing extra, and a failed read says why in words
+
+behaviour BEH-HEALTH-4 "A test's link to its behaviour records a hash of the code it exercises, and a change to that code flags the link"
+  in FEAT-HEALTH
+  layer technical
+  source defined kit.notes.md#2026-11-03-2344
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitHealth
+  then sees region:KitMain
+  contract "Spec and tests must stay coupled going forward, not only when a test is written. The aim is that the spec is always enforced in the project, and that we can deterministically verify its tests still enforce it."
+  contract "When a behaviour has a test that enforces it, record a hash of the source code that test exercises against that behaviour on the spec. If that source later changes, flag the behaviour and its test link as possibly broken, so it can be re-checked quickly. The hash must be deterministic: the same code always gives the same hash, and the spec records which hash each link was last verified against."
+  contract "He sees the flagged links. The coding agent computes and records the hashes and does the re-check."
+  contract my assumption: "the code a test exercises" is the set of source files the test's run touches, taken from a coverage run, not guessed from imports; the hash is SHA-256 over those files' paths and contents in sorted order, with line endings normalised, so it does not depend on the machine
+  contract my assumption: the hash sits beside each test in <app>.tests.json as "verified": { "hash", "on" }; a link whose files now hash differently is "possibly broken" on the Health page, and the agent re-checks it and records the new hash in the same PR
+  contract my assumption: each link also records the files it was hashed over, because without them the hash cannot be recomputed without a coverage run
+  contract my assumption: the test's own file is hashed with the code it runs, because a test edited so it no longer asserts the behaviour is as broken a link as a change to that code. A link whose test can no longer be recorded loses its old hash and reads unrecorded
+  contract my assumption: this is design-first. The coverage-per-test step differs per stack (.NET, Vitest, Swift), so the first slice is Kit's own .NET tests, measured before any other stack
+  contract my assumption: the Health page can only re-hash the source on Kit's own disk, its own checkout. Links recorded against another repo say in words that they were not checked, and never read as "all hold"; checking them waits on Kit having a checkout of each project (BEH-USERS-12)

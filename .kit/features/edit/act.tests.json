@@ -1,0 +1,43 @@
+{
+  "lastImprovedBy": {
+    "pr": "kit#538",
+    "url": "https://github.com/jemmy8oy-northstar/kit/pull/538",
+    "on": "2026-10-28"
+  },
+  "BEH-ACT-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UpdateBehaviourTests.cs",
+      "title": "A_step_is_replaced_in_place_and_every_other_byte_survives"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/BehaviourPage.test.tsx",
+      "title": "opens a step as the corpus spells it, and sends nothing until Save"
+    }
+  ],
+  "BEH-ACT-3": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/RemoveBehaviourTests.cs",
+      "title": "A_behaviour_another_one_serves_is_refused_naming_the_referrer_and_its_line"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/BehaviourPage.test.tsx",
+      "title": "POSTs an empty body to the remove route, then says it is gone and what git did"
+    }
+  ],
+  "BEH-ACT-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/WritesConformanceTests.cs",
+      "title": "BEH_ACT_1_A_behaviour_is_added_through_the_deployed_server"
+    }
+  ],
+  "BEH-ACT-4": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/HostedCommitTests.cs",
+      "title": "An_edit_is_never_committed_onto_the_branch_Commit_proposes_into"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/CommitRouteTests.cs",
+      "title": "Opens_one_pull_request_from_the_edits_branch_into_the_base"
+    }
+  ]
+}

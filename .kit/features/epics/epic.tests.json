@@ -1,0 +1,104 @@
+{
+  "BEH-EPIC-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EpicTests.cs",
+      "title": "An_epic_reaches_a_feature_at_any_depth_and_its_parents_stay_as_they_were"
+    }
+  ],
+  "BEH-EPIC-5": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/stageReading.test.ts",
+      "title": "holds only pending behaviours under the problem-stage features of an epic (BEH-EPIC-5)"
+    }
+  ],
+  "BEH-EPIC-6": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/stageReading.test.ts",
+      "title": "gives every epic a feature, unless its title parks it out of scope (BEH-EPIC-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/stageReading.test.ts",
+      "title": "reads the parents of a feature and the title of an epic from their own lines"
+    }
+  ],
+  "BEH-EPIC-7": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/stageReading.test.ts",
+      "title": "has drafted the first epic, Kit for users other than James (BEH-EPIC-7)"
+    }
+  ],
+  "BEH-EPIC-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EpicTests.cs",
+      "title": "An_epic_is_its_own_block_and_a_feature_joins_it_without_changing_its_parents"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EpicTests.cs",
+      "title": "A_malformed_epic_or_epic_tag_is_refused_naming_the_line"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/FeaturePage.test.tsx",
+      "title": "shows a feature its epics as tags coloured apart, and leaves its parents and the project tree alone (BEH-EPIC-2, BEH-EPIC-3, BEH-EPIC-8)"
+    }
+  ],
+  "BEH-EPIC-3": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/FeaturePage.test.tsx",
+      "title": "shows a feature its epics as tags coloured apart, and leaves its parents and the project tree alone (BEH-EPIC-2, BEH-EPIC-3, BEH-EPIC-8)"
+    }
+  ],
+  "BEH-EPIC-4": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx",
+      "title": "shows a card per epic in every real project, coloured by project (BEH-EPIC-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx",
+      "title": "shows an epic its tagged features, linked, and their behaviours built out of total at any depth (BEH-EPIC-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx",
+      "title": "lists a feature tagged three levels down, and not the untagged parents above it (BEH-EPIC-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx",
+      "title": "lists a feature tagged into an epic with no behaviours, and reads 0 of 0 built (BEH-EPIC-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "switches between the epic board and the ticket board, with the menu entry for the page you are on current (BEH-STAGE-8, BEH-EPIC-4)"
+    }
+  ],
+  "BEH-EPIC-8": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/EpicPage.test.tsx",
+      "title": "shows the epic its title, id and project, its behaviours built out of total, and its features linked (BEH-EPIC-8)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/EpicPage.test.tsx",
+      "title": "names an epic the corpus does not have, instead of an empty page (BEH-EPIC-8)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/EpicPage.test.tsx",
+      "title": "is what the epic board card title opens (BEH-EPIC-8)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/EpicPage.test.tsx",
+      "title": "is what a feature page epic tag opens (BEH-EPIC-8)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/EpicPage.test.tsx",
+      "title": "links the feature tagged three levels down and the feature with no behaviours in its Features region (BEH-EPIC-8)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/EpicPage.test.tsx",
+      "title": "lists the same feature ids on the epic page as on its board card (BEH-EPIC-8)"
+    }
+  ],
+  "BEH-EPIC-9": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/BehaviourPage.test.tsx",
+      "title": "says a behaviour with more than six contracts could be a feature, and only that one (BEH-EPIC-9)"
+    }
+  ]
+}

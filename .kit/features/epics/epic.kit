@@ -1,0 +1,118 @@
+behaviour BEH-EPIC-1 "An epic is defined top down, then tagged onto whichever features and behaviours it needs, at any depth"
+  in FEAT-EPICS
+  source defined kit.notes.md#2026-10-19-1644
+  priority 3
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "it doesn't come in top level and navigate down level by level. An epic might get tagged onto a ux spec which is multiple layers deep because its parents are not specifically important to the epic"
+  contract an item keeps its project and parent feature and gains the epic beside them; the project's own navigation is unchanged ("no need to complicate the projects view")
+  contract built with BEH-EPIC-2: a feature at any depth takes `in EPIC-…`, its parents stay as they were, and a behaviour reaches the epic through its feature (kit#388)
+  contract my assumption: the 16:44Z note also asks for the epic tag on specs (behaviours) directly; as built a behaviour is refused that tag and reaches the epic through its feature, the open question in BEH-EPIC-2
+
+behaviour BEH-EPIC-2 "An epic is its own kind of block, its parent is a project, and a feature names it as one of its parents"
+  in FEAT-EPICS
+  source defined kit.notes.md#2026-10-19-1725
+  priority 2
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "epics are separate blocks to features. An epics parent is a project. Features can have multiple parents and they can be other features projects or epics"
+  contract my assumption: the block is `epic EPIC-… "title"`, and a feature tags it with the `in EPIC-…` line it already uses for a parent feature, so no second tagging keyword is needed
+  contract an `in` line naming an epic that does not exist is refused, as an unknown parent feature is
+  contract the parser that reads `epic` reaches main before any corpus uses it: kit/hosted takes the corpus from dev, so a keyword on dev alone breaks production (it did on 10-19 with `stage`)
+  contract my assumption: an epic's one `in` line names its parent project, as the 17:25Z note says ("an epics parent is a project"); it takes no feature or behaviour lines of its own
+  contract an epic's tags sit apart from the feature's parents, so the project's navigation never changes
+  contract my assumption: the 16:44Z note asks for an epic tag on behaviours too ("a new tag on features or specs for epic"); as built, a behaviour's `in EPIC-…` is refused with the fix in the message: tag its feature instead. Open for him to decide: whether a behaviour takes the tag directly
+  contract my assumption: the 17:25Z note says features can have epics among their parents ("they can be other features projects or epics"); as built the epic is a tag beside the parents, not a parent in the navigation, and BEH-EPIC-1 keeps the project's navigation unchanged. Open for him to decide: whether an epic is a parent of a feature in the navigation, or only a tag
+
+behaviour BEH-EPIC-3 "Epic tags are coloured apart from project and feature tags"
+  in FEAT-EPICS
+  source defined kit.notes.md#2026-10-19-1644
+  priority 3
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "these tags need to be distinguishable probably with colour"
+  contract shown on the feature page beside its parents, in the design system's secondary colour, which no badge tone or project colour uses; it opens the epic's own page (BEH-EPIC-8)
+
+behaviour BEH-EPIC-4 "The board gets an epic view above the feature view"
+  in FEAT-EPICS
+  in FEAT-BOARD
+  source defined kit.notes.md#2026-10-19-1644
+  priority 3
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "or even just another abstraction level in the boards for epic. I feel like this makes the most sense": a third option on the BEH-STAGE-8 switch
+  contract each epic shows its tagged items' progress, built out of total, as a feature in development does (BEH-STAGE-3)
+  contract my assumption: the switch reads Epics, Features, Behaviours, top level first; an epic's card lists the features tagged into it, and its count is their behaviours at any depth, each counted once
+  contract my assumption: the epic view shows the features under each epic, not only its behaviours, as the 2026-11-24 22:43Z note asks ("epic view should show features under it - the features that relate to the epic"); features tag an epic through BEH-EPIC-2, so no new tag is needed
+
+behaviour BEH-EPIC-5 "A new epic's children start pending"
+  in FEAT-EPICS
+  source defined kit.notes.md#2026-10-19-1644
+  priority 4
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "when you create an epic, all of its children and grand children will likely be created as pending or new"
+  contract my assumption: the note's "pending or new" is read as pending; children Kit infers go to Proposed instead (BEH-EPIC-6)
+  contract built by the agent: EPIC-KIT-USERS's seven features came in at the problem stage, and all eight of its behaviours were written pending
+
+behaviour BEH-EPIC-6 "Kit drafts an epic's children from its description, and proposes them"
+  in FEAT-EPICS
+  source defined kit.notes.md#2026-10-19-1721
+  source defined kit.notes.md#2026-10-22-1639
+  priority 3
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "when epics are created kit can injest them, create child features, nested, behaviours etc based on the initial description. Infer and propose new children"
+  contract every drafted child is inferred, so it lands in Proposed for him to approve or deny, pending as BEH-EPIC-5 says
+  contract "The ai is able to propose behaviours for features and features for epics as well as ask questions when it needs more context": the same drafting runs one level down, from a feature to its behaviours, and a draft it cannot make without him is a question on the item (`review requested`, which BEH-BOARD-11 puts at the top of his board) rather than a guess
+  contract my assumption: the questions half of the 22nd note is shipped by the questions work item (questions-board-and-sheet); this card only raises a question on the item
+  contract built: EPIC-KIT-USERS was drafted this way (BEH-EPIC-7), and the agent's wake sweep (claude-code-bot tools/kit-backlog.js) lists any epic with no feature in it and will not let the agent sleep over one; his "out of scope" in an epic's title parks it, as EPIC-ONBOARD's did until 2026-11-14
+
+behaviour BEH-EPIC-7 "The first epic is Kit supporting users other than James"
+  in FEAT-EPICS
+  source defined kit.notes.md#2026-10-19-1721
+  priority 4
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract written as EPIC-KIT-USERS below, and its children drafted there: seven features, all at the problem stage; his description is kept here as their source
+  contract his list: works with the user's own GitHub (OAuth and a GitHub App, with a smooth sign-up); no central spec in the kit repo; projects inferred from their GitHub; new kit projects get new repos
+  contract his list: the dev process and context move to a shared, generic place for every user, with per-user memory (perhaps a database)
+  contract his list: production security such as secret management; per-user databases (a cheaper dev tier, and a production tier); usage, cost and payment, charging for compute and AI tokens
+  contract "let's mark onboarding existing projects as out of scope for now": onboarding existing projects is a separate backlog epic
+  contract "feel free to propose other items": the agent's proposals go in as inferred children once the epic block exists
+
+behaviour BEH-EPIC-9 "Kit spots a behaviour that is really a feature, and proposes the split"
+  in FEAT-EPICS
+  layer technical
+  source defined kit.notes.md#2026-10-21-1552
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "some behaviours which are technically behaviours but they are quite broad … The ai running kit should be able to identify when a behaviour should become a feature of behaviours"
+  contract the agent proposes; it never splits on its own: the proposal is a review request on the broad behaviour naming the feature and the child behaviours it would become
+  contract approving it makes the feature, moves the contracts into inferred children (Proposed, as BEH-EPIC-6 drafts them), and keeps the old id as the feature's source so links still resolve
+  contract my assumption on "broad": more than six contracts, or contracts that could each ship alone (the agent's judgement); a behaviour has one actor, and "more than one page" flagged only sign-in-then-dashboard flows when measured on 10-22, so neither is a rule
+  contract my assumption: contracts are counted as sentences, since kit-hosted.beh wraps one over several lines; counted as lines, 5 behaviours were broad and 3 of them were only wrapped
+  contract built: a broad behaviour's page says "Could be a feature" with its count, until the split is requested or denied; the agent's wake sweep lists the same set (kit-backlog.js) and raises each proposal
+
+behaviour BEH-EPIC-8 "Each epic has its own page, as behaviours and features do"
+  in FEAT-EPICS
+  source defined kit.notes.md#2026-10-20-0712
+  priority 2
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "Epics page shows an epic page just like behaviours and features"
+  contract my assumption: an epic card's title on the epic board opens it, and so does an epic tag on a feature page
+  contract the page shows the epic's title, id and project, its behaviours built out of total as its card counts them, and each feature tagged into it, linked
+  contract my assumption: an epic id with no epic block shows a page that names the missing epic, not an empty page
+  contract my assumption: the features listed under the epic are those tagged into it at any depth, as the 2026-11-24 22:43Z note asks ("epic view should show features under it - the features that relate to the epic"); a feature that tags an epic is listed here whether or not it has behaviours

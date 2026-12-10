@@ -1,0 +1,14 @@
+behaviour BEH-HOOKOUT-1 "Kit can trigger an external integration when something happens in a project"
+  in FEAT-HOOKS-OUT
+  layer technical
+  source defined kit.notes.md#2026-11-02-1859
+  review unreviewed
+  priority 5
+  pending
+  needs-context "Which integrations Kit calls out to is a platform choice (claude-code-bot#58); name the first one you want."
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract "Another later backlog feature would be maybe hooks where kit can trigger external integrations"
+  contract "Anyway this is probably three different features please separate and file for me."
+  contract my assumption: this is the outbound half, Kit calling out on an event such as an item approved or a build finished; inbound (FEAT-HOOKS-IN) and reading external data (FEAT-EXTERNAL-DATA) are separate features

@@ -1,0 +1,51 @@
+behaviour BEH-ACT-1 "A behaviour is added to a project from a phone"
+  in FEAT-EDIT
+  source defined kit#88
+  priority 5
+  actor engineer
+  when opens page:KitHostedProject
+  then sees button:KitHostedAddBehaviour
+  contract "top priority now I think is deploying kit so that I can use it from my
+  contract phone" — the phone is the requirement, not a nice-to-have, and it is why
+  contract nothing here may depend on a loopback bind
+
+behaviour BEH-ACT-2 "An existing behaviour is updated without rewriting the file around it"
+  in FEAT-EDIT
+  source defined kit#88
+  priority 5
+  actor engineer
+  when opens page:KitHostedBehaviour
+  then sees button:KitHostedSave
+  contract writer.js already splices one block so every comment survives
+  contract (kit.beh BEH-WRITE-1); hosted Kit must keep that property, because the
+  contract headers in this directory are where a corpus's caveats live
+
+behaviour BEH-ACT-3 "A behaviour is removed, and the removal is refused if anything still references it"
+  in FEAT-EDIT
+  source defined kit#88
+  priority 5
+  actor engineer
+  when opens page:KitHostedBehaviour
+  then sees button:KitHostedRemove
+  contract ⚠️ THE ONLY ONE OF HIS THREE VERBS THAT HAS NO IMPLEMENTATION AT ALL —
+  contract writer.js can add a step and splice a block, and has no remove path
+  contract a behaviour can be the target of `serves` or `cites` from another one, so
+  contract deleting it silently is how a corpus acquires a dangling reference
+
+# Reworded 2026-10-10 to the flow that shipped (claude-code-bot#105 spec audit). It
+# first said edits were HELD until Commit; what was built pushes each edit to the
+# edits branch as it is made — the "write each edit straight through" option this
+# block used to weigh, which is the only one a pod with no volume can keep. The
+# property his sentence wanted survives: nothing reaches dev until Commit's pull
+# request is merged.
+behaviour BEH-ACT-4 "Each edit is pushed to the edits branch as it is made, and reaches dev only through Commit"
+  in FEAT-EDIT
+  source inferred kit#88
+  priority 5
+  review approved by James in Kit, 2026-10-12 20:47Z: "the ai (kit) has to acknowledge the edit and actively merge it rather than edits passively being merged"
+  actor engineer
+  when opens page:KitHostedProject
+  then sees button:KitHostedCommit
+  contract every write is committed and pushed to kit/hosted at once, so a pod restart between edits loses nothing
+  contract no edit is ever committed onto dev; Commit proposes kit/hosted to dev as ONE pull request
+  contract a change described over several edits arrives as several commits in that one pull request, not as several branches

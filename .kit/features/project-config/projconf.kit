@@ -1,0 +1,27 @@
+behaviour BEH-PROJCONF-1 "Each project has an integrations page where its user configures secrets and integrations such as a database or API keys"
+  in FEAT-PROJECT-CONFIG
+  layer ux
+  source defined kit.notes.md#2026-11-02-2022
+  review approved
+  priority 4
+  needs-context "It builds on a user's stored secrets (BEH-USERS-5), which wait on your vault choice."
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "Kit backlog: some integration page or config page for projects where users can configure secrets and integrations such as db or api keys."
+  contract my assumption: this builds on the per-user production secrets (FEAT-USER-SECRETS), and a secret is shown once and never read back
+
+behaviour BEH-PROJCONF-2 "Migrations against a user's production database are limited to preprod at first, or come with strong disclosure"
+  in FEAT-PROJECT-CONFIG
+  layer technical
+  source defined kit.notes.md#2026-11-02-2022
+  review approved
+  priority 4
+  pending
+  needs-context "It is your rule to set: whether migrations against a user's production database may run at all, or preprod only."
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "With this we will need to think about migration strategies when hooked up to users production databases, maybe at first we should only handle migrations on preprod servers."
+  contract "Or maybe we should have some strong disclosure or something where we heavily recommend that users manage their own production dbs and we take no responsibility if migrations cause data loss or db corruption or something."
+  contract my assumption: until he decides, Kit runs migrations on preprod only; a production database is never migrated by Kit without the disclosure having been shown and accepted

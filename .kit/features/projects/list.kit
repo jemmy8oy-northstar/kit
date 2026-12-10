@@ -1,0 +1,9 @@
+behaviour BEH-LIST-1 "Every corpus Kit can read is listed as a project"
+  in FEAT-PROJECTS
+  priority 5
+  actor engineer
+  when opens page:KitProjects
+  then sees heading:KitProjectsTitle
+  then sees region:KitMain
+  contract a corpus that will not parse is listed AS an error, not as zero behaviours
+  contract my assumption: a corpus is listed when its repo's default branch has a .kit/ directory holding a .beh file, or, until BEH-USERS-12 lands, a .beh file anywhere; this is the detection rule of BEH-USERS-2, and this card changes only in that it now also finds .kit/

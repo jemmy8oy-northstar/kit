@@ -1,0 +1,25 @@
+behaviour BEH-FEAT-2 "A feature shows its child features, its behaviours, and every parent as a tag"
+  in FEAT-FEATURE
+  source defined kit#237
+  priority 5
+  actor engineer
+  provides page:KitFeature.app = kit-ui
+  provides page:KitFeature.id = FEAT-NOTES
+  when opens page:KitFeature
+  then sees region:KitFeatureChildren
+  then sees region:KitFeatureParents
+  contract a child is anything with an `in` line naming this feature; one thing tagged into two features is listed under both
+  contract each parent links to its own feature page; none of them is the owner
+  contract my assumption: a behaviour tagged into two features shows both as tags on its own page, as a feature shows its parents, so a parent is a tag and not a single folder (kit.notes.md#2026-10-11-1239: "parents treated as tags")
+
+behaviour BEH-FEAT-3 "The breadcrumb is the path you came by"
+  in FEAT-FEATURE
+  source defined kit#237
+  priority 5
+  actor engineer
+  provides page:KitFeature.app = kit-ui
+  provides page:KitFeature.id = FEAT-NOTES
+  when opens page:KitFeature
+  then sees region:KitBreadcrumb
+  contract with several parents there is no single path, so the path is carried in the url and a shared link shows the same crumbs
+  contract with no path in the url the crumbs are the project and the feature, never a parent picked for you

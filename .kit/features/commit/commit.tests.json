@@ -1,0 +1,51 @@
+{
+  "lastImprovedBy": {
+    "pr": "kit#538",
+    "url": "https://github.com/jemmy8oy-northstar/kit/pull/538",
+    "on": "2026-10-28"
+  },
+  "BEH-COMMIT-6": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitCatchUpTests.cs",
+      "title": "A_commit_merged_into_dev_reaches_the_edits_branch_on_the_remote"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitCatchUpTests.cs",
+      "title": "A_conflict_is_aborted_and_the_branch_left_exactly_as_it_was"
+    }
+  ],
+  "BEH-COMMIT-5": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PendingEditsTests.cs",
+      "title": "The_route_lists_only_this_projects_edits_beside_the_pull_request"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/PendingPanel.test.tsx",
+      "title": "lists the edits on kit/hosted not yet on dev, newest first, linking the pull request they wait in"
+    }
+  ],
+  "BEH-COMMIT-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/HostedCommitTests.cs",
+      "title": "An_edit_is_never_committed_onto_the_branch_Commit_proposes_into"
+    }
+  ],
+  "BEH-COMMIT-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/HostedCommitTests.cs",
+      "title": "The_commit_is_attributed_to_Kit_even_when_the_clone_is_configured_as_someone_else"
+    }
+  ],
+  "BEH-COMMIT-3": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/CommitRouteTests.cs",
+      "title": "Opens_one_pull_request_from_the_edits_branch_into_the_base"
+    }
+  ],
+  "BEH-COMMIT-4": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "The_gate_exits_1_when_a_behaviour_has_no_test_naming_it"
+    }
+  ]
+}

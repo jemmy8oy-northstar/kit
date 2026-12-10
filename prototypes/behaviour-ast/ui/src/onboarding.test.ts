@@ -1,13 +1,11 @@
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { kitSpecText } from './test/kitSpec'
 
 // EPIC-ONBOARD and BEH-LOVABLE-1 live in the corpus, not in the UI. These tests read the
 // corpus as text, the way stageReading.test.ts reads the corpora, so the epic's scope and
-// the feature's place under it are held by the file the board reads.
-const here = path.dirname(fileURLToPath(import.meta.url))
-const corpus = fs.readFileSync(path.join(here, '..', '..', 'behaviours', 'kit-ui.beh'), 'utf8')
+// the feature's place under it are held by the spec the board reads: Kit's .kit/ tree since
+// claude-code-bot#151, composed as the server reads it.
+const corpus = kitSpecText()
 
 /** The header line for a block (`epic`, `feature`, `behaviour`) and the lines that belong to it. */
 function block(kind: string, id: string): string[] {

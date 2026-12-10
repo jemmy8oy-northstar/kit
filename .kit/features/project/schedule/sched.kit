@@ -1,0 +1,49 @@
+behaviour BEH-SCHED-4 "Each pipeline stage runs on its own schedule, independent of the others"
+  in FEAT-SCHEDULE
+  layer technical
+  actor engineer
+  source defined
+  review unreviewed
+  priority 3
+  given stage:Triage
+  when runs schedule:Own
+  then reports wake:Independent
+  contract my assumption: each pipeline stage has its own wake schedule and runs when that schedule fires, not when another stage runs
+  contract my assumption: an idle or slow stage does not delay or skip the other stages
+  contract my assumption: triage is the exception to independent stages: it runs in serial, one note at a time, and starts the next note only after the previous note's tickets are written
+  contract built: the wake of each stage is its own start. A note starts triage, and each job of BEH-ORCH-11 starts its stage on its own tick, so a build waits as a planned ticket until its tick (switch KIT_PIPELINE_JOB_IMPLEMENT on; off by default, so production still chains triage to spec and build)
+  review requested conflict between this card's second assumption and BEH-ORCH-3 and BEH-ORCH-14 in kit-ui.beh: those keep one live run per project, so a triage waits while a build on its project runs. Built the one-run-per-project reading, which is what runs live; the slow-stage clause is not built and not tested. Approve to keep that; deny to say this card is right and I will rebuild triage to start beside a running build
+
+behaviour BEH-SCHED-1 "A project lists its scheduled behaviours in order, apart from its backlog"
+  in FEAT-SCHEDULE
+  source defined kit#118
+  priority 5
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitSchedule
+  then sees region:KitBacklog
+  contract the schedule is an ordered list of pending behaviour ids in <app>.schedule beside the corpus
+  contract a pending behaviour not on the schedule is backlog; nothing in the .beh says which
+  contract a built behaviour is never listed in either, and an id on the schedule that is no longer pending is shown as done, not dropped silently
+
+behaviour BEH-SCHED-2 "A backlog behaviour can be scheduled, and the schedule reordered"
+  in FEAT-SCHEDULE
+  source defined kit#118
+  priority 5
+  actor engineer
+  when opens page:KitProject
+  when activates button:KitScheduleBehaviour
+  then sees region:KitSchedule
+  contract scheduling appends to the end of the schedule; moving up or down swaps neighbours
+  contract unscheduling returns it to the backlog; no behaviour is deleted by either
+  contract each change is committed and pushed like any other edit, and the write result says so
+
+behaviour BEH-SCHED-3 "The next behaviour to build is the top of the schedule"
+  in FEAT-SCHEDULE
+  source defined kit#118
+  priority 5
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitSchedule
+  contract the first still-pending id on the schedule is marked next — the one an agent picks up
+  contract with nothing scheduled the region says so, and does not fall back to the backlog

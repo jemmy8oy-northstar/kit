@@ -1,12 +1,12 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { kitSpecText } from './kitSpec'
 
 // BEH-TICKET-6 marks the kit-ui.beh cards that draw the retired feature and spec boards as to be deleted, and
 // does not remove them until the owner confirms the list. This reads the corpus file itself, so the marks and the
 // untouched BEH-BOARD cards are asserted on the text that ships, not on a copy.
 
-const corpus = fs.readFileSync(path.join(process.cwd(), '..', 'behaviours', 'kit-ui.beh'), 'utf8')
+// Kit's spec is a feature tree under .kit/ since claude-code-bot#151; this is it composed, as the server reads it.
+const corpus = kitSpecText()
 
 /** A card's lines, from its `behaviour` header to the next card's header or the end of the file. */
 function cardOf(id: string): string | null {

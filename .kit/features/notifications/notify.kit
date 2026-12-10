@@ -1,0 +1,98 @@
+behaviour BEH-NOTIFY-1 "A notifications page lists the agent's messages, newest first"
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
+  in FEAT-NOTIFICATIONS
+  in FEAT-NAV
+  source defined kit.notes.md#2026-10-24-1400
+  priority 5
+  actor engineer
+  when opens page:KitNotifications
+  then sees heading:KitNotificationsTitle
+  then sees region:KitMain
+  contract "Notification feed on kit for items such as updates wakes sleeps etc"
+  contract his call on claude-code-bot#118: Telegram goes, so this feed carries everything Telegram carried: wakes, sleeps, pull requests raised, blockers and session summaries
+  contract my assumption: the agent appends each message as one line of notifications.jsonl on the agent/notifications branch of its own repo, claude-code-bot, which is private, so the feed is not published the way a branch of this public repo would be
+  contract my assumption: Kit reads that file with its own GitHub App, so it needs no new secret, account or write route; the agent never writes to Kit
+  contract my assumption: each entry shows when, a kind (wake, sleep, pr, blocker, done or note) and the message, the newest 50, and the page is reached from the menu as Notifications, listed for the operator only (BEH-NAV-5, kit.beh)
+  contract a feed Kit cannot read is shown as unreadable with GitHub's reason, never as an empty feed
+  contract my assumption: like his private projects (BEH-GATE-H1), the feed is served only to a signed-in session, because it comes from a private repo; another user's feed is empty (BEH-USERS-8)
+  contract my assumption: KIT_AGENT_FEED names the file as owner/repo@branch:path, and Kit reads it again when the page asks and the last read is older than KIT_PROJECTS_POLL
+  contract his confirmation on claude-code-bot#120, 2026-10-24 22:49Z: "Notification page is functional", so the App can read the feed
+
+behaviour BEH-NOTIFY-2 "Kit can be saved to his home screen and opens like an app"
+  in FEAT-NOTIFICATIONS
+  source defined kit.notes.md#2026-10-24-1359
+  priority 5
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract "User can save web app to Home Screen"
+  contract my assumption: Kit serves a web app manifest and a home-screen icon under its own path, so Safari's Add to Home Screen opens Kit full screen with its name and icon
+  contract my assumption: Kit had no icon, so it is a white K on the professional theme's primary blue, the same blue as the Kit wordmark in the header; deny it for a designed one
+  contract the installed app's scope is Kit's own path, never the shared host's root, which is another app
+
+behaviour BEH-NOTIFY-3 "A new notification reaches his phone as a push notification"
+  in FEAT-NOTIFICATIONS
+  source defined kit.notes.md#2026-10-24-1359
+  review approved
+  priority 2
+  actor engineer
+  when opens page:KitNotifications
+  then sees region:KitMain
+  contract "kit can serve notifications"
+  contract my assumption: web push from the home-screen app (BEH-NOTIFY-2), which iOS allows only once Kit is saved to the home screen; he turns it on from the notifications page
+  contract my assumption: Kit pushes each new feed entry once, within a poll of the feed, and keeps the phone's push subscription in its database
+  contract "not getting notifications on kit as a iphone web app" (kit.notes.md#2026-10-25-1232): right, because nothing pushes yet. This card is the missing piece, so it moves to priority 2 and I build it now, against a stand-in key, instead of on 2026-11-07
+  contract my assumption: built 2026-10-25 against a stand-in: with no kit-push secret the page says push is not switched on and nothing polls; Kit reads the feed every 60 seconds, pushes each entry newer than the last pushed once, and on a restart starts from the newest entry without pushing it
+  contract my assumption: a phone that the push service says is gone is forgotten; turning off is a POST to /api/push/subscriptions/remove, because Kit serves GET and POST only
+  contract his question (kit.notes.md#2026-10-25-1601), "Still not getting phone notifications how do I enable": the code is live, but it needs a key pair only he can create. Open Notifications in Kit. If it says "Push is not switched on yet on the server", the kit-push secret is missing (the steps are on this card). If it says "Add Kit to your Home Screen", open Kit from the Home Screen icon, not Safari. Otherwise tap Turn on notifications and allow
+  contract he created the kit-push secret on 2026-10-26 (kit#454: "Added secret, btw kit is in balenthiran namespace"). It stays Blocked, not Done, until a push has reached his phone (BEH-BOARD-23)
+  contract his note (kit-ui.notes.md#2026-10-27-1128): "This is working". A push reached his phone, so the needs-context line is gone and the card is Done (BEH-BOARD-23)
+
+behaviour BEH-NOTIFY-4 "The agent wakes five minutes after his last action in Kit"
+  in FEAT-NOTIFICATIONS
+  depends-on ADR-DEPLOYMENT-2
+  source defined kit.notes.md#2026-10-24-1400
+  priority 4
+  pending
+  needs-context "It is built, in claude-code-bot (the wake five minutes after your last action), and it stays pending only because its test lives there. Approve it to close it."
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract "Ai wakes after 5 minutes of inactivity on kit (starting from last action)"
+  contract "This means kit will wake quickly after changes and act on them"
+  contract my assumption: his action is a commit Kit makes on kit/hosted, since every edit, approval and note already lands as one, so Kit stores nothing new and gets no access to the agent
+  contract my assumption: the agent's scheduler looks every 5 minutes and wakes it, even from sleep, when the newest such commit is at least 5 minutes old and newer than its last wake; the code lives in claude-code-bot, whose deploy changes are his to merge
+  contract my assumption: a branch sync (kit/hosted taking dev) is the agent's own work arriving, not his action, so it wakes nothing
+  contract first seen live 2026-10-24: his note at 22:50Z woke the sleeping agent at 22:56Z (claude-code-bot#118); it stays pending here only because its code, and so its test, live in claude-code-bot, where no Kit test can name it
+  contract his 2026-10-25 question (kit-ui.notes.md#2026-10-25-1837), "Is this complete now?": not quite. That very note woke nothing for 4h, because my own commit synced in on top of it and the scheduler judged only the newest commit; claude-code-bot#124 looks past mine, and it is live once he merges it and promotes claude-code-bot
+  contract his 2026-10-26 notes (kit.notes.md#2026-10-26-2309, "Kit hasn't seemed to wake after my chanegs", and kit.notes.md#2026-10-26-2313, "suspend supersedes an action walking it should be the other way round"): the suspend was not the cause, since an action already overrides my own suspend. He acted every few minutes from 22:50Z to 23:13Z, so no 5-minute look ever saw five quiet minutes
+  contract my assumption: an action that has waited 10 minutes wakes the agent even while he is still acting (claude-code-bot#125, his to merge and promote); five minutes after his last action stays the rule when he stops
+  contract he merged claude-code-bot#126 on 2026-10-28, so #124 and #125 are live and nothing here waits on him. It stays pending only because its test lives in claude-code-bot
+
+behaviour BEH-NOTIFY-6 "Kit shows when the agent is working"
+  in FEAT-NOTIFICATIONS
+  source defined kit.notes.md#2026-10-26-2312
+  review approved
+  priority 4
+  pending
+  paused until 2026-11-14
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract "Kit shows when it is working - backlog if too high of a cost now"
+  contract on the Backlog because he said so: no plan to build it until he unpauses it
+
+# His note of 2026-10-24 22:50Z, minutes after the feed went live.
+behaviour BEH-NOTIFY-5 "The notifications page says when the agent next wakes"
+  in FEAT-NOTIFICATIONS
+  source defined kit.notes.md#2026-10-24-2250
+  priority 5
+  actor engineer
+  when opens page:KitNotifications
+  then sees region:KitNextWake
+  contract "Some indicator of when kit will next wake"
+  contract my assumption: the answer comes from the pause file the agent's scheduler reads before every session, state/suspend.json in claude-code-bot, read with the feed through Kit's own GitHub App; KIT_AGENT_SCHEDULE names it as owner/repo@branch:path
+  contract my assumption: it sits at the top of the notifications page as one line, in his own time zone: when the agent wakes at the latest, and, when the agent put itself to sleep, that his next action in Kit wakes it about 5 minutes later (BEH-NOTIFY-4)
+  contract a pause he set himself says so, and that Kit actions do not cut it short, because the scheduler never overrides his own pause
+  contract my assumption: the agent's own reason for sleeping is shown under it, as plain text
+  contract a schedule Kit cannot read says why, and is never shown as an agent that is awake

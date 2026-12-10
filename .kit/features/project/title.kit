@@ -1,0 +1,10 @@
+behaviour BEH-TITLE-1 "A behaviour is shown by its title, its id kept small"
+  in FEAT-PROJECT
+  in FEAT-BEHAVIOUR
+  in FEAT-BOARD
+  source defined kit#118
+  priority 5
+  actor engineer
+  when opens page:KitProject
+  contract every card leads with the title; the id follows in muted type, still there to search and link by
+  contract an id is never removed from a URL or a commit — it is quieter, not gone

@@ -1,0 +1,117 @@
+behaviour BEH-NAV-6 "A project's name sits on the same line as its tabs, and on a phone the tabs fold into a menu"
+  in FEAT-NAV
+  layer technical
+  source defined kit.notes.md#2026-12-01-2304Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: when a project is open, its name is at the left of the tab row, on the same line as the tabs, so the page has one header line (kit.notes.md#2026-12-01-2304Z)
+  contract my assumption: on a phone the tabs fold into one menu button beside the project's name, opened to list the same tabs as BEH-NAV-4; the active tab stays marked in the menu
+  contract my assumption: this replaces the tab row placement in BEH-NAV-4 for a project only; the top bar is BEH-NAV-4's and is not changed here
+
+behaviour BEH-NAV-7 "A project has a Tickets tab that lists that project's tickets"
+  in FEAT-NAV
+  layer technical
+  source defined kit.notes.md#2026-12-01-2308Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the project's tab row (BEH-NAV-6) has a Tickets tab, which lists only the tickets whose spec sits in that project (kit.notes.md#2026-12-01-2308Z)
+  contract my assumption: the list is ordered as the ticket board orders tickets, blocked first then by priority (BEH-UI-6), so the two views never disagree
+  contract my assumption: the all-projects Tickets page in the top menu (BEH-NAV-4) is unchanged
+  contract built (ui/src/components/ProjectNav.tsx, ui/src/components/Tickets.tsx, ui/src/tickets.ts, ui/src/App.tsx): the project's Tickets tab orders its tickets with ticketColumns, as the ticket board does, so it follows BEH-UI-6's review; this card's "blocked first then by priority" is not what is built, since BEH-UI-6 as built sorts by priority first and blocked first within one priority, and the tab takes whichever order his review of BEH-UI-6 approves
+
+behaviour BEH-NAV-8 "The projects list shows each project as a compact row, so one is found by name at a glance"
+  in FEAT-NAV
+  layer technical
+  source defined kit.notes.md#2026-12-01-2307Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: each project on the projects list is one compact row, its name first, with its goal line (BEH-NARR-1) beside it, not a tall card (kit.notes.md#2026-12-01-2307Z)
+  contract my assumption: the list has a filter box that narrows the rows by project name as he types; he is not asked for this, it is the obvious way to find one project quickly
+  contract my assumption: the opening page's projects content (BEH-NAV-1, BEH-NARR-1 and the opening-page-working-towards ticket) keeps what it shows; this card changes only how each project is laid out
+
+behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a row of tabs under each project for its own views"
+  in FEAT-NAV
+  layer technical
+  source defined kit.notes.md#2026-11-25-1916
+  review approved
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the top bar holds only the Inbox and a menu button, as GitHub's top bar holds few links; the menu lists every global page (the epic board, the ticket board, Projects, Settings and the rest), so the row of separate buttons goes (kit.notes.md#2026-11-28-0938Z)
+  contract my assumption: the title sits on the same line as the top bar's buttons, so the bar is one line tall (kit.notes.md#2026-11-28-0938Z)
+  contract my assumption: the Inbox and the menu button sit inline on the title's line, not on a row of their own, so the menu is one tap from every page (kit.notes.md#2026-12-01-2304Z)
+  contract my assumption: on a wide screen the menu opens as a dropdown from its button, as GitHub's does; on a phone it opens as a full panel; both list the same global pages (kit.notes.md#2026-12-01-2304Z)
+  contract my assumption: opening a project shows its views as a tab row beneath the top bar, as GitHub shows a repository's tabs, and the active tab is marked
+  contract my assumption: the tab row appears on every page under that project, so the project's views are reached without going back to the board
+  contract my assumption: the tab row stays inside its strip when scrolled: a scroll that is not exactly horizontal moves the tabs along the row only, so no tab leaves the tab area and the row is locked to its vertical position (note kit.notes.md#2026-11-28 09:36Z)
+  contract my assumption: this changes the layout only; no page's content or card changes, and BEH-NAV-1 to BEH-NAV-3 in kit-ui.beh are to be reconciled with this card by a builder after the owner confirms
+  contract built (ui/src/App.tsx, ui/src/components/TopMenu.tsx, ui/src/components/ProjectNav.tsx, ui/src/components/BoardViews.tsx; top-bar-inbox-and-menu): the top bar holds the Inbox and a menu button; the menu lists Epics, All Tickets, Projects, Settings, Ideas, Principles, Activity, Health and Chat, and Notifications for the operator alone (BEH-NAV-5); on a wide screen it is a dropdown from the button, and on a phone a full panel. This replaces the earlier top bar of Epics, Tickets, Projects and Settings. The project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) sits above each page under a project, and the health page shows that project alone
+  review requested conflict with BEH-IDEA-1, BEH-PRIN-1, BEH-ACTIVITY-1 and BEH-NOTIFY-1 in kit-ui.beh, which put their pages in the navbar: built as the menu reading (kit.notes.md#2026-12-01-2304Z), so those four pages keep their URLs and are listed in the menu, not the top bar. Approve to keep this reading; deny to say which of them stay in the top bar, and I rebuild to that
+
+behaviour BEH-NAV-5 "Notifications is a menu entry for him alone, and no other user sees it"
+  in FEAT-NAV
+  layer technical
+  source defined kit.notes.md#2026-12-01-2305Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the top bar's menu holds a Notifications entry that opens the notifications page (BEH-NOTIFY-1 in kit-ui.beh), listed with Epics, All Tickets, Projects and Settings (BEH-NAV-4); it is a menu entry, not a top-bar button
+  contract my assumption: the entry shows only for him, the operator; another signed-in user sees no Notifications entry and the page refuses them, under the existing sign-in gate (BEH-GATE-H1), with no new check
+  contract my assumption: the page BEH-NOTIFY-1 still lists the agent's messages as it does now; this card changes only where the page is reached from
+  contract built (ui/src/components/TopMenu.tsx, ui/src/App.tsx; top-bar-inbox-and-menu): Notifications is listed in the menu only when accounts are off or the signed-in person is the operator, the same test that hides the Runs tab (BEH-USERS-9); it is not a top-bar button for any user
+  review requested conflict with BEH-NOTIFY-1 (kit-ui.beh): this card says another signed-in user is refused the page, and BEH-NOTIFY-1 says their feed is empty (BEH-USERS-8). Built the empty feed with no new check: another signed-in user sees no entry and, at /notifications, the server's empty feed. Approve to keep this reading; deny to say the page refuses them, and I add the refusal under the existing sign-in gate
+
+behaviour BEH-NAV-1 "Every page carries a navbar with the Inbox and a menu, and the menu holds the board and the projects"
+  in FEAT-NAV
+  source defined kit#237
+  priority 5
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitNav
+  when activates link:KitNavBoard
+  then sees heading:KitBoardTitle
+  contract the navbar marks the view you are on, and the menu marks the view you are on too; the projects link is the existing project list, in the menu
+  contract my assumption: the board link sits in the menu, so the navbar's direct links are the Inbox and the menu button (kit.notes.md#2026-11-28-0938Z)
+  contract my assumption: the navbar is on every page, feature and behaviour pages included, not only the board and the project list (kit.notes.md#2026-10-11-1239: "a docker or navbar with two views")
+  contract my assumption (kit.notes.md#2026-11-24-2246Z): once the UI is separated by project, the page Kit opens on is the current projects page (KitProjects), not the board
+
+# His notes of 2026-10-25 12:32-12:34Z, left from his phone while using the board.
+# The iPhone push note is answered on BEH-NOTIFY-3; the other three are below.
+behaviour BEH-NAV-2 "On a phone the header is one tidy line, with the Inbox and the menu button on it"
+  in FEAT-NAV
+  source defined kit.notes.md#2026-10-25-1232
+  priority 2
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitNav
+  contract "can you take a look at the kit header on mobile it is really cluttered"
+  contract my assumption: on a narrow screen the brand and the account sit on one line, the links sit on a single line under them that scrolls sideways rather than wrapping to three, and the "writes the corpus file" tagline is hidden
+  contract my assumption: the wide-screen header is unchanged; on a phone the Inbox and the menu button sit on the header line, and the menu holds the other links one tap away (kit.notes.md#2026-11-28-0938Z), so no link is lost off-screen
+  contract built 2026-10-25: on a 390px phone the header went from 119px to 93px tall
+
+behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views sit under that project, and the top bar holds only the Inbox and a menu of the global pages"
+  in FEAT-NAV
+  layer ux
+  source defined kit.notes.md#2026-11-15-1247
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitNav
+  contract his note (kit.notes.md#2026-11-15-1247): "Kit projects are separated just like GitHub repos. You have to navigate to the project to see the views for a r project. There is also a global board and a global settings."
+  contract his note (kit.notes.md#2026-11-15-1300): splitting out the projects is his top priority, together with BEH-USERS-12
+  contract my assumption: the global top bar holds only the Inbox and a menu button, and the menu lists the epic board, the ticket board, Projects, Settings and the rest (BEH-NAV-4, kit.beh). Opening a project shows that project's own row of views (its spec, notes, chat, runs, health and its own settings), and every link in that row stays inside the project
+  contract my assumption: the global board still shows every project's cards, each labelled with its project, and a project's own board view is the same board filtered to it
+  contract built (by BEH-NAV-4 in kit.beh and BEH-SPACE-5/6, no new code): the top bar holds Epics, Tickets, Projects and Settings only; every page under a project carries its "This project" tab row, and each tab stays inside the project; the all-projects board lists every project's cards, each naming its project, and ?project=<app> is that board filtered to one project and named for it. This card is mapped to the tests that already pin those, in kit-ui.tests.json. Whether to merge this card into BEH-NAV-4 is his call (BEH-NAV-4's reconcile line), so it is kept

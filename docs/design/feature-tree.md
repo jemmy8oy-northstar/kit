@@ -75,6 +75,12 @@ because it already treats a project as one corpus.
    by itself, so a move merged before that entry is live drops kit off the list. And the pod's
    clone must follow kit/hosted (kit#953, built): after the move, Kit writes kit's spec through the
    Contents API, so the clone stops being that branch's only writer.
+   *Built 2026-12-10* by `scripts/feature-tree-move.mjs`, one commit. `kit check` reads the same 308
+   cards as the three files did. Renumbered: kit.beh `BEH-SCHED-1→4`, `BEH-ADJ-1→3`, `BEH-ADJ-2→4`,
+   kit-ui.beh `BEH-GATE-H2→H4`. The two `FEAT-SCHEDULE "Schedule"` features are one. 32 cards with no
+   `in` went to area folders (rule 5). kit.beh's file-wide `kit:layer technical` is now on each of its
+   cards. A README now also carries `in EPIC-X`, because five of kit's features sit in an epic. The CI
+   step was already one under kit#919.
 4. **Teach the pipeline:** stage tasks and `agent.md` point at the tree ("a card lives in the
    folder of its feature; add a new card to the file for its area"), not at one spec file.
 5. **Other projects:** each repo's flat `.kit/<app>.beh` moves to `.kit/features/`, one repo per PR.

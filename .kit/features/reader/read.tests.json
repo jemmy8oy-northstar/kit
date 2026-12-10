@@ -1,0 +1,30 @@
+{
+  "BEH-READ-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "The_gate_refuses_when_the_readers_two_counts_disagree",
+      "verified": {
+        "hash": "15978cbd826cb3906e29d163fb9b8cc0468021588d635c9deabc5fbb4d7b14bb",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/CommandRun.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.Database/CheckFileSystem.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/KitCheck.cs",
+          "backend/Balenthiran.Kit.Services/TestReading.cs",
+          "backend/Balenthiran.Kit.Services/TestTitleReader.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ]
+}

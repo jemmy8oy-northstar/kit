@@ -1,0 +1,11 @@
+behaviour BEH-PAIR-1 "A behaviour and the test Kit generates from it are on one screen"
+  in FEAT-BEHAVIOUR
+  priority 5
+  actor engineer
+  provides page:KitBehaviour.app = james-habits-app
+  provides page:KitBehaviour.id = BEH-SEED-1
+  when opens page:KitBehaviour
+  then sees heading:KitBehaviourSteps
+  then sees heading:KitGeneratedTest
+  contract the two are side by side, not on separate screens — the output must be in view
+  contract the test is regenerated on every read, never cached

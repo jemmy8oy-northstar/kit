@@ -1,0 +1,10 @@
+behaviour BEH-KEEP-1 "Chat and note input is kept when credits run out and the pipeline cannot start"
+  in FEAT-KEEP
+  layer technical
+  priority 5
+  actor engineer
+  given input:Typed
+  when runs command:KitUi
+  then reports input:Kept
+  review unreviewed
+  contract my assumption: "chart" in the note means chat; the typed text stays on the device until the pipeline runs, and is never dropped

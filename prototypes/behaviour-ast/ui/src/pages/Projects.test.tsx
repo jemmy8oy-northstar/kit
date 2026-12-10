@@ -7,6 +7,7 @@ import Projects from './Projects'
 import { SessionContext } from '../components/session'
 import WorkingTowards from '../components/WorkingTowards'
 import { noNotes } from '../test/noNotes'
+import { KIT_SPEC } from '../test/kitSpec'
 import type { ProjectDetail, SessionState } from '../api/types'
 import projectsFixture from '../test/fixtures/projects.json'
 import snipIt from '../test/fixtures/project-snip-it.json'
@@ -446,11 +447,10 @@ describe('BEH-LOVABLE-1: a user can onboard an existing app built in Lovable ont
 })
 
 describe('BEH-FEAT-4: the three files of kit are one project', () => {
-  // The directive is what groups the files; a file without it would be a card of its own.
-  const behaviours = path.resolve(process.cwd(), '..', 'behaviours')
-
-  it.each(['kit.beh', 'kit-ui.beh', 'kit-hosted.beh'])('%s names the kit project', (file) => {
-    expect(fs.readFileSync(path.join(behaviours, file), 'utf8')).toMatch(/^# kit:project kit\s*$/m)
+  // The three files became one feature tree under .kit/ (claude-code-bot#151); its project.kit still names the
+  // project, so the tree is the kit card and nothing else is.
+  it('.kit/project.kit names the kit project', () => {
+    expect(fs.readFileSync(path.join(KIT_SPEC, 'project.kit'), 'utf8')).toMatch(/^# kit:project kit\s*$/m)
   })
 
   it('lists the three files as one kit card, linking to the one kit page', async () => {

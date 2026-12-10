@@ -1,0 +1,8 @@
+{
+  "BEH-GATE-H4": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/NotesPanel.test.tsx",
+      "title": "says, at the box, that a note is published before anything is sent (BEH-GATE-H2)"
+    }
+  ]
+}

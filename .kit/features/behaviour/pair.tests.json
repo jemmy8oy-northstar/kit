@@ -1,0 +1,8 @@
+{
+  "BEH-PAIR-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/BehaviourPage.test.tsx",
+      "title": "shows the behaviour and the test Kit generated from it, together"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+behaviour BEH-ACTIVITY-1 "An activity page lists what changed recently, newest first"
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
+  in FEAT-ACTIVITY
+  in FEAT-NAV
+  source defined kit.notes.md#2026-10-20-1221
+  priority 2
+  actor engineer
+  when opens page:KitActivity
+  then sees heading:KitActivityTitle
+  then sees region:KitMain
+  contract "a chronological feed which shows recent actions so i can easily [see] what has happened recently"
+  contract my assumption: an action is a commit that touched a corpus or its notes, since every Kit edit, approval, note and build already lands as one, so nothing new is stored
+  contract my assumption: each entry shows when, which project, and the commit's own summary, and the page is reached from the menu as Activity
+  contract my assumption: a pull request's merge reads as its title, and a branch sync (kit/hosted taking dev) reads as the pull requests it brought in, not as one "up to date with dev" line
+  contract a project this server reads from GitHub without a local clone has no history here, and the page says so rather than showing it as quiet
+
+# His notes of 2026-10-25 13:12-13:15Z. His 13:09Z question is answered on BEH-USERS-2.
+behaviour BEH-ACTIVITY-2 "An activity entry links to the item it is about"
+  in FEAT-ACTIVITY
+  source defined kit.notes.md#2026-10-25-1312
+  priority 3
+  actor engineer
+  when opens page:KitActivity
+  then sees heading:KitActivityTitle
+  contract "In activity i think you should be able to navigate to the referred to item"
+  contract my assumption: an entry that names a behaviour, feature or epic id (an approval, a note on a card, a pull request title carrying the id) links each id to that item's page in the entry's project; an entry naming none stays plain text
+  contract my assumption: an id that is not in the project any more is left as plain text rather than linking to a missing page

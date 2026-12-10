@@ -1,0 +1,92 @@
+{
+  "BEH-GATE-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "The_gate_exits_1_when_a_behaviour_has_no_test_naming_it",
+      "verified": {
+        "hash": "366efc4dd7e5360aff4a1b08ecbc27fbca0814a6bbded0441fd1f8010e59e780",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/CommandRun.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/TestTitle.cs",
+          "backend/Balenthiran.Kit.Database/CheckFileSystem.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/CoverageResult.cs",
+          "backend/Balenthiran.Kit.Services/JsValue.cs",
+          "backend/Balenthiran.Kit.Services/KitCheck.cs",
+          "backend/Balenthiran.Kit.Services/TestReading.cs",
+          "backend/Balenthiran.Kit.Services/TestTitleReader.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-GATE-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "The_gate_exits_2_never_0_when_the_repo_has_no_test_files",
+      "verified": {
+        "hash": "15978cbd826cb3906e29d163fb9b8cc0468021588d635c9deabc5fbb4d7b14bb",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/CommandRun.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.Database/CheckFileSystem.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/KitCheck.cs",
+          "backend/Balenthiran.Kit.Services/TestReading.cs",
+          "backend/Balenthiran.Kit.Services/TestTitleReader.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-GATE-3": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "The_gate_refuses_a_mapping_naming_a_test_that_no_longer_exists",
+      "verified": {
+        "hash": "366efc4dd7e5360aff4a1b08ecbc27fbca0814a6bbded0441fd1f8010e59e780",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/CommandRun.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/TestTitle.cs",
+          "backend/Balenthiran.Kit.Database/CheckFileSystem.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/CoverageResult.cs",
+          "backend/Balenthiran.Kit.Services/JsValue.cs",
+          "backend/Balenthiran.Kit.Services/KitCheck.cs",
+          "backend/Balenthiran.Kit.Services/TestReading.cs",
+          "backend/Balenthiran.Kit.Services/TestTitleReader.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ]
+}

@@ -1,0 +1,290 @@
+behaviour BEH-CHAT-1 "A Chat page talks with the spec agent about the project picked in a select box"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-02-1256
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "I like talk it through on the inbox but it is getting quite cluttered. I don't want to mess with talk it through right now or inbox I want them to stay as they r so let's try new ux with a new feature. Instead could we add a new chat feature"
+  contract "Make sure to either name or select the project that you are talking about. I think there should be a select box to select the project. When you select it says. Now talking about x project"
+  contract "Do you think it keeps the history after a project change I think it does, we can leverage that cheap cache"
+  contract built: a Chat page in the navigation, with a Project select box. Picking a project puts "Now talking about <project>" in the chat; the history stays, and the first message after a change tells the agent which project it is now about
+  contract my assumption: it runs on the same spec agent, key and daily allowance as the Inbox's Talk it through (BEH-SPECAGENT-4), and is shown only when that key is set; the chat lives in the page, so leaving it forgets it
+  contract my assumption: each turn sends the picked project's outline, the item in hand if there is one, and the names of the other projects; the outline is cached, so a project change costs one uncached read
+  contract "Maybe start with defaulted to x project. Tap to change or explicitly mention the project that you are talking about in your message. Also this doesn't really look like a chat at the moment. Think chat gpt think Claude" (kit.notes.md#2026-11-02-1412)
+  contract built (14:12Z note): it opens on the project of the top item waiting on him, shown as "Talking about <project>" at the top, tap to change. His messages sit on the right, the agent's on the left, and the message box is docked at the foot; Enter sends, Shift+Enter is a new line
+  contract my assumption: a message that names exactly one other project (its app name, or its project's name when that project has one app) moves the chat there before it is sent; a message naming two, or naming the current one too, does not
+
+behaviour BEH-CHAT-2 "The chat opens with the next item that needs him already in view, and he just starts typing"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-02-1256
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "And the chat has some suggestions. You can either define new spec, discuss a project or answer inbox items. I think the way we do this is the chat by default suggests an item that needs answering as part of this suggestion it says or we can define new spec or discuss a project"
+  contract "I don't like the initial entry point for the chat. Acting is behind an initial click. I think the context should be available showing the default item to be addressed. Maybe with some context of address the top item off the stack or discuss other work or something. Then the user can just get on with chatting. The ai will then infer which route they are taking" (kit.notes.md#2026-11-02-1412)
+  contract built (14:12Z note, replacing the three suggestion buttons): the top item waiting on him in the project is on the page from the start, above the message box, with its question and "Top of your stack. Reply to answer it, or talk about other work." There is no click to start: he types, and the agent is told the item is in view and infers whether he is answering it or has moved on
+  contract built: with nothing waiting in the project, it says so and offers the next waiting item elsewhere, which switches project
+  contract "In next waiting maybe it needs to show the project first and then preview: then the preview I was a bit confused what I was reading I thought it was about kit" (kit.notes.md#2026-11-02-1750)
+  contract built (17:50Z note): the offer reads "<project>: next waiting is “<title>”", project first
+  contract "When replying to the default action or just when replying in general this item should move up in the chat since this is chronological context. This should also be reflected in the way that it sees it" (kit.notes.md#2026-11-02-1752)
+  contract built (17:52Z note): when he first sends a message while an item is in hand, the item goes into the thread just above it, and the agent's copy of that message starts with "[In view now: <id> "<title>", asking: …]"; the dock then keeps only the item's title and buttons
+  contract my assumption: opening the chat sends nothing, so it spends nothing until he types
+  contract "Top of ur stack should appear in the messages order. Upon request kit can spit it out again" (kit.notes.md#2026-11-02-1904)
+  contract built (19:04Z note, replacing the 17:52Z placing): the item in hand is in the thread as soon as it is in hand: on open, after a project change, after Kit's "Next up", and after an undo brings it back, unless it is already the latest item there. The dock keeps only its title, Approve and "Skip to next item". Asked to, the agent shows it again (show_item, BEH-CHAT-6)
+  contract my assumption: while a reply is on its way no item comes in, so after a message that names another project, that project's item follows the reply rather than landing mid-turn
+
+behaviour BEH-CHAT-3 "An item is answered or marked off from inside the chat, and new spec is left as a note"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-02-1256
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Then you can get on with discussing or marking off items as we go"
+  contract built (14:12Z note): the item in hand has Approve and Skip, the Inbox's own writes. After either the next item comes up
+  contract my assumption: a message that moves the chat by naming another project is not about that project's item, which he has not seen yet, so it does not go with the turn
+  contract "Also the buttons post as answer or post as note under it's not clear what this is doing is this just that one chat bubble? Can we just delegate this responsibility straight to kit, maybe with a quick button which is something along the lines of ask kit to add the context of this chat as a note. Or maybe Kit can figure out when this appropriate and prompt the user" (kit.notes.md#2026-11-02-1904)
+  contract built (19:04Z note): the per-message "Post as my answer" and "Save as a note" buttons are gone. One button by the message box, "Ask Kit to note this chat", asks the agent to save what the chat agreed as a note on the project, and the agent itself offers to when he has defined new spec; it saves with save_note (BEH-CHAT-6), and Kit's line shows the note with an Undo. Answers go through the agent's answer_item
+  contract "In chat, skip is not the clearest maybe it needs to be skip to next item. Skip might get confused with a dismiss action as it currently is" (kit.notes.md#2026-11-02-1748)
+  contract built (17:48Z note): the button says "Skip to next item"; the item stays waiting in Kit and only leaves this chat
+  contract "Once acted on an item a similar prompt should come up from kit, here's the next item or we can discuss new spec blah balh" (kit.notes.md#2026-11-02-1754)
+  contract built (17:54Z note): after Approve, Skip or an answer, Kit adds a line of its own: what was done, then the next item in the project, or where the next one is, or that none is left, and "we can define new spec or discuss <project>". The agent is told what he did at the head of his next message, e.g. "[He approved <id>]"
+  contract "When a note is created from the chat, a bubble in the chat shows the deterministic action that was taken, with an undo button. He wants this kept: after a note is created from the chat, the chat shows a bubble that states exactly what happened, and that bubble has an undo button that reverses it." (kit-ui.notes.md#2026-11-03-1354)
+  contract built already (BEH-CHAT-6): a note saved from the chat puts Kit's bubble in the thread, "Saved as a note on <project>: “<the note, in full>”", with an Undo; Undo dismisses exactly that note and Kit says "Undone: …"
+
+behaviour BEH-CHAT-4 "When he seems to be talking about another project, the agent asks, and names the projects it might be"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-02-1256
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "If the user seems off topic we can say are you talking about a different project and suggest some projects that seem appropriate maybe prompt them to select a different project or maybe define specific for a new project"
+  contract built: the agent's instructions say so, with the other projects' names in its context; it asks him to name the project in his next message or pick it on the page, or to leave a note if it is a new project
+  contract my assumption: the agent only suggests; changing project stays his move
+
+behaviour BEH-CHAT-5 "To save cost, the chat can drop what came before a project change"
+  in FEAT-CHAT
+  layer technical
+  source defined kit.notes.md#2026-11-02-1256
+  review unreviewed
+  priority 5
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "We can think about discarding context let's put it on the backlog as a cost saver"
+  contract built: after a project change the Chat offers "Forget the chat before x"; once pressed, the turns before that change stay on the page but are no longer sent, and the next message names the project again
+  contract my assumption: it is his choice each time, not automatic, because the chat keeps history across a project change on purpose (BEH-CHAT-1), so a question about two projects still works
+
+behaviour BEH-CHAT-6 "The chat agent approves, denies or answers an item itself when he says so, and he can undo it"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-02-1753
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Kit chat needs the capability to be able to approve answer deny respond etc rather than just suggest the user buttons I feel this is more useful. Maybe there should then be an undo button or you can ask chat to undo the last actuon"
+  contract my assumption: the agent acts only on the item in hand, and only when what he said decides it; each action shows in the chat as Kit's line with an Undo button, and asking the agent to undo does the same
+  contract built: on the Chat page only, the model is offered four tools, approve_item, deny_item and answer_item (each with his words) and undo_last; POST /api/projects/:app/chat answers { reply, remaining, action? }, the action dropped when no item is in hand (undo excepted) or the words are missing. The Inbox's Talk it through is offered none
+  contract built: the server writes nothing for an action; the page does it with the same operator-only writes as its buttons (the review write, or a note on the item), so it is his session acting on his word
+  contract built: every Kit line about an item has an Undo, the buttons' included: an approval or denial puts the item's review back as it was, an answer is dismissed from the notes (git keeps it), and the item comes back to the chat; "Undone: …" follows, and the agent is told
+  contract built: while a reply is on its way the item's Approve and Skip wait, so the agent and he never act on it twice; an action that finds no item in hand does nothing and Kit says so
+  contract my assumption: an Undo puts back the review as the chat loaded it; a change made to the item elsewhere in the meantime would be overwritten, which I judged rare enough for now
+  contract my assumption: an action the agent takes is reversible but not confirmed first, because he asked for it to act rather than suggest; "never act on a guess, ask if unsure" is in its instructions
+  contract "Currently I don't see kit actioning approve for me" (kit.notes.md#2026-11-02-1904)
+  contract my assumption: the likeliest cause is the agent saying it acted without calling the tool, as nothing is logged to tell; its instructions now say only a tool call does anything and never to claim an action it did not call, and it is told its whole toolset (BEH-CHAT-7). If it still happens, I would add a check that a reply claiming an action carries one
+  contract built (19:04Z note): two more tools, show_item (the item in hand into the thread again) and save_note (a note on the project in his words, with no item needed); Undo on a saved note dismisses it
+  contract built: the agent's words never stand alone claiming what was not done. A write the server refuses gets Kit's line "That did not go through, so nothing was done", and the agent is told; an action asked for and not done (a second in one reply, or one without its words) is said under the reply
+
+behaviour BEH-CHAT-7 "The chat knows what Kit is and what it can do, and explains it when asked"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-02-1854
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Chat should be well aware of its own capabailities"
+  contract "Might be good to give the chat a help function which explains what kit is explains that the chat does not make changes for you. You discuss and define specific with the chat and a coding agent works in the background to implement features and keep your app up to date with the spec you write." (kit.notes.md#2026-11-02-1928)
+  contract built: the agent's instructions say what Kit is, that the chat changes no code, that a coding agent builds the spec in the background, and every tool it has; asked what it can do, it says so
+  contract built: a "What can Kit do?" button in the chat's header, or a message that is just "help" or "/help", puts Kit's own help line in the thread. It asks no model and spends no reply, and the agent is not told of it
+  contract my assumption: the help line is short and fixed text, not a model's answer, so it is free and always the same
+  contract his list (kit-ui.notes.md#2026-11-03-2340): "Kit can: approve, deny (with what is true instead) or answer an item in hand; undo the last thing done to an item; show an item again; save a note for the coding agent; put a technical question to the coding agent; and read whole spec cards. Kit cannot itself reorder, pause, schedule or change the priority of items, or edit the spec. When the owner asks for any of those, Kit leaves a note and the coding agent makes the change."
+  contract my assumption: the agent's instructions and the help line both carry this list, can and cannot; asked for something on the cannot list, the agent says so and leaves a note for the coding agent to make the change, as the owner's note says, rather than claiming it did it
+
+behaviour BEH-CHAT-8 "The chat agent reads the project's whole spec when a title is not enough"
+  in FEAT-CHAT
+  layer technical
+  source defined kit.notes.md#2026-11-02-1855
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Maybe backlog of this is technically difficult but chat should be able to read the spec of the project that it is answering for"
+  contract built: both the Chat page and the Inbox's Talk it through offer the agent read_spec, which returns whole cards (an epic, feature or behaviour, every contract) by id from the outline it already has, at most ten a time and 20,000 characters; it may read twice in one reply, then must answer
+  contract my assumption: cards on demand rather than the whole spec in every turn, because kit-ui's spec alone is about 190,000 characters and each turn would pay for it; a read is one more request on the same reply, not another of his daily replies
+
+behaviour BEH-CHAT-9 "A Show again button reposts the item in hand at the foot of the chat"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-03-1349
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "The owner wants a button next to Approve and Skip in the chat's floating widget that reposts the current item at the bottom of the chat, so he doesn't have to scroll up to find it. Label: Show again"
+  contract built: "Show again" sits beside Approve and "Skip to next item" in the dock. It puts the item in hand into the thread again, at the foot, with its question
+  contract built: it sends nothing to the model and spends no reply. It is the same as asking the agent to show_item (BEH-CHAT-6), without the agent; the agent is told of the item as it is of any item in the thread
+  contract my assumption: the label is "Show again", the first of the three he offered, and it waits while a reply is on its way, as the other buttons do
+
+behaviour BEH-CHAT-10 "When the agent asks a yes/no or multiple-choice question, it offers the answers as tappable options"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-03-1350
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "When the chat agent asks a yes/no or multiple-choice question, it proposes the answers as tappable options. He can tap one, or type a free-form response instead."
+  contract built: on the Chat page only, the model is offered one more tool, offer_options, with up to five short answers; the reply carries them as options and the page shows each as a button under that message
+  contract built: tapping one sends its words as his message, as if he had typed them; the buttons go once he sends anything, and typing freely is always open
+  contract my assumption: the Inbox's Talk it through is offered no such tool, as with the CHAT-6 tools; an option that is empty, repeated or over 80 characters is dropped, and a reply that also acts shows none
+
+behaviour BEH-CHAT-11 "One chat covers every app of a project, rather than one chat per app"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-03-1336
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "The owner wants one chat for the whole of kit, not three. kit, kit-ui and kit-hosted are all related and should share a single chat."
+  contract built: the Chat page's picker lists projects, not apps: apps sharing a `# kit:project` line are one entry, and the item in hand is the top one waiting in any of them, so the next app's item comes up with no project change
+  contract built: each turn goes to the spec agent of the item in hand's app, with the whole chat; with nothing in hand it goes to the project's home app, which is also where the chat's notes go. Naming another app of the same project does not move the chat, and ?project= takes an app's name or its project's
+  contract my assumption: the home app is the app named like the project (kit, for kit), else its first app; the agent still reads one app's spec per turn, rather than all three, so a turn costs what it did
+
+behaviour BEH-CHAT-12 "The chat shows, on request, an answer he already posted to an item, or a note's text, answer and tag"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-03-2332
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "The chat can show an answer that was already posted to an item, on request, so he can see what he wrote. It can also show a note's attributes (its text, its answer, its tag) the same way, without him having to open the note."
+  contract my assumption: the agent gets one more read-only tool, show_note, that puts a note (by item id or note time) into the thread as a card with its text, answer and origin tag (BEH-NOTE-15); it acts on nothing, so it needs no Undo
+  contract built: on the Chat page only, the model is offered show_note with the item id or the note's time; the reply carries it as an action of kind shownote, which needs no item in hand, and the server writes nothing for it
+  contract built: the page reads the notes of the project's apps and puts each note found into the thread as a card: its time, the item it is on, "from chat" or its other origin, its text, and each answer written under it; the newest three when an item has more. It carries no Undo, and the agent is told which note was shown. A note not found is said in Kit's line
+
+behaviour BEH-CHAT-13 "When an answer is added to a note in an action card, the card shows the text that was added"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-03-2332
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "When an answer is added to a note in an action card, the card shows the text that was added, so he can see it straight away."
+  contract my assumption: the "Answered" line under the action card quotes the answer's words in full, rather than only saying an answer was saved
+  contract built: Kit's line after an answer is posted reads "Your answer is posted on “title”: “the answer, in full”." followed by what comes next, whether he or the agent posted it
+
+behaviour BEH-CHAT-14 "The chat has no next-up-in-Kit section, because the next item comes up in the chat"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-03-2332
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Remove the 'next up in Kit' section. The next item comes up in the chat anyway, so it is not needed."
+  contract my assumption: "next up in Kit" is Kit's line after an item is dealt with, which read "Next up in kit: “title”. Reply to answer it…" and repeated the item that then comes into the thread by itself; the dock's button to jump to another project's waiting item (BEH-SPACE-2) is a different thing and stays
+  contract built: that line no longer names the next item or says "Next up": it reads "Approved “title”. Reply to answer the next item, or we can define new spec or discuss x." The item itself still comes up in the thread as before
+
+behaviour BEH-CHAT-15 "An item id written in the chat or on an action card is a link to that item"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-03-2335
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "In the chat and on action cards, any item ID written in the text, such as BEH-USERS-5, is a link. Clicking it opens that item, so the owner can follow a reference like 'It builds on a user's stored secrets (BEH-USERS-5)' without searching for it."
+  contract my assumption: an id is linked only when Kit knows it (an epic, feature or behaviour in any project), so a made-up id stays plain text; the link opens the item's own page in the same tab
+  contract built: in every message (his, the agent's, Kit's), the question on an item card and a shown note, an id of an epic, feature or behaviour of any project the board loaded is a link to /projects/<app>/<epics|features|behaviours>/<id>; an id in more than one project goes to the first, and one Kit does not know stays text
+
+behaviour BEH-CHAT-16 "A reply is never cut off silently: a long one is finished, or the chat says it stopped"
+  in FEAT-CHAT
+  layer technical
+  source defined kit.notes.md#2026-11-04-0052
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Sometimes the chat gets cut off, see above." Both of the agent's answers to his long question stopped mid-sentence ("and per-user mem", "That costs only compute for the")
+  contract the cause: each reply may be at most 1024 tokens (AnthropicTriageChat.MaxTokens), and a reply that hits it is shown as if it were whole
+  contract my assumption: the limit rises to 4096, which a chat answer should rarely reach; a reply the model stops for length gets Kit's line "That reply was cut short. Ask me to go on." under it, so a cut is never silent
+  contract built: AnthropicTriageChat.MaxTokens is 4096; when the Messages API answers stop_reason max_tokens the server's answer carries truncated: true (absent otherwise), and the Chat page puts Kit's line under that reply. It sends nothing to the model and the agent is not told of it
+
+behaviour BEH-CHAT-17 "On a phone, Enter adds a new line and the send button sends; on a desktop, Enter sends and Shift+Enter adds a new line"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-04-1100
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Chat input: on a phone, Enter adds a new line and the send button sends. On a desktop, Enter sends and Shift+Enter adds a new line."
+  contract my assumption: "a phone" is a device whose main pointer is coarse (a touch screen), read with the `(pointer: coarse)` media query, so a tablet with a keyboard attached counts as a desktop
+  contract built: the box reads matchMedia('(pointer: coarse)') at each key press; when it matches, Enter is a new line and only the Send button sends. Otherwise Enter sends and Shift+Enter is a new line, as before. A browser with no matchMedia counts as a desktop
+
+behaviour BEH-CHAT-18 "Kit keeps a rough sense of how technical each user is, and pitches its replies to it"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-06-0001
+  review unreviewed
+  priority 5
+  pending
+  needs-context "Backlogged as you asked. When you pick it up: should the user see their profile and be able to correct it, or should it stay invisible and only shape the tone?"
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Kit keeps a rough profile of each user's technical level, tracking signs such as whether they hand-edit the repo and how technical their prompts are. The profile is meant to set the tone of Kit's replies."
+  contract my assumption: the profile only changes how replies are worded (jargon, how much is explained), never what Kit will do for the user or what it shows them
+
+behaviour BEH-CHAT-19 "The chat shows the state of the item it is showing him"
+  in FEAT-CHAT
+  layer ux
+  source defined kit.notes.md#2026-11-15-1250
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract his note (kit.notes.md#2026-11-15-1250): "When in chat you should see the state of the top of stack item that you are being shown"
+  contract my assumption: the state is the one the board shows for that item (for example pending, approved, blocked, built), next to its id, and it updates when he answers the item from the chat
+  contract my assumption: the state is the board column's words (Review requested, Proposed, Backlog, Queue, Blocked, In progress, Done, Denied), read with the item's schedule place as the board reads it
+  contract my assumption: he acts on an item in the chat by taking it off the block, so after Approve or Skip the block shows the next item's state and the approved item's new column is not shown there; Undo brings it back with its earlier state
+  contract my assumption: the chat holds only items that are his move, so Queue and Done are labelled from the board's own column titles and never show in the block

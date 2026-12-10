@@ -1,0 +1,14 @@
+behaviour BEH-GATE-H4 "Every note box warns that what you type is saved to the project's repository, which may be public"
+  in FEAT-NOTES
+  source inferred claude-code-bot#35
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitOpenNotes
+  contract a note is committed to the project's repository; when that repository is public, anyone can read the note there, and Kit serves it to anyone signed out (BEH-GATE-H1)
+  contract my assumption (kit#795, 2026-11-14): kit is private now, so "public" was wrong for kit's own notes and still right for a project in a public repo; the line says both until the box knows which it is. Back to Proposed because the wording he approved changed
+  contract my assumption: worded "Saved to this project's GitHub repository. If that repository is public, anyone can read it."
+  contract one line under the note box, the ask-for-behaviour box on the project page, and the board's box; replies are not covered yet
+  contract the wording he approved, before kit#795: "Public: this is saved to Kit's GitHub repository, which anyone can read." He can deny the line or change the wording
+  contract his question (kit-ui.notes.md#2026-10-31-0101), "What does this mean?": every note you write in Kit is saved as a file in the kit repo on GitHub, and that repo is public, so anyone can read it, even though Kit asks you to sign in to write. This card is the warning line already shown under each box you type a note into, so you never post something private by mistake. The title now says that plainly. Approve to keep the warning, deny if you'd rather not see it

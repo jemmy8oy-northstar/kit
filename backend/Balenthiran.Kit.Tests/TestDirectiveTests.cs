@@ -60,7 +60,7 @@ public sealed class TestDirectiveTests
     [Fact]
     public void BEH_ORCH_18_kits_primary_file_names_the_suite_script()
     {
-        var kit = File.ReadAllText(Path.Combine(RepoLayout.Root, "prototypes", "behaviour-ast", "behaviours", "kit.beh"));
+        var kit = File.ReadAllText(Path.Combine(RepoLayout.KitSpec, "project.kit"));
 
         var command = TestDirective.Read(kit);
 

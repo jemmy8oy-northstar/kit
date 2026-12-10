@@ -1,0 +1,73 @@
+behaviour BEH-PULL-1 "The project list comes from GitHub, not from the pod's working tree"
+  in FEAT-PULL
+  layer technical
+  source defined kit#88
+  priority 5
+  actor engineer
+  given repo:Remote
+  when runs command:KitServe
+  then reports origin:GitHub
+  contract today the list is readdirSync(behaviours/*.beh) against the checkout
+  contract the process happens to sit in — correct for a laptop, meaningless for a
+  contract pod whose clone is an implementation detail of its image
+
+behaviour BEH-PULL-2 "A public project's behaviours are served without a token, on a request of their own"
+  in FEAT-PULL
+  layer technical
+  source defined kit#88
+  priority 5
+  actor engineer
+  given project:Public
+  when runs command:KitServe
+  then reports auth:NotRequired
+  contract his instinct, quoted: "obviously beh from public repos dont need to be
+  contract authenticated so maybe can be returned faster" — so the split is not a
+  contract performance tweak layered on later, it is which credential the request needs
+  contract a public read that fails because a token could not be minted is a bug
+
+behaviour BEH-PULL-3 "A private project is served only against a live installation token"
+  in FEAT-PULL
+  layer technical
+  source defined kit#88
+  priority 5
+  actor engineer
+  given project:Private
+  when runs command:KitServe
+  then reports auth:InstallationToken
+  contract the kit-github secret he created on 2026-09-27 holds an app id, an
+  contract installation id and a private key — a credential that is EXCHANGED for a
+  contract short-lived token, never sent as one
+  contract an expired token is re-minted rather than returned as a failed read, which
+  contract is what he meant by "some similar refresh token mechanism to what you are using"
+
+behaviour BEH-PULL-4 "The backend parses, resolves and generates; the frontend renders what it is handed"
+  in FEAT-PULL
+  layer technical
+  source defined kit#88
+  priority 5
+  actor engineer
+  given request:Project
+  when runs command:KitServe
+  then reports work:ServerSide
+  contract "I am envisioning, the frontend has the UI, keep it light let the backend
+  contract do the heavy lifting" — so the generated test a screen shows is computed
+  contract server-side and arrives as data; the browser never carries the engine
+  contract this is also what makes the engine's language a private decision rather
+  contract than a public one
+
+# His kit#300 (2026-10-16): "Surely we don't need to reread every 120s could we not
+# just maintain some in memory cache which expires. So if a request is made it
+# checks if the cache has expired." An idle Kit then asks GitHub for nothing.
+behaviour BEH-PULL-5 "GitHub is read when a request finds the cached read expired, not on a timer"
+  in FEAT-PULL
+  layer technical
+  source defined kit#300
+  priority 1
+  actor engineer
+  given request:Project
+  when runs command:KitServe
+  then reports origin:GitHub
+  contract the cached read lives for KIT_PROJECTS_POLL seconds (default 120), counted from when the last read started
+  contract an /api request that finds it expired starts a read, and every request that arrives meanwhile joins that one read
+  contract the request waits up to 3 seconds for it; a slower or failed read serves the last snapshot and the read carries on
+  contract nothing reads GitHub while nobody is asking, except the one read at start-up

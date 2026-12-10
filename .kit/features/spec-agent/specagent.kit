@@ -1,0 +1,82 @@
+behaviour BEH-SPECAGENT-1 "A user designs their project in a conversation with a spec agent, and the answers become spec"
+  in FEAT-SPEC-AGENT
+  layer ux
+  source defined kit.notes.md#2026-10-31-1643
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "Kit takes me through the initial spec design of my project with a real time non code agent, we discuss what is the overrall vision for the project, together we determine what the data dependencies of the project are, whether there is a database dependency, whether there is a login requirement"
+  contract "The kit agent starts to ask me about specific user workflows and determines whether there are different classes of users so that it can group workflows by user classes"
+  contract my assumption: what the agent learns becomes unreviewed behaviours, features and epics, the same as I write from his notes, so the user approves or denies them on the board; a class of user is the `actor` a behaviour already names
+  contract his question, is a non-coding agent much cheaper: yes. It reads the spec and the conversation, not the repo, and runs no build or CI loop, so it can run on Sonnet. My estimate, not a measurement: a few cents a reply, under a dollar for a long design session, against $3 to $8 for one card built (BEH-USERS-9)
+  contract built: a project's page has "Design it with the spec agent", and the Chat has "Design this project"; either asks the same Haiku spec agent to lead, one topic at a time, through the vision, the classes of users, each class's workflows, the data, a database and sign-in, until he presses "Stop designing"
+  contract my assumption: each agreed topic is saved as a note on the project, one topic per note, and the coding agent files it as unreviewed spec, as it does his own notes; the agent writing behaviours itself waits for conflict checks (BEH-CONFLICT-3)
+
+behaviour BEH-SPECAGENT-2 "When the spec agent marks a feature ready, a coding agent builds it into dev and the user is told"
+  in FEAT-SPEC-AGENT
+  layer technical
+  source defined kit.notes.md#2026-10-31-1643
+  review approved
+  priority 4
+  pending
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardQueue
+  contract "As the spec is created and the agent marks it as ready for implementation the feature gets created and a worker agent picks up the agent and gets cracking"
+  contract my assumption: "ready" is the move from the Backlog to the Queue that exists today; the coding agent is BEH-USERS-9, and "I get notified when a feature is implemented" is a notification (BEH-NOTIFY-1, BEH-NOTIFY-3)
+  contract his question, is a coding harness such as Claude Code sufficient or necessary: sufficient. My default is the Claude Agent SDK (Claude Code's own engine, run without a terminal), given Kit's dev process as its instructions (BEH-USERS-4) and Kit's commands as tools
+  contract his question, is a separate Kit agent needed beside it: my default is no. Kit's process and tools go into the one coding agent, and the only second agent is the spec agent, which writes no code
+  contract his note (kit-ui.notes.md#2026-11-03-2330): the API key is in and the spend cap is the user's credit plus their own daily, weekly or monthly allowance, so this waits only on BEH-USERS-9 being built, and is built straight after it
+
+behaviour BEH-SPECAGENT-3 "A technical question to the spec agent goes on an open-questions board, and the coding agent answers it there"
+  in FEAT-SPEC-AGENT
+  layer ux
+  source defined kit.notes.md#2026-10-31-1643
+  review unreviewed
+  priority 4
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "When I have technical questions I am able to ask the non coder agent and it is able to delegate to a coder agent to answer - i think to start with this just gets posted to an open questions board"
+  contract my assumption: the board is the project's Questions tab (BEH-SHEET-2), with the asker shown; an answer arrives when the coding agent next wakes, and answering at once comes later, as he said
+  contract built: in the Chat the spec agent offers to ask the coding agent what the spec cannot answer, and with his yes calls ask_coding_agent; the page leaves "Question for the coding agent: …" as a note on the project, says so with an Undo, and the coding agent answers it when it next works
+  contract my assumption, replacing the Questions tab for now: the answer goes on the card the question is about, as "his question, …: answer", the way his questions in notes are already answered; the Questions tab holds what Kit asks him, so his questions to it are not mixed in
+
+behaviour BEH-SPECAGENT-4 "The coding agent's blockers go on the same board, and the spec agent talks each one through with the user"
+  in FEAT-SPEC-AGENT
+  layer ux
+  source defined kit.notes.md#2026-10-31-1643
+  review approved
+  priority 2
+  needs-context "It is live (kit#620 merged, promoted in kit#622): open a card in the Inbox and tap Talk it through. If you leave it, nothing is spent."
+  actor engineer
+  when opens page:KitInbox
+  then sees region:KitMain
+  contract "When the agent encounters unforeseen blockers it asks its own questions to its own open question board. The inbox can be used to address questions from the coder agent. The next step is instead to have the non coder agent discuss these open questions with the human"
+  contract "Having a page where all of this spec work is triaged or consulted via a non coder agent… the user can discuss just like I can with gemini as a first step before the coder agent takes a look"
+  contract my assumption: this is the next thing he named, so it is the first spec-agent card to build: a chat beside an Inbox item that knows the card, its project's spec and the question, and whose agreed answer is written back as the reply
+  contract my assumption: it needs a model API key and a spend cap set by him first, the same gate as BEH-USERS-9, so the page is built switched off until both are set
+  contract "I have added a kit-anthropic secret with the key Anthropic__ApiKey to unblock the creation of the triage chat. Let's use haiku for this" (kit.notes.md#2026-11-02-1204)
+  contract built: every card in the Inbox has "Talk it through", which opens a chat with the spec agent on claude-haiku-5-5. It knows the card as the corpus writes it and every epic, feature and behaviour title in the project, and it writes nothing: "Use as my words" puts a reply in the card's own box, and his Answer, Comment or Deny posts it
+  contract my assumption: the chat lives in the page only and is sent whole each turn, so closing the card forgets it; keeping chats is for when the spec agent writes spec itself (BEH-SPECAGENT-1)
+
+behaviour BEH-SPECAGENT-5 "In a new project's first analysis, the spec agent researches the market and what competitors already do"
+  in FEAT-SPEC-AGENT
+  layer ux
+  source defined kit.notes.md#2026-11-03-1019
+  review approved
+  priority 5
+  pending
+  needs-context "It needs web search, which costs per query on top of the model; say if it may spend, and how much a design session may cost."
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "Kit as part of initial analysis kit helps you with market research and assessing what the competitors do"
+  contract my assumption: it is one step of the design conversation in BEH-SPECAGENT-1, not a page of its own: the agent names the closest existing products, what each does and charges, and where the user's idea differs, and writes that as a note on the project for the user to keep or discard
+  contract my assumption: it needs web search, which costs per query on top of the model, so it runs once when the project starts and again only when asked
+  contract my assumption on the spend cap he has not set: 100 replies a day per server (KIT_TRIAGE_DAILY_LIMIT changes it, 0 switches it off), each at most 1024 tokens out, with the card cached. My estimate, not a measurement: about a cent a reply on Haiku, so at most about a dollar a day
+  contract "I have the kit Anthropic api $10 credit with no auto credit. Let's see how long this lasts for personal use" (kit.notes.md#2026-11-02-1212)
+  contract my assumption: the daily cap stays at 100 replies, since his $10 with no top-up is the hard stop; when the credit runs out a reply fails, costs nothing from the allowance, and the chat says it could not answer
+  contract my assumption: without the key the Inbox shows no chat at all, and a reply that fails costs nothing from the day's allowance

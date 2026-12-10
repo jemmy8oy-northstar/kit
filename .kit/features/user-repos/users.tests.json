@@ -1,0 +1,62 @@
+{
+  "BEH-USERS-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs",
+      "title": "A_project_is_a_repo_with_a_beh_file_on_its_default_branch"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs",
+      "title": "Every_page_of_the_installation_is_read"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs",
+      "title": "A_token_is_minted_for_the_users_own_installation"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs",
+      "title": "GitHub_failing_is_a_reason_never_an_empty_list"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs",
+      "title": "A_user_with_a_connected_GitHub_sees_those_repos_and_the_operator_is_unaffected"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs",
+      "title": "No_link_or_no_service_leaves_the_list_empty_as_before"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs",
+      "title": "A_GitHub_failure_is_said_in_the_list_and_is_not_an_empty_one"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs",
+      "title": "The_server_wires_it_only_when_Kit_holds_the_App_credential"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx",
+      "title": "BEH-USERS-2: lists the repos in a user’s own GitHub, each linking to the repo"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx",
+      "title": "BEH-USERS-2: says so when GitHub could not be read, and does not show an empty list"
+    }
+  ],
+  "BEH-USERS-3": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx",
+      "title": "BEH-USERS-3: the links carry the normalised name and the account, and are shown for an empty list"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx",
+      "title": "BEH-USERS-3: the links are absent while the name is empty"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx",
+      "title": "BEH-USERS-3: without a connected account only the first step shows"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx",
+      "title": "BEH-USERS-3: the form shows beside a non-empty list, and not for the operator or a GitHub that could not be read"
+    }
+  ]
+}

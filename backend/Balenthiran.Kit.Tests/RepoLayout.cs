@@ -17,6 +17,14 @@ internal static class RepoLayout
     /// </summary>
     internal static string Behaviours => Path.Combine(Root, "prototypes", "behaviour-ast", "behaviours");
 
+    /// <summary>Kit's OWN live spec, a feature tree since claude-code-bot#151: <c>project.kit</c>, <c>features/</c> and its sidecars.</summary>
+    internal static string KitSpec => Path.Combine(Root, ".kit");
+
+    /// <summary>Kit's own spec composed into one corpus text, as Kit reads it (<see cref="Balenthiran.Kit.Database.FeatureTree.Compose"/>).</summary>
+    internal static string KitSpecText() =>
+        Balenthiran.Kit.Database.FeatureTree.Compose(
+            Balenthiran.Kit.Database.FeatureTree.ReadFiles(new Balenthiran.Kit.Database.CheckFileSystem(), KitSpec));
+
     /// <summary>
     /// A copy of the corpora the goldens were recorded from, laid out as a repository so a view's
     /// <c>corpus</c> path (relative to the root) reads exactly as the goldens recorded it

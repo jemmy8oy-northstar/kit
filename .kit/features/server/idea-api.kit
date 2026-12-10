@@ -1,0 +1,11 @@
+behaviour BEH-IDEA-API-1 "A `# kit:idea` file is flagged as ideas in the project list and view"
+  in FEAT-SERVER
+  layer technical
+  source defined kit#284
+  priority 5
+  actor engineer
+  given corpus:IdeasFile
+  when runs command:KitUi
+  then reports project:Idea
+  contract true or absent, never false, so no response that predates it changes shape
+  contract only the directive line counts; a comment that mentions kit:idea does not

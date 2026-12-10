@@ -1,0 +1,73 @@
+behaviour BEH-WRITE-1 "An edit splices one block, so every comment in the corpus survives"
+  in FEAT-WRITER
+  layer technical
+  actor engineer
+  source defined
+  priority 5
+  given corpus:WithComments
+  when runs command:KitWrite
+  then reports comment:Preserved
+  contract a round-trip through parse() would delete every comment in the file, and
+  contract snip-it.beh's nine opening lines are the caveat everything else rests on
+
+behaviour BEH-WRITE-2 "An edit that would not parse never reaches the disk"
+  in FEAT-WRITER
+  layer technical
+  actor engineer
+  source defined
+  priority 5
+  given step:Malformed
+  when runs command:KitWrite
+  then raises error:WouldNotParse
+  contract the corpus is the source of truth for everything else Kit says, so a
+  contract writer that can corrupt it is worse than one that cannot write at all
+
+behaviour BEH-WRITE-3 "An edit that would change a neighbouring behaviour is refused"
+  in FEAT-WRITER
+  layer technical
+  actor engineer
+  source defined
+  priority 5
+  given splice:OffByOne
+  when runs command:KitWrite
+  then raises error:CollateralChange
+  contract a step landing in the next behaviour parses perfectly and is silently
+  contract wrong — the worst failure a writer can have
+
+behaviour BEH-WRITE-4 "The writer never touches git, and the file proves it rather than promising it"
+  in FEAT-WRITER
+  layer technical
+  actor engineer
+  source defined
+  priority 5
+  given decision:LapsedDefault
+  when runs command:KitWrite
+  then reports commit:None
+  contract a bot that commits to a spec repo cannot be un-added after the first
+  contract surprise, so the absence of child_process is asserted from source
+
+behaviour BEH-WRITE-5 "A write route is unreachable unless the server is bound to loopback"
+  in FEAT-WRITER
+  layer technical
+  actor engineer
+  source defined
+  priority 5
+  given host:Routable
+  when runs command:KitUi
+  then reports status:Forbidden
+  contract decision 1 said local tool; combining reachable-from-the-network with
+  contract edits-files-in-the-working-tree is an unauthenticated remote write, and
+  contract it would arrive as a --host flag rather than as a decision of his
+
+behaviour BEH-WRITE-6 "A hostile page gets no CORS header, so it cannot write through the browser"
+  in FEAT-WRITER
+  layer technical
+  actor engineer
+  source defined
+  priority 5
+  given origin:Hostile
+  when runs command:KitUi
+  then reports header:Absent
+  contract access-control-allow-origin: * was defensible while the server could
+  contract not write; with a write route it means any page the developer has open
+  contract can edit their working tree

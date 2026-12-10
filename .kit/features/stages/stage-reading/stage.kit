@@ -1,0 +1,42 @@
+behaviour BEH-STAGE-9 "The agent decides which stage each feature is at; he only reads the stage board, and never drags a card"
+  contract to be deleted (BEH-TICKET-6): it is a rule of the feature board, which goes with the ticket model (BEH-TICKET-6); not removed until the owner confirms the list
+  in FEAT-STAGE-READING
+  source inferred kit.notes.md#2026-10-19-0823
+  source inferred kit.notes.md#2026-10-19-1616
+  review approved
+  priority 2
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "used by the bot to group features into a rough completion stage based off the provided spec that the dev has filled in and implementation state"
+  contract "the human can use it to quickly identify what work is left to be done": the board is for reading, and he never has to move a card
+  contract every feature goes through the stages; a simple one just needs less written at each, and a one-line answer is enough
+  contract the agent writes the stage line and moves it on when it rereads the feature; "rough" means a stage can lag the spec by a wake
+  contract his question (kit-ui.notes.md#2026-10-27-2116), "What does this mean": each feature's column on the Stages page (problem, ux, logic, development, ui) is my judgement of how far along it is, written into the spec as its `stage` line. You never set or drag it; you read the board to see what is left. If a column looks wrong, leave a note on the feature and I move it
+
+behaviour BEH-STAGE-10 "A feature with anything built sits at development, or at ui once all of it is built"
+  contract to be deleted (BEH-TICKET-6): it places features on the feature board, which goes with the ticket model (BEH-TICKET-6); not removed until the owner confirms the list
+  in FEAT-STAGE-READING
+  source inferred kit.notes.md#2026-10-19-1616
+  review approved
+  priority 2
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract my assumption: a feature with every behaviour built is at ui, since UI is the stage that stays open after development (BEH-STAGE-4); one with some built is at development
+  contract my assumption: engine features with no screen (kit.beh's parser, writer, server) still go to ui when built, so the board reads "nothing left but polish"
+  contract a build is never "rough": a feature with a built behaviour still at problem, ux or logic turns the suite red. On 2026-10-22 that caught FEAT-COMMENTS, built the day before and left at problem
+
+behaviour BEH-STAGE-11 "A feature with nothing built yet sits at the furthest stage its spec has reached"
+  contract to be deleted (BEH-TICKET-6): it places features on the feature board, which goes with the ticket model (BEH-TICKET-6); not removed until the owner confirms the list
+  in FEAT-STAGE-READING
+  source inferred kit.notes.md#2026-10-19-1616
+  review approved
+  priority 2
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract my assumption: problem for one-line ideas, ux for who-does-what steps, logic once its rules are written
+  contract built by the agent's reading, so no test can say a placement is right; BEH-STAGE-9's test holds only that one is written
+  contract his question (kit-ui.notes.md#2026-10-27-2116), "What does this mean": BEH-STAGE-10 places anything with code (development, or ui once all built). This card covers features with no code yet, where I go by the writing: a one-line idea sits at problem, one that says who does what step by step sits at ux, and one whose rules are written down sits at logic
+  contract his question (kit-ui.notes.md#2026-10-28-2353), "Do you mean spec wise? It's placed on the board by what stage it's at": yes, spec-wise. The title said "how much of it is written", and it now says what it means: the stage is the furthest of ux, behaviour, ui and implementation that the feature has, and with no code that is the furthest its spec has reached

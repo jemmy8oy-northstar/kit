@@ -2,12 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { kitSpecText, kitTestMappings } from './kitSpec'
 
 // BEH-AGENTPAGE-1 is deleted: the owner said the agents page adds nothing. These tests keep the
 // removal honest: the page, its route and its navbar link are gone, and Runs is untouched.
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const UI_SRC = path.join(HERE, '..')
-const BEHAVIOURS = path.join(HERE, '..', '..', '..', 'behaviours')
 
 const read = (file: string) => fs.readFileSync(file, 'utf8')
 
@@ -26,12 +26,11 @@ describe('the agents page is removed (BEH-AGENTPAGE-1)', () => {
   })
 
   it('BEH-AGENTPAGE-1 kit-ui.tests.json has no mapping for the card, so no mapping names a missing file', () => {
-    const mappings = JSON.parse(read(path.join(BEHAVIOURS, 'kit-ui.tests.json'))) as Record<string, unknown>
-    expect(Object.keys(mappings)).not.toContain('BEH-AGENTPAGE-1')
+    expect(kitTestMappings()).not.toContain('BEH-AGENTPAGE-1')
   })
 
   it('BEH-AGENTPAGE-1 kit-ui.beh has no card and no FEAT-AGENTS feature', () => {
-    const corpus = read(path.join(BEHAVIOURS, 'kit-ui.beh'))
+    const corpus = kitSpecText()
     expect(corpus).not.toMatch(/^behaviour BEH-AGENTPAGE-1\b/m)
     expect(corpus).not.toMatch(/^feature FEAT-AGENTS\b/m)
   })

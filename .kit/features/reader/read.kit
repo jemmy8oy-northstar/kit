@@ -1,0 +1,10 @@
+behaviour BEH-READ-1 "The reader refuses when its two counts disagree"
+  in FEAT-READER
+  layer technical
+  priority 5
+  actor engineer
+  given file:CountsDisagree
+  when runs command:KitCheck
+  then exits status:Two
+  contract the two counts must be different MECHANISMS — position versus lexical
+  contract structure — or agreement between them proves nothing

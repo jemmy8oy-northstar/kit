@@ -56,7 +56,9 @@ public static class FeatureTree
 
     private const string LastImprovedBy = "lastImprovedBy";
 
-    private static readonly Regex Field = new(@"^(in FEAT-[A-Z0-9-]+|stage [a-z]+)\z", RegexOptions.CultureInvariant);
+    // A feature may sit in an epic as well as in features (kit's FEAT-USER-SIGNUP is `in EPIC-KIT-USERS`), so a README
+    // carries `in EPIC-X` as a field too; only a FEAT parent is ever a folder.
+    private static readonly Regex Field = new(@"^(in (FEAT|EPIC)-[A-Z0-9-]+|stage [a-z]+)\z", RegexOptions.CultureInvariant);
 
     private static readonly Regex Header = new(@"^[ \t]*behaviour[ \t]+([A-Z][A-Z0-9-]*)[ \t]", RegexOptions.CultureInvariant);
 

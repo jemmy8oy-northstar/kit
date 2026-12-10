@@ -1,0 +1,394 @@
+{
+  "BEH-TICKET-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_1_a_ticket_on_the_board_shows_its_status_and_open_questions_and_no_spec_text"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_1_the_spec_of_a_change_is_read_from_that_changes_feature_branch"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_1_two_changes_give_two_tickets_each_on_its_own_feature_branch"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx",
+      "title": "shows each ticket with its status and its open question (BEH-TICKET-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the board page keeps its ticket view and the navbar has no Features link (BEH-TICKET-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "draws each ticket inside the tickets region and no ticket inside a behaviour card (BEH-TICKET-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx",
+      "title": "shows the behaviours a ticket changes as its own list, and a ticket that names none stays in its column, under no behaviour (BEH-TICKET-1)"
+    }
+  ],
+  "BEH-TICKET-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_a_note_reaches_triage_and_makes_a_ticket"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_a_comment_on_a_card_reaches_triage_and_makes_a_ticket"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_a_chat_message_he_has_Kit_note_reaches_triage_as_a_note_and_makes_a_ticket"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_triage_makes_its_spec_change_on_a_feature_branch_and_never_on_the_default_branch"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_a_card_triage_removes_is_marked_to_be_deleted_with_its_reason_and_not_deleted_outright"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_a_note_that_asks_for_two_separate_changes_gives_two_tickets_one_per_change_each_on_its_own_feature_branch"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_the_triage_task_asks_for_one_work_item_for_each_separate_change_a_note_asks_for"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_a_note_that_asks_for_one_change_gives_one_ticket_not_a_split"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_a_second_note_waits_while_triage_runs_for_the_first_and_its_triage_starts_only_after_the_first_notes_tickets_are_written"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_a_second_note_is_triaged_against_the_tickets_the_first_note_made_so_it_adds_no_duplicate_ticket"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_triage_adds_a_backlog_ticket_marked_as_depending_on_the_tickets_it_names"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_a_dependency_naming_no_ticket_is_a_question_on_the_dependent_ticket_and_is_not_added_silently"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_2_the_triage_task_tells_triage_how_to_name_the_tickets_a_new_one_depends_on"
+    }
+  ],
+  "BEH-TICKET-3": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_3_a_ticket_with_an_open_question_for_him_is_blocked_and_stays_the_same_ticket"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_3_blocked_combines_with_ready_and_setting_and_clearing_the_tag_leaves_the_state_ready"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_3_his_reply_is_recorded_on_the_ticket_and_the_ticket_moves_to_ready_once_no_question_is_open"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_3_if_he_stays_silent_on_a_blocked_ticket_triage_acts_on_the_default_written_on_it"
+    }
+  ],
+  "BEH-TICKET-10": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_10_once_the_silence_line_has_passed_with_no_reply_kit_starts_a_triage_that_acts_on_the_default_with_no_note"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_10_a_project_with_no_silence_line_waits_for_him_however_long_he_is_silent"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_10_kit_acts_once_on_a_block_so_a_triage_that_leaves_it_blocked_starts_no_loop"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_10_a_ticket_he_has_replied_on_is_not_silent_and_kit_does_not_act_on_its_default"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_10_a_blocked_ticket_with_no_comments_is_acted_on_one_silence_after_kit_first_sees_it"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_10_another_kit_comment_on_the_ticket_does_not_restart_the_silence"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_10_the_silence_line_is_a_whole_number_of_hours_from_1_to_720_and_anything_else_is_off"
+    }
+  ],
+  "BEH-TICKET-11": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_11_an_idle_project_with_the_drive_line_starts_its_goals_next_card_at_spec_and_says_so"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_11_a_project_with_no_drive_line_waits_for_his_notes"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_11_a_drive_line_not_spelled_on_reads_as_off"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_11_a_project_moves_one_card_at_a_time_and_a_run_that_fails_holds_the_driver_instead_of_draining_the_epic"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_11_a_built_pull_request_not_yet_merged_keeps_the_project_busy"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_11_a_card_another_ticket_already_holds_under_its_own_slug_is_not_driven_again"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_11_a_proposal_a_denied_card_one_in_review_a_paused_one_and_a_card_under_no_epic_are_never_driven"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_11_a_migrated_ticket_with_no_bundle_is_driven_but_a_blocked_one_waits_for_him"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_11_a_goal_epic_with_only_proposals_and_denied_cards_left_has_nothing_to_drive"
+    }
+  ],
+  "BEH-TICKET-14": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_14_the_mark_is_kept_on_the_ticket_not_in_the_spec_and_the_board_shows_what_it_waits_on"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_14_a_dependency_reaching_merged_is_met_and_a_denied_or_unfinished_one_stays_unmet"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx",
+      "title": "shows a dependent ticket as waiting, with the ids it waits on beside it, and not as blocked (BEH-TICKET-14, BEH-TICKET-13)"
+    }
+  ],
+  "BEH-TICKET-13": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_13_a_dependent_ticket_is_skipped_by_the_wake_and_reported_as_waiting_not_as_blocked"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_13_once_the_last_dependency_is_met_the_dependent_ticket_is_eligible_and_wakes_under_BEH_ROUTE_2_with_no_note"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_13_a_ticket_triage_made_with_a_dependency_waits_as_triaged_and_goes_to_spec_once_the_dependency_is_met_and_it_is_scheduled"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_13_the_driver_skips_a_waiting_ticket_and_takes_the_next_card_by_priority_with_no_unmet_dependency"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_13_a_dependency_on_a_blocked_ticket_is_unmet_so_the_dependent_keeps_waiting_and_the_blocked_ticket_keeps_its_own_block"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_13_regression_a_ticket_with_no_dependency_mark_is_woken_exactly_as_before"
+    }
+  ],
+  "BEH-TICKET-4": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_4_a_ready_ticket_goes_to_technical_design_then_to_implementation_in_that_order"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_4_technical_design_can_block_its_ticket_with_a_question_and_clear_it_when_no_question_is_open"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_4_implementation_can_block_its_ticket_with_a_question_and_clear_it_when_no_question_is_open"
+    }
+  ],
+  "BEH-TICKET-5": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_5_a_bundle_that_fails_its_shape_check_is_listed_on_the_board_with_the_line_that_is_wrong_and_no_build_starts"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_5_a_well_formed_bundle_is_not_listed_as_malformed_and_its_build_run_starts_as_before"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_5_triage_rewrites_a_malformed_bundle_so_that_it_parses_keeps_its_cards_and_notes_and_puts_each_item_on_its_own_line"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_5_after_triage_rewrites_a_malformed_bundle_the_fix_is_recorded_beside_the_ticket"
+    }
+  ],
+  "BEH-TICKET-6": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the global menu links to the epic board and the ticket board, and neither the feature board nor the spec board is in it (BEH-TICKET-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the board switch offers the epic board and the ticket board and no feature or spec view (BEH-TICKET-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "BEH-EPIC-4 is its own page: /epics opens the epic board, with no switch option standing for it (BEH-TICKET-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "a ticket's feature page still opens from its feature branch (BEH-TICKET-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the feature and spec pages stay reachable by their own URLs after the boards leave the top bar (BEH-TICKET-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "a spec a ticket names still has its page, opened by its id (BEH-TICKET-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "lists each open ticket once, in its state column, and flags each blocked one (BEH-TICKET-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/ticketBoardSpec.test.ts",
+      "title": "marks the eight cards BEH-TICKET-6 names as to be deleted, with a reason beside each, and removes none (BEH-TICKET-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/ticketBoardSpec.test.ts",
+      "title": "BEH-BOARD-10 to BEH-BOARD-21 carry no deletion mark and are still in the corpus (BEH-TICKET-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/ticketBoardSpec.test.ts",
+      "title": "BEH-EPIC-4 and BEH-NARR-1 are kept, unmarked (BEH-TICKET-6)"
+    }
+  ],
+  "BEH-TICKET-7": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx",
+      "title": "still shows a ticket that names no epic, on the ticket board (BEH-TICKET-7)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx",
+      "title": "lists every feature its specs sit in, and every spec it touches (BEH-TICKET-7)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx",
+      "title": "counts a ticket toward each epic it names, through the features its specs sit in (BEH-TICKET-7)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx",
+      "title": "counts a ticket that names no epic toward no epic (BEH-TICKET-7)"
+    }
+  ],
+  "BEH-TICKET-8": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx",
+      "title": "counts each open epic’s tickets by state, a blocked ticket once in the state it is in (BEH-TICKET-8)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx",
+      "title": "computing the status opens no feature or spec page (BEH-TICKET-8)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Epics.test.tsx",
+      "title": "shows a project's first open epic first, as its goal (BEH-TICKET-8)"
+    }
+  ],
+  "BEH-TICKET-9": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs",
+      "title": "BEH_TICKET_9_a_project_with_open_behaviours_gets_one_ticket_per_open_item_and_a_built_or_stopped_behaviour_gets_none"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs",
+      "title": "BEH_TICKET_9_each_migrated_ticket_carries_the_state_its_behaviour_shows_on_the_board"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs",
+      "title": "BEH_TICKET_9_the_migration_covers_a_project_other_than_kit"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs",
+      "title": "BEH_TICKET_9_after_migration_every_card_is_still_there_with_the_same_text_including_the_eight_on_the_deletion_list"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs",
+      "title": "BEH_TICKET_9_a_project_with_no_open_behaviour_writes_no_tickets"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TicketMigrationTests.cs",
+      "title": "BEH_TICKET_9_a_project_that_already_has_tickets_is_not_migrated_again"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs",
+      "title": "BEH_TICKET_9_a_project_whose_repo_still_holds_its_beh_files_stays_listed_after_migration"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx",
+      "title": "once the tickets of a project are written, its project page no longer links to its behaviour board (BEH-TICKET-9)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx",
+      "title": "a project with no tickets written yet keeps its behaviour board link (BEH-TICKET-9)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx",
+      "title": "a migrated project still has its project page, its settings and its spec pages open (BEH-TICKET-9)"
+    }
+  ],
+  "BEH-TICKET-12": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_12_a_note_triage_has_not_reached_shows_no_triage_tag_and_keeps_its_source_tag"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_12_a_note_triage_turned_into_a_bundle_shows_the_triage_tag_beside_its_source_tag"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_12_a_note_triage_set_aside_shows_the_triage_tag"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_12_a_note_triage_put_in_the_backlog_shows_the_triage_tag"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_12_the_triage_mark_is_stored_beside_the_note_and_the_note_text_is_byte_identical"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_TICKET_12_a_note_the_user_writes_with_the_word_Triaged_in_its_text_shows_no_triage_tag"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/NotesPanel.test.tsx",
+      "title": "shows a \"Triaged\" tag beside the source tag of a note triage has taken, and none on one it has not"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/NotesPanel.test.tsx",
+      "title": "a note whose text says \"Triaged\" shows no triage tag: only triage sets it"
+    }
+  ]
+}

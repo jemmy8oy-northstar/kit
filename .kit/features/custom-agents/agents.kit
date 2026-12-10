@@ -1,0 +1,13 @@
+behaviour BEH-AGENTS-1 "Custom agents, such as a Kit health agent or a QA agent, run with objectives and goals the user configures"
+  in FEAT-CUSTOM-AGENTS
+  layer ux
+  source defined kit.notes.md#2026-11-02-1857
+  review approved
+  priority 5
+  pending
+  needs-context "Custom agents spend on every run and start from the security agent (BEH-SECAGENT-1); both wait on your spend cap."
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract "On this point a later backlog feature could be various custom agents. Kit health agent, QA agent with configurable objectives and goals."
+  contract my assumption: the security agent (BEH-SECAGENT-1) is the first of these, and the others reuse its switch in Settings and its way of filing tickets

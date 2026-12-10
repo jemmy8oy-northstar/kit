@@ -1,0 +1,97 @@
+behaviour BEH-COMMIT-1 "Commit creates a branch off dev, and never a commit on dev"
+  in FEAT-COMMIT
+  layer technical
+  source defined kit#88
+  priority 5
+  actor engineer
+  given change:Pending
+  when runs command:KitCommit
+  then reports branch:Created
+  contract answering the question mark in his own sentence: it has to be a branch
+  contract a spec written before its code exists makes check.js exit 1 BY DESIGN
+  contract (kit.beh BEH-GATE-1), so committing to dev would push a known-red tree
+  contract onto the branch every other PR is measured against
+  contract ⚠️ UNBUILT: git-store.js defaults to `opts.branch || currentBranch(cwd)`,
+  contract so today a pod would push a phone edit onto whatever branch its clone sits on
+
+behaviour BEH-COMMIT-2 "The commit is attributed to Kit, not to the person who pressed Commit"
+  in FEAT-COMMIT
+  layer technical
+  source defined docs/design/process.md#3
+  priority 5
+  actor engineer
+  given change:Pending
+  when runs command:KitCommit
+  then reports author:Kit
+  contract his override on kit#88, 2026-09-30: "Let's let the commit belong to kit
+  contract for now… using the gh app speeds up timelines"
+  contract ⚠️ THIS IS A TRADE HE MADE KNOWINGLY, NOT A LIMITATION — commit
+  contract attribution was the argument that carried the earlier web-flow decision,
+  contract and he judged shipping sooner worth more while Kit has one user
+  contract the condition for revisiting it is a SECOND USER, not a date
+
+behaviour BEH-COMMIT-3 "A pull request is opened for the branch, because that is where the work is picked up"
+  in FEAT-COMMIT
+  source defined kit#88
+  priority 5
+  actor engineer
+  given branch:Pushed
+  when runs command:KitCommit
+  then reports pull:Opened
+  contract "Here the AI (you for now) can read the behaviour changes, update the
+  contract generated tests, update inferences etc, implement changes in the app to get
+  contract the tests passing - raise a PR"
+  contract the PR is the handover: a pushed branch with no PR is invisible to every
+  contract instrument that looks for work
+
+behaviour BEH-COMMIT-4 "A new behaviour fails Kit's check until a test names it, and that failure is the to-do list, not a fault"
+  in FEAT-COMMIT
+  layer technical
+  source inferred kit#88
+  review approved
+  priority 4
+  actor engineer
+  given branch:Pushed
+  when runs command:KitCheck
+  then exits status:One
+  serves BEH-COMMIT-3
+  contract MEASURED on 2026-09-30, on a throwaway copy of this corpus directory:
+  contract adding one unimplemented behaviour took `20/20 behaviour(s) have a test
+  contract naming them` to `20/21` and exit 0 to exit 1
+  contract so "the tests are failing" is the normal state of a fresh Kit branch, and
+  contract anything that treats a red branch as a fault will fight the workflow he
+  contract described rather than serve it
+
+behaviour BEH-COMMIT-5 "The project page lists the edits that have not reached dev yet, and the pull request they wait in"
+  in FEAT-COMMIT
+  source inferred kit#118
+  review approved
+  priority 3
+  actor engineer
+  given change:Pending
+  when opens page:KitHostedProject
+  then sees region:KitHostedPending
+  serves BEH-ACT-4
+  contract "some feature where we have some branch convention or kit/ or soemthing
+  contract where you can view in kit the pending updates before they are merged"
+  contract the branch half is already settled by BEH-ACT-4 (one edits branch, one
+  contract pull request), so what is left of his ask is the VIEW
+  contract pending = the commits on kit/hosted that dev does not have, newest first,
+  contract each with the behaviour id it touched; plus the open Commit pull request,
+  contract linked, when there is one
+  contract nothing pending shows nothing: no empty panel on a project with no edits
+
+# His kit#300 (2026-10-16): "When I merge spec into dev is it coming up on boards?"
+# It was not, until a restart: only the entrypoint merged dev into kit/hosted.
+behaviour BEH-COMMIT-6 "A spec merged into dev reaches the board on the next read, without a restart"
+  in FEAT-COMMIT
+  layer technical
+  source defined kit#300
+  priority 1
+  actor engineer
+  given change:MergedIntoDev
+  when runs command:KitServe
+  then reports origin:GitHub
+  contract before every KIT_PROJECTS read (BEH-PULL-5) the pod merges dev into its edits branch and pushes, as the entrypoint does at start-up
+  contract it holds the same lock as an edit, so a merge never lands between an edit's write and its commit
+  contract already up to date does nothing; a merge that conflicts is aborted, the branch is left as it was, and stderr says so

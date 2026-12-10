@@ -1,0 +1,99 @@
+behaviour BEH-STAGE-1 "A separate board takes every feature through five stages: problem, UX, logic, development, UI"
+  contract to be deleted (BEH-TICKET-6): the feature board it draws goes with the ticket model (BEH-TICKET-6); not removed until the owner confirms the list
+  in FEAT-STAGES
+  source defined kit.notes.md#2026-10-19-0823
+  priority 2
+  review approved
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract the stages, in order: problem statement, UX requirements, business logic, development, UI requirements
+  contract separate from the behaviour board (FEAT-BOARD) for now; unifying the two is a later call, before a public release
+  contract a column per stage, a card per feature, coloured by project as the behaviour board's are
+
+behaviour BEH-STAGE-3 "Development is iterative and runs through the spec: behaviours are added and refined until they are built"
+  in FEAT-STAGES
+  source defined kit.notes.md#2026-10-19-0823
+  priority 3
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract a feature in development shows its behaviours' progress, built out of total, from the same counts the project page uses
+
+behaviour BEH-STAGE-4 "UI requirements come last but are never locked: they can be written at any stage and refined later"
+  in FEAT-STAGES
+  source defined kit.notes.md#2026-10-19-0823
+  priority 3
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "well defined ui requirements can be restrictive and often change": writing UI early never moves a feature past development
+  contract built by construction: a feature's stage is only its written `stage` line, and nothing computes it from content, so UI written early moves nothing (kit#388)
+
+behaviour BEH-STAGE-5 "The agent turns a note that describes a complex feature into a feature at the problem stage"
+  in FEAT-STAGES
+  in FEAT-NOTES
+  source defined kit.notes.md#2026-10-19-0823
+  priority 3
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract the note's words become the problem statement's draft, and the note archives itself once folded (BEH-NOTE-11)
+  contract the agent decides a note is a feature; he can move it back to a note by denying it
+  contract built by the agent: his 2026-10-19 19:33Z note became FEAT-BELL and FEAT-COMMENTS, each written at the problem stage with its children inferred
+  contract the agent's own process, so no test can name it; BEH-STAGE-10's test holds the other end, that a feature leaves problem once anything in it is built
+
+behaviour BEH-STAGE-6 "Overlap between features is the agent's concern, not his"
+  in FEAT-STAGES
+  source defined kit.notes.md#2026-10-19-0823
+  priority 4
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract the agent finds shared upstream dependencies between features and keeps them DRY during development; the board never asks him to
+  contract built by construction: no page in Kit asks him about overlap, and a feature's card shows only its own behaviours; where two features share one, the behaviour carries both `in` lines (BEH-STAGE-5 and FEAT-NOTES)
+
+# Was "only a feature with a stage line is on the board", my inference. His answer
+# on it (kit-ui.notes.md 2026-10-20 07:13Z) replaced it with a column.
+behaviour BEH-STAGE-7 "A feature with no stage line sits in an Unstaged column, so it can be found and staged"
+  contract to be deleted (BEH-TICKET-6): the Unstaged column is on the feature board, which goes with the ticket model (BEH-TICKET-6); not removed until the owner confirms the list
+  in FEAT-STAGES
+  source inferred kit.notes.md#2026-10-19-0823
+  source defined kit.notes.md#2026-10-20-0713
+  priority 2
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "I think we need some unstated column rather than leaving it off the board so that they can be found and staged"
+  contract my assumption: Unstaged is the first column, before problem, since staging a feature moves it rightwards out of it
+  contract a stage line holds one of problem, ux, logic, development, ui; a second one is refused, as a second priority is
+
+behaviour BEH-STAGE-12 "A feature whose behaviours are all built sits in a Done column at the end of the feature board"
+  contract to be deleted (BEH-TICKET-6): the Done column is on the feature board, which goes with the ticket model (BEH-TICKET-6); not removed until the owner confirms the list
+  in FEAT-STAGES
+  source defined kit.notes.md#2026-10-31-1647
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "the feature board gets a done column, each column represents what spec needs to be provided, development represents in development, done represents done"
+  contract my assumption: Done is derived in the page, not a sixth `stage` word, because production Kit parses the corpus with main's parser and an unknown stage value throws; like Unstaged (BEH-STAGE-7) it is a column and not a stage
+  contract my assumption: a feature is Done when it has at least one behaviour beneath it (child features counted) and every one is in the Done column of the behaviour board (BEH-BOARD-1), so a paused, blocked, proposed or in-review behaviour keeps it in its stage's column; a denied one is not work (BEH-BOARD-21) and is left out; a feature with no live behaviours is never Done
+  contract my assumption: Done leaves a feature's written stage line alone; it only decides where the card is shown, so a behaviour added later or un-built moves the card back to its stage
+  contract my assumption: Done keeps corpus order, not most recently completed first (BEH-BOARD-4), because that order needs each project's commit history, which this page does not read
+  contract built: the Done column after UI requirements, from the same columnOf the behaviour board uses
+
+behaviour BEH-STAGE-8 "The board has two views, features and behaviours, and one tap switches between them"
+  contract to be deleted (BEH-TICKET-6): the switch between feature and behaviour views goes with the feature and spec boards (BEH-TICKET-6); not removed until the owner confirms the list
+  in FEAT-STAGES
+  in FEAT-BOARD
+  source defined kit.notes.md#2026-10-19-1619
+  priority 2
+  actor engineer
+  when opens page:KitStages
+  then sees region:KitStagesBoard
+  contract "just another level of granularity to view the tasks left to be done. The existing board is just a more granular view. Feature board is higher level"
+  contract "could be good to be able to easily switch between the two board views": a switch on both pages, and one Board link in the header for both
+  contract "we aren't really integrating them I don't think we should be. They are different ways of viewing it": the two stay separate pages
+  contract a project board was his idea too, backlogged in the same note; an epic level comes from FEAT-EPICS instead

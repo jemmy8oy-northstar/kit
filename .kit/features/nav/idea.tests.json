@@ -1,0 +1,16 @@
+{
+  "BEH-IDEA-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "Ideas is in the menu and not the top bar, and the Ideas project still opens at its URL (BEH-IDEA-1, BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "keeps the Ideas file off the board, even when trials are shown (BEH-IDEA-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx",
+      "title": "leaves the Ideas file off the project list: ideas are not projects yet (BEH-IDEA-1)"
+    }
+  ]
+}

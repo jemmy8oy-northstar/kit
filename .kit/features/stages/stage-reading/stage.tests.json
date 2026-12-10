@@ -1,0 +1,28 @@
+{
+  "BEH-STAGE-9": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/stageReading.test.ts",
+      "title": "gives every feature in a real project a stage line (BEH-STAGE-9)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/stageReading.test.ts",
+      "title": "writes only the stage words the board has columns for (BEH-STAGE-9)"
+    }
+  ],
+  "BEH-STAGE-10": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/stageReading.test.ts",
+      "title": "puts a feature with a built behaviour at development or ui (BEH-STAGE-10)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/stageReading.test.ts",
+      "title": "reads a behaviour as built only without a pending line (BEH-STAGE-10)"
+    }
+  ],
+  "BEH-STAGE-11": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/stageReading.test.ts",
+      "title": "puts a feature with nothing built at problem, ux or logic (BEH-STAGE-11)"
+    }
+  ]
+}

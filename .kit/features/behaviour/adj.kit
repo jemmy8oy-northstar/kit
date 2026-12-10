@@ -1,0 +1,22 @@
+behaviour BEH-ADJ-1 "An inference can be adjudicated from the browser"
+  in FEAT-BEHAVIOUR
+  priority 5
+  actor engineer
+  when opens page:KitBehaviour
+  then sees heading:KitAdjudication
+  then sees button:KitApprove
+  when activates button:KitApprove
+  contract the corpus file on disk gains `review approved` for this behaviour
+  contract the existing `review unreviewed` line is REPLACED, not joined by a second
+  contract nothing is committed to git
+
+behaviour BEH-ADJ-2 "Denying an inference asks for the correction it must carry"
+  in FEAT-BEHAVIOUR
+  priority 5
+  actor engineer
+  when opens page:KitBehaviour
+  then sees button:KitDeny
+  when fills field:KitCorrection with "the starter set is re-seeded whenever the list is empty"
+  when activates button:KitDeny
+  contract Deny is disabled while the correction is empty
+  contract a denial with no correction is refused by the parser, and its sentence reaches the screen
