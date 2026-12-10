@@ -567,7 +567,10 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_the_route_writes_the_line_and_the_summary_follows" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_with_no_line_the_starting_value_decides" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_the_body_must_say_true_or_false" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_a_secondary_file_is_refused_saying_where_to_set_it_and_follows_its_primary" }
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_a_secondary_file_is_refused_saying_where_to_set_it_and_follows_its_primary" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_a_signed_in_non_operator_is_refused_with_403_and_writes_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_15_a_project_outside_the_starting_set_but_switched_on_is_triaged" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_15_a_project_in_the_starting_set_but_switched_off_is_not" }
   ],
   "BEH-ORCH-18": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_18_built_tickets_on_one_private_repo_ride_one_train_and_one_test_run_tests_it" },
