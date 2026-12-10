@@ -27,6 +27,9 @@ public interface INote
     /// </summary>
     string? By => null;
 
+    /// <summary>BEH-TICKET-12: whether triage has taken it (a bundle, a set-aside or a backlog item came from it).</summary>
+    bool Triaged { get; }
+
     /// <summary>What was typed, without anything written under it since.</summary>
     string Text { get; }
 

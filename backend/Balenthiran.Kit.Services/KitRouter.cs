@@ -84,7 +84,8 @@ public sealed partial class KitRouter(
     RunnerPool? runnerPool = null,
     Pipeline? pipeline = null,
     string? botReadToken = null,
-    IRepoCollaborators? collaborators = null) : IKitRouter
+    IRepoCollaborators? collaborators = null,
+    ISecretStore? secrets = null) : IKitRouter
 {
     private const string Cookie = "kit_session";
 
@@ -111,6 +112,8 @@ public sealed partial class KitRouter(
 
     private readonly IUserMemoryStore userMemory = userMemory ?? new MemoryUserMemoryStore();
 
+    private readonly ISecretStore secrets = secrets ?? new UnconfiguredSecretStore();
+
     private readonly IAgentRunStore agentRuns = runStore ?? new MemoryAgentRunStore();
 
     private readonly IAgentRunLauncher agentLauncher = runLauncher ?? new NoRunnerLauncher();
@@ -132,6 +135,7 @@ public sealed partial class KitRouter(
     private static readonly Regex GoalRoute = new(@"^/api/projects/([^/]+)/goal\z", RegexOptions.Compiled);
     private static readonly Regex ConflictsRoute = new(@"^/api/projects/([^/]+)/conflicts\z", RegexOptions.Compiled);
     private static readonly Regex DepthRoute = new(@"^/api/projects/([^/]+)/depth\z", RegexOptions.Compiled);
+    private static readonly Regex ReviewRoute = new(@"^/api/projects/([^/]+)/review\z", RegexOptions.Compiled);
     // BEH-ARCH-1 slice B1: a decision is adjudicated exactly as a behaviour is, at its own address.
     private static readonly Regex DecisionReview = new(@"^/api/projects/([^/]+)/decisions/([^/]+)/review\z", RegexOptions.Compiled);
     private static readonly Regex Behaviours =new(@"^/api/projects/([^/]+)/behaviours(?:/([^/]+)/(steps|review|remove|title|paused|priority)(?:/([^/]+))?)?\z", RegexOptions.Compiled);
@@ -302,6 +306,12 @@ public sealed partial class KitRouter(
             return Json(403, new ApiError { Error = "not-yours", Reason = "this project is not in your GitHub" });
         }
 
+        // BEH-LOVABLE-1: the signed-in user's own repos that Lovable has synced and Kit has no corpus for.
+        if (pathname == "/api/github/lovable-repos")
+        {
+            return LovableReposOf(UserOf(cookie));
+        }
+
         // BEH-WELCOME-1: the test health of a repo in the signed-in user's own GitHub.
         var health = GitHubHealthRoute.Match(pathname);
         if (health.Success)
@@ -336,6 +346,13 @@ public sealed partial class KitRouter(
             }
         }
 
+        // BEH-PROJCONF-1: a project's secrets and integrations, with no value in them; gated as the project is.
+        var integrations = IntegrationsRoute.Match(pathname);
+        if (integrations.Success)
+        {
+            return IntegrationsRead(integrations.Groups[1].Value);
+        }
+
         // kit#118: the open notes, apart from the project view so its shape (and its goldens) stay put.
         var notes = NotesRoute.Match(pathname);
         if (notes.Success)
@@ -347,7 +364,7 @@ public sealed partial class KitRouter(
 
             var known = corpora.Corpora();
             return known.Contains(app, StringComparer.Ordinal)
-                ? Json(200, new NoteList { App = app, File = corpora.RelativeNotesPath(app), Notes = Notes.Parse(corpora.ReadNotesText(app)) })
+                ? Json(200, new NoteList { App = app, File = corpora.RelativeNotesPath(app), Notes = TriagedNotes(app) })
                 : Json(404, new ApiError { Error = "no-such-project", Reason = $"no corpus named '{app}'", Known = known.ToList() });
         }
 
@@ -419,7 +436,7 @@ public sealed partial class KitRouter(
 
     /// <summary>A per-project GET, whatever app it names, even one that does not decode.</summary>
     private static bool IsProjectRead(string pathname) =>
-        new[] { OneProject, NotesRoute, PendingRoute, ScheduleRoute, HistoryRoute }.Any(route => route.IsMatch(pathname));
+        new[] { OneProject, NotesRoute, PendingRoute, ScheduleRoute, HistoryRoute, IntegrationsRoute }.Any(route => route.IsMatch(pathname));
 
     /// <summary>
     /// The edits branch's commits for <paramref name="app"/> only, newest first, with the pull
@@ -585,10 +602,12 @@ public sealed partial class KitRouter(
         var gm = GoalRoute.Match(pathname);
         var tm = TriageRoute.Match(pathname);
         var cm = ChatRoute.Match(pathname);
+        var sec = SecretsRoute.Match(pathname);
         var km = ConflictsRoute.Match(pathname);
         var xm = DepthRoute.Match(pathname);
         var wm = PipelineRoute.Match(pathname);
-        var m = bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : Behaviours.Match(pathname);
+        var rm = ReviewRoute.Match(pathname);
+        var m = rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : sec.Success ? sec : Behaviours.Match(pathname);
         if (!m.Success)
         {
             return Json(404, new ApiError { Error = "no-such-route", Reason = $"nothing accepts a POST at {pathname}" });
@@ -613,6 +632,12 @@ public sealed partial class KitRouter(
         }
 
         var b = body.Value;
+
+        // BEH-PROJCONF-1: a secret goes to the vault seam, not the corpus, so it takes no edit lock and writes no commit.
+        if (sec.Success)
+        {
+            return SecretWrite(app, b);
+        }
 
         // BEH-SPECAGENT-4: a chat turn writes nothing, so it does not hold the edit lock while the model thinks.
         if (tm.Success)
@@ -640,6 +665,7 @@ public sealed partial class KitRouter(
                 : gm.Success ? SetGoal(app, b)
                 : km.Success ? SetConflictMode(app, b)
                 : xm.Success ? SetDepth(app, b)
+                : rm.Success ? SetReviewCadence(app, b)
                 : dm.Success ? ReviewDecision(app, dm.Groups[2].Value, b)
                 : Edit(app, m, b);
         }
@@ -1222,6 +1248,44 @@ public sealed partial class KitRouter(
     }
 
     /// <summary>
+    /// BEH-ORCH-13: choose how often a stronger model reviews this project's pipeline — the <c># kit:review</c> line in
+    /// the project's primary file, committed like any edit; off, the default, is no line. Same shape and refusals as
+    /// <see cref="SetDepth"/>.
+    /// </summary>
+    private KitResponse SetReviewCadence(string app, JsonElement body)
+    {
+        if (Field(body, "cadence") is not { ValueKind: JsonValueKind.String } cadence || !ReviewDirective.Modes.Contains(cadence.GetString()!))
+        {
+            return Json(400, new ApiError { Error = "bad-request", Reason = $"cadence must be one of {string.Join(", ", ReviewDirective.Modes)}" });
+        }
+
+        string project;
+        try
+        {
+            project = viewer.View(app).Project;
+        }
+        catch (ProjectionFailedException e)
+        {
+            return Json(500, new ApiError { Error = "projection-failed", Reason = e.Message });
+        }
+
+        if (project != app)
+        {
+            return Json(409, new ApiError { Error = "not-primary", Reason = $"{app} is part of project {project}; the choice lives in {project}'s own file, so set it there" });
+        }
+
+        var chosen = cadence.GetString()!;
+        var result = writer.SetReviewCadence(corpora.ReadText(app), chosen);
+        if (!result.Ok)
+        {
+            return Json(409, new ApiError { Error = result.Error!, Reason = result.Reason! });
+        }
+
+        corpora.WriteText(app, result.Text!);
+        return Json(200, GitOutcome(corpora.FullPath(app), $"set how often a stronger model reviews {app}'s pipeline to {chosen}", app, new WriteOutcome { App = app, File = corpora.RelativePath(app), Note = NotCommitted }));
+    }
+
+    /// <summary>
     /// BEH-ARCH-3: choose how involved the user is in this project — the <c># kit:depth</c> line in the
     /// project's primary file, committed like any edit; behaviours, the default, is no line. Same shape and
     /// refusals as <see cref="SetConflictMode"/>.
@@ -1784,6 +1848,18 @@ public sealed partial class KitRouter(
         at + 2 < s.Length && Uri.IsHexDigit(s[at + 1]) && Uri.IsHexDigit(s[at + 2])
             ? Convert.ToByte(s.Substring(at + 1, 2), 16)
             : null;
+
+    /// <summary>BEH-TICKET-12: <paramref name="app"/>'s notes, each marked triaged when the pipeline's record says a triage took it.</summary>
+    private List<Note> TriagedNotes(string app)
+    {
+        var notes = Notes.Parse(corpora.ReadNotesText(app));
+        foreach (var note in notes)
+        {
+            note.Triaged = pipeline?.IsTriaged(app, note) == true;
+        }
+
+        return notes;
+    }
 
     private static KitResponse Json(int status, object body) => new() { Status = status, ContentType = "application/json", Body = body };
 }

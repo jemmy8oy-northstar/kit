@@ -26,7 +26,7 @@ public sealed partial class GitHubPullRequestOpener(
     HttpClient http,
     IGitHubTokenSource tokens,
     string? repository,
-    Uri? api = null) : IPullRequestOpener, IPullRequestMerger, IMergeTrain, IPendingEditsReader
+    Uri? api = null) : IPullRequestOpener, IPullRequestMerger, IMergeTrain, IPendingEditsReader, IRemoteCatchUp
 {
     private static readonly Uri DefaultApi = new("https://api.github.com/");
 
@@ -505,6 +505,51 @@ public sealed partial class GitHubPullRequestOpener(
         await TrainTokenAsync(cancellationToken) is { } token
             ? await HeadAsync(new Uri(api ?? DefaultApi, $"repos/{repository}/"), branch, token, cancellationToken)
             : null;
+
+    /// <inheritdoc />
+    /// <remarks>BEH-USERS-12. A fast-forward is a non-forced ref update, so GitHub itself refuses it if the branch moved meanwhile.</remarks>
+    public async Task<string?> CatchUpAsync(string repository, string head, string baseBranch, CancellationToken cancellationToken = default)
+    {
+        string Said(string what) => $"kit: {repository} {head}: {what}";
+        if (await TrainTokenAsync(cancellationToken) is not { } token)
+        {
+            return Said("no GitHub token, so it was not brought up to date");
+        }
+
+        var root = new Uri(api ?? DefaultApi, $"repos/{repository}/");
+        var compare = await SendAsync(HttpMethod.Get, new Uri(root, $"compare/{Segments(head)}...{Segments(baseBranch)}?per_page=1"), token, null, cancellationToken);
+        if (compare.Reason is not null)
+        {
+            return Said($"could not compare with {baseBranch} ({compare.Reason})");
+        }
+
+        var status = compare.Json is { ValueKind: JsonValueKind.Object } c && c.TryGetProperty("status", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString() : null;
+        switch (status)
+        {
+            case "identical" or "behind":
+                return null;
+            case "ahead":
+                if (await HeadAsync(root, baseBranch, token, cancellationToken) is not { } sha)
+                {
+                    return Said($"the head of {baseBranch} could not be read");
+                }
+
+                var moved = await SendAsync(HttpMethod.Patch, new Uri(root, $"git/refs/heads/{Segments(head)}"), token, JsonSerializer.Serialize(new { sha, force = false }), cancellationToken);
+                return moved.Reason is null
+                    ? Said($"fast-forwarded to {baseBranch} ({(sha.Length > 7 ? sha[..7] : sha)})")
+                    : Said($"could not fast-forward to {baseBranch} — {moved.Reason}");
+            case "diverged":
+                var merged = await SendAsync(HttpMethod.Post, new Uri(root, "merges"), token, JsonSerializer.Serialize(new { @base = head, head = baseBranch, commit_message = $"kit: merge {baseBranch} into {head}" }), cancellationToken);
+
+                // 204: nothing to merge. 409: a conflict, which a person resolves; Kit never forces.
+                return merged.Status == 204 ? null
+                    : merged.Reason is null ? Said($"merged {baseBranch}")
+                    : merged.Status == 409 ? Said($"{baseBranch} conflicts with it, so it was not merged — {merged.Reason}")
+                    : Said($"could not merge {baseBranch} — {merged.Reason}");
+            default:
+                return Said($"GitHub answered with a comparison Kit could not read (status {status ?? "missing"})");
+        }
+    }
 
     private async Task<string?> HeadAsync(Uri root, string branch, string token, CancellationToken cancellationToken)
     {

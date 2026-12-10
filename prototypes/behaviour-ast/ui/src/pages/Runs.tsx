@@ -4,7 +4,7 @@ import { fetchPipeline, fetchRunVisibility, fetchRuns } from '../api/client'
 import type { AgentRun, RecentRun, RunClaim, RunnerStatus, RunVisibility } from '../api/types'
 import { useResource, type Resource } from '../hooks/useResource'
 import ResourceView from '../components/Resource'
-import { costText, took, when } from '../runs'
+import { costText, stageName, took, when } from '../runs'
 
 /** A span of minutes as "45 min" or "2h 05m". */
 function minutes(ms: number): string {
@@ -48,7 +48,7 @@ function Now({ runs, claims, now }: { runs: AgentRun[]; claims: RunClaim[]; now:
           return (
             <li key={r.id}>
               <div className="muted">
-                {r.stage ?? 'by hand'} · {r.project}
+                {stageName(r.stage) ?? 'by hand'} · {r.project}
                 {r.workItem ? ` · ${r.workItem}` : ''}
               </div>
               {r.status === 'queued'
@@ -109,12 +109,12 @@ function byWorkItem(runs: AgentRun[]): ItemCost[] {
   return [...items.values()].sort((a, b) => Date.parse(b.newest) - Date.parse(a.newest))
 }
 
-const STAGES = ['triage', 'context', 'spec', 'review', 'build']
+const STAGES = ['triage', 'review', 'design', 'implement', 'test', 'merge']
 
 /** Runs summed per pipeline stage (BEH-ORCH-9), in pipeline order; a run started by hand has no stage and is left out. */
 function byStage(runs: AgentRun[]): { stage: string; runs: number; costUsd: number }[] {
   return STAGES.map((stage) => {
-    const of = runs.filter((r) => r.stage === stage)
+    const of = runs.filter((r) => stageName(r.stage) === stage)
     return { stage, runs: of.length, costUsd: of.reduce((sum, r) => sum + r.costUsd, 0) }
   }).filter((s) => s.runs > 0)
 }
@@ -156,7 +156,7 @@ function Pipeline({ runs, only }: { runs: AgentRun[]; only?: string }) {
                 {own.length > 0 ? (
                   <ul aria-label={`Runs of ${i.slug}`}>
                     {[...own].reverse().map((r) => (
-                      <li key={r.id}>{r.stage ?? 'run'} · {r.model} · {tokensOf(r)} tokens · ${r.costUsd.toFixed(2)}</li>
+                      <li key={r.id}>{stageName(r.stage) ?? 'run'} · {r.model} · {tokensOf(r)} tokens · ${r.costUsd.toFixed(2)}</li>
                     ))}
                   </ul>
                 ) : null}

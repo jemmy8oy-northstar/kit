@@ -3,18 +3,18 @@ using System.Text;
 namespace Balenthiran.Kit.Services;
 
 /// <summary>
-/// kit-ui.beh <c>BEH-ORCH-3</c>: the task text of the spec stage, a short run on a cheap model that starts from a
+/// kit-ui.beh <c>BEH-ORCH-3</c>: the task text of the design stage, a short run on a cheap model that starts from a
 /// triage's <see cref="ContextBundle"/>, reads the cards the triage wrote (BEH-ORCH-16), plans their tests in the bundle,
 /// pushes the work item's branch and ends. It writes no tests or code:
-/// that is the build stage. Pure: nothing here starts a run.
+/// that is the implement stage. Pure: nothing here starts a run.
 /// </summary>
-public static class SpecStage
+public static class DesignStage
 {
-    /// <summary>The heading the spec stage writes its test plan under, inside the bundle's Context.</summary>
+    /// <summary>The heading the design stage writes its test plan under, inside the bundle's Context.</summary>
     public const string TestPlanHeading = "Test plan:";
 
     /// <summary>
-    /// The task for a spec run of <paramref name="bundle"/> in <paramref name="project"/>, whose spec is at
+    /// The task for a design run of <paramref name="bundle"/> in <paramref name="project"/>, whose spec is at
     /// <paramref name="specPath"/> in the run's repo. The bundle is carried whole when it fits a run's task, and
     /// otherwise the run is told to read it first.
     /// </summary>
@@ -23,7 +23,7 @@ public static class SpecStage
         var path = TriageStage.BundlePath(bundle.Slug);
         var branch = TriageStage.Branch(bundle.Slug);
         var sb = new StringBuilder();
-        sb.Append("You are the spec stage for project \"").Append(project).Append("\". Your job is to write the spec and plan the tests, not to write tests or code.\n\n");
+        sb.Append("You are the design stage for project \"").Append(project).Append("\". Your job is to write the spec and plan the tests, not to write tests or code.\n\n");
         sb.Append("Steps:\n");
         if (kitWrote)
         {
@@ -44,7 +44,7 @@ public static class SpecStage
         sb.Append("4. In ").Append(path).Append(", at the end of Context add a line \"")
             .Append(TestPlanHeading).Append("\" and under it one \"- \" line per test: the card id, then what the test checks.\n");
         sb.Append("5. Write no tests and no code.\n");
-        sb.Append("6. If you are unsure of the spec and the bundle has no Flag line, add one line \"Flag: <one-line reason>\" straight after the Work-item line, so a stronger model reviews it. ").Append(FlagLevels.Guidance).Append('\n');
+        sb.Append("6. If you are unsure of the spec and the bundle has no Flag line, add one line \"Flag: <one-line reason>\" straight after the Work-item line, so a stronger model reviews it. ").Append(FlagLevels.Guidance).Append(' ').Append(FlagLevels.NotesNotYetOnBranch).Append('\n');
         sb.Append("7. Commit and push the branch to origin, then STOP. Do not start any other work and do not open a pull request.\n\n");
         var rendered = bundle.Render();
         if (sb.Length + path.Length + rendered.Length + 40 <= KitRouter.MaxTask)

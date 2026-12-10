@@ -435,6 +435,20 @@ public sealed class CorpusWriter(ICorpusParser parser) : ICorpusWriter
     }
 
     /// <summary>
+    /// BEH-ORCH-13: sets the file's <c># kit:review</c> line to <c>daily</c>, <c>every-two-days</c> or <c>weekly</c>, as
+    /// <see cref="SetConflictMode"/> does for conflicts; the default, <c>off</c>, is no line.
+    /// </summary>
+    public IWriteResult SetReviewCadence(string text, string mode)
+    {
+        if (!ReviewDirective.Modes.Contains(mode))
+        {
+            return WriteResult.Refuse("bad-mode", $"cadence must be one of {string.Join(", ", ReviewDirective.Modes)}");
+        }
+
+        return SetChoiceLine(text, mode == ReviewDirective.Off, ReviewDirective.Lines, ReviewDirective.Line(mode));
+    }
+
+    /// <summary>
     /// A per-project choice stored as one <c># kit:</c> line: the default removes every such line, any other
     /// replaces the first and drops the rest, else adds it after the leading directives. No change rewrites nothing.
     /// </summary>

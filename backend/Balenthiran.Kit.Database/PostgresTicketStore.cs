@@ -27,6 +27,7 @@ public sealed class PostgresTicketStore(string connectionString) : ITicketStore,
             PRIMARY KEY (project, slug)
         );
         ALTER TABLE pipeline_tickets ADD COLUMN IF NOT EXISTS blocked_because text;
+        ALTER TABLE pipeline_tickets ADD COLUMN IF NOT EXISTS depends_on text[] NOT NULL DEFAULT '{}';
         CREATE TABLE IF NOT EXISTS pipeline_ticket_comments (
             id bigserial PRIMARY KEY,
             project text NOT NULL,
@@ -37,7 +38,7 @@ public sealed class PostgresTicketStore(string connectionString) : ITicketStore,
         )
         """;
 
-    private const string Columns = "project, slug, title, state, priority, cards, bundle, pull_request, stopped_because, scheduled, blocked_because";
+    private const string Columns = "project, slug, title, state, priority, cards, bundle, pull_request, stopped_because, scheduled, blocked_because, depends_on";
 
     private readonly NpgsqlDataSource source = NpgsqlDataSource.Create(connectionString);
     private readonly Lock gate = new();
@@ -47,9 +48,9 @@ public sealed class PostgresTicketStore(string connectionString) : ITicketStore,
     public void Save(PipelineTicket ticket)
     {
         using var cmd = Command(
-            "INSERT INTO pipeline_tickets (" + Columns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) "
+            "INSERT INTO pipeline_tickets (" + Columns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) "
             + "ON CONFLICT (project, slug) DO UPDATE SET title = $3, state = $4, priority = $5, cards = $6, bundle = $7, "
-            + "pull_request = $8, stopped_because = $9, scheduled = $10, blocked_because = $11, updated = now()",
+            + "pull_request = $8, stopped_because = $9, scheduled = $10, blocked_because = $11, depends_on = $12, updated = now()",
             ticket.Project,
             ticket.Slug,
             ticket.Title,
@@ -60,7 +61,8 @@ public sealed class PostgresTicketStore(string connectionString) : ITicketStore,
             ticket.PullRequest,
             ticket.StoppedBecause,
             ticket.Scheduled,
-            ticket.BlockedBecause);
+            ticket.BlockedBecause,
+            (ticket.DependsOn ?? []).ToArray());
         cmd.ExecuteNonQuery();
     }
 
@@ -128,7 +130,8 @@ public sealed class PostgresTicketStore(string connectionString) : ITicketStore,
                 rows.IsDBNull(7) ? null : rows.GetString(7),
                 rows.IsDBNull(8) ? null : rows.GetString(8),
                 rows.GetBoolean(9),
-                rows.IsDBNull(10) ? null : rows.GetString(10)));
+                rows.IsDBNull(10) ? null : rows.GetString(10),
+                rows.GetFieldValue<string[]>(11)));
         }
 
         return tickets;

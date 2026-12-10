@@ -7,20 +7,20 @@ import BoardViews from '../components/BoardViews'
 import LayerChips from '../components/LayerChips'
 import ResourceView from '../components/Resource'
 import Tickets from '../components/Tickets'
-import { byCompletion, byPriorityAcrossProjects, CAP, columnOf, hueOf, isDenied, isIdea, isQuestion, isRung, isTrial, LAYERS, ownerOf, pausedLast, projectOf, questionsFirst, RANKED, rungFirst, tierCounts, tierOf, type Column } from '../board'
+import { byCompletion, byPriorityAcrossProjects, CAP, COLUMN_TITLE, columnOf, hueOf, isDenied, isIdea, isQuestion, isRung, isTrial, LAYERS, ownerOf, pausedLast, projectOf, questionsFirst, RANKED, rungFirst, tierCounts, tierOf, type Column } from '../board'
 
 const COLUMNS: { id: Column; title: string }[] = [
   // First, beside Proposed: both are the agent waiting on him (kit#284).
-  { id: 'review', title: 'Review requested' },
-  { id: 'proposed', title: 'Proposed' },
-  { id: 'backlog', title: 'Backlog' },
+  { id: 'review', title: COLUMN_TITLE.review },
+  { id: 'proposed', title: COLUMN_TITLE.proposed },
+  { id: 'backlog', title: COLUMN_TITLE.backlog },
   // BEH-BOARD-18: ready to build, then waiting on him, then started.
-  { id: 'queue', title: 'Queue' },
-  { id: 'blocked', title: 'Blocked' },
-  { id: 'in-progress', title: 'In progress' },
-  { id: 'done', title: 'Done' },
+  { id: 'queue', title: COLUMN_TITLE.queue },
+  { id: 'blocked', title: COLUMN_TITLE.blocked },
+  { id: 'in-progress', title: COLUMN_TITLE['in-progress'] },
+  { id: 'done', title: COLUMN_TITLE.done },
   // BEH-BOARD-21: nothing is deleted by a denial, so the card stays findable here.
-  { id: 'denied', title: 'Denied' },
+  { id: 'denied', title: COLUMN_TITLE.denied },
 ]
 
 /** The board (kit#237): what the corpora say about where every behaviour stands. */
@@ -98,8 +98,6 @@ export default function Board() {
         </p>
       )}
       <BoardViews />
-      {/* BEH-ORCH-16 slice 4: a project's own board leads with its tickets, where Kit asks its questions. */}
-      {selected.length === 1 && <Tickets app={selected[0]} />}
       <p className="muted">
         Every behaviour by where it stands: an inference nobody has adjudicated is proposed; a
         pending one is in the queue, ready to build, unless it is paused (backlog) or waiting on
@@ -150,6 +148,9 @@ export default function Board() {
                 </Button>
               </div>
               <LayerChips layers={layers} onToggle={toggleLayer} />
+              {/* BEH-ORCH-16, last slice: the board leads with the tickets of every project it shows, where Kit asks its
+                  questions; a project's own board shows only its own. */}
+              <Tickets apps={selected.length > 0 ? selected : projects} />
 
               {failed.map((e) => (
                 <Card key={e.summary.app} elevation="flat">
