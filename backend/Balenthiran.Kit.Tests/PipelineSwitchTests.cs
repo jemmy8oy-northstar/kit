@@ -105,6 +105,36 @@ public class PipelineSwitchTests
     }
 
     [Fact]
+    public void BEH_ORCH_15_a_signed_in_non_operator_is_refused_with_403_and_writes_nothing()
+    {
+        const string operatorPassword = "operator-pw";
+        const string annPassword = "ann-first-password";
+        var dir = Directory.CreateTempSubdirectory("kit-pipeline-switch-").FullName;
+        File.WriteAllText(Path.Combine(dir, "app.beh"), Plain);
+
+        var corpora = new CorpusDirectory(dir, RepoLayout.Root);
+        var viewer = new ProjectViewer(corpora, new CorpusParser(), new BehaviourResolver(), new TestGenerator(), new ProjectReporter(), pipelineStart: new PipelineStart(new HashSet<string> { "app" }));
+        var users = new AccountsTests.MemoryUsers();
+        users.Add("ann", PasswordHash.Hash(annPassword, iterations: 1000));
+        var router = new KitRouter(corpora, viewer, new UiBundle(Path.Combine(dir, "no-bundle")), operatorPassword, new OriginPolicy(new UrlParser(), null), new SessionStore(), new SignInThrottle(), users: users);
+
+        var ann = SignIn(router, "ann", annPassword);
+        var refused = router.Route("POST", "/api/projects/app/pipeline", ann, body: Json(new { pipeline = false }));
+
+        Assert.Equal(403, refused.Status);
+        Assert.Equal("not-yours", Assert.IsType<ApiError>(refused.Body).Error);
+        Assert.Equal(Plain, File.ReadAllText(Path.Combine(dir, "app.beh")));
+        Assert.True(PipelineOf(viewer, "app"));
+    }
+
+    private static string SignIn(KitRouter router, string name, string password)
+    {
+        var r = router.Route("POST", "/api/session", body: Json(new { username = name, password }));
+        Assert.Equal(200, r.Status);
+        return r.SetCookie!.Split(';')[0];
+    }
+
+    [Fact]
     public void BEH_ORCH_15_a_secondary_file_is_refused_saying_where_to_set_it_and_follows_its_primary()
     {
         var (dir, router, viewer) = Rig(
