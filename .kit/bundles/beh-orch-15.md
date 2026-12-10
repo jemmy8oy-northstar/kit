@@ -1,5 +1,6 @@
 # The pipeline is switched on and off per project, and starts off for every project except kit
 Work-item: beh-orch-15
+Flag: the 400 refusal is already named by BEH_ORCH_15_the_body_must_say_true_or_false (kit-ui.tests.json), so only the 403 has no named test; the per-project PipelineTests exist but are not mapped (level: low)
 Cards:
 - BEH-ORCH-15
 Notes:
@@ -11,3 +12,7 @@ Context:
 Blocked ticket beh-orch-15 had no reply from him, so its default applies: treat the card as built and build nothing. The spec change adds one contract line to BEH-ORCH-15 saying so. The card already records the switch as built (PipelineDirective, Pipeline.On, the ProjectSettings row).
 Test plan lines with no named test: the 400/403 refusal, and a PipelineTests per-project switch. A later triage checks them and adds tests only if they are missing.
 Owner's note (kit.notes.md#2026-11-15-1247): pipelines run on projects independently and can be switched on and off per project, starting with all off but on for kit.
+Test plan:
+- BEH-ORCH-15: POST /api/projects/{app}/pipeline refuses a body that is not { pipeline: true|false } with 400 and writes nothing (named: PipelineSwitchTests.BEH_ORCH_15_the_body_must_say_true_or_false)
+- BEH-ORCH-15: POST /api/projects/{app}/pipeline refuses a signed-in non-operator with 403 and writes nothing (no named test yet; a later triage adds one only if it is missing)
+- BEH-ORCH-15: a project switched off takes no new triage work, and one switched on takes it, through Pipeline's per-project switch (PipelineTests.BEH_ORCH_15_a_project_in_the_starting_set_but_switched_off_is_not and BEH_ORCH_15_a_project_outside_the_starting_set_but_switched_on_is_triaged exist but are not yet mapped in kit-ui.tests.json)
