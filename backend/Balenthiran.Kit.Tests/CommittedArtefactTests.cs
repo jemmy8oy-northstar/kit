@@ -65,11 +65,11 @@ public class CommittedArtefactTests
     [Fact]
     public void BEH_PR_2_kit_is_the_only_committed_corpus_whose_promote_switch_is_on()
     {
-        var kit = Path.Combine(RepoLayout.Behaviours, "kit.beh");
-        Assert.True(PromoteDirective.IsGranted(File.ReadAllText(kit)), "kit.beh has no `# kit:promote self` line");
+        // Kit's own spec is a feature tree (claude-code-bot#151): its switches live in project.kit.
+        var kit = Path.Combine(RepoLayout.KitSpec, "project.kit");
+        Assert.True(PromoteDirective.IsGranted(File.ReadAllText(kit)), ".kit/project.kit has no `# kit:promote self` line");
 
         var others = Directory.GetFiles(RepoLayout.Behaviours, "*.beh")
-            .Where(f => f != kit)
             .Where(f => PromoteDirective.Lines(File.ReadAllText(f).Split('\n')).Any())
             .Select(Path.GetFileName)
             .ToList();
@@ -85,15 +85,19 @@ public class CommittedArtefactTests
     public void Every_bindings_file_is_keyed_by_noun_and_belongs_to_a_corpus_beside_it()
     {
         // snip-it's corpus moved to its own repo (BEH-USERS-12); its fixture copy stands in for it here.
+        // Kit's own spec is a feature tree (claude-code-bot#151): its bindings.json sits beside project.kit.
+        var tree = Path.Combine(RepoLayout.KitSpec, "bindings.json");
         var files = Directory.GetFiles(RepoLayout.Behaviours, "*.bindings.json")
-            .Concat(Directory.GetFiles(MovedCorpora, "*.bindings.json")).ToArray();
+            .Concat(Directory.GetFiles(MovedCorpora, "*.bindings.json"))
+            .Append(tree).ToArray();
         Assert.True(files.Length >= 3, $"could not look: only {files.Length} bindings file(s)");
 
         var total = 0;
         foreach (var file in files)
         {
-            var app = Path.GetFileName(file)[..^".bindings.json".Length];
-            Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(file)!, $"{app}.beh")),
+            var app = file == tree ? "kit" : Path.GetFileName(file)[..^".bindings.json".Length];
+            var corpus = file == tree ? Path.Combine(RepoLayout.KitSpec, "project.kit") : Path.Combine(Path.GetDirectoryName(file)!, $"{app}.beh");
+            Assert.True(File.Exists(corpus),
                 $"{app}.bindings.json has no corpus beside it — it binds nouns nothing can reference");
 
             var real = JsonNode.Parse(File.ReadAllText(file))!.AsObject().Where(kv => !kv.Key.StartsWith('_')).ToList();
@@ -131,16 +135,16 @@ public class CommittedArtefactTests
         Assert.True(offenders.Count == 0, $"these goldens carry a timestamp or an absolute path: {string.Join(", ", offenders)}");
     }
 
-    private static readonly string Beh = Path.Combine(RepoLayout.Behaviours, "kit-ui.beh");
-    private static readonly string Notes = Path.Combine(RepoLayout.Behaviours, "kit-ui.notes.md");
-    private static readonly string Sched = Path.Combine(RepoLayout.Behaviours, "kit-ui.schedule");
+    // Kit's own spec, notes and schedule: a feature tree under .kit/ since claude-code-bot#151.
+    private static readonly string Notes = Path.Combine(RepoLayout.KitSpec, "notes.md");
+    private static readonly string Sched = Path.Combine(RepoLayout.KitSpec, "schedule");
 
     /// <summary>The lines of one behaviour: its header and the indented lines under it, up to the next top-level line.</summary>
     private static string Block(string text, string id)
     {
         var lines = text.Replace("\r\n", "\n").Split('\n');
         var start = Array.FindIndex(lines, l => l.StartsWith($"behaviour {id} ", StringComparison.Ordinal));
-        Assert.True(start >= 0, $"no behaviour {id} in kit-ui.beh");
+        Assert.True(start >= 0, $"no behaviour {id} in Kit's spec");
 
         var end = start + 1;
         while (end < lines.Length && (lines[end].Length == 0 || char.IsWhiteSpace(lines[end][0])))
@@ -156,7 +160,7 @@ public class CommittedArtefactTests
     {
         var lines = File.ReadAllText(Notes).Replace("\r\n", "\n").Split('\n');
         var start = Array.FindIndex(lines, l => l == "## " + heading);
-        Assert.True(start >= 0, $"no note '## {heading}' in kit-ui.notes.md");
+        Assert.True(start >= 0, $"no note '## {heading}' in .kit/notes.md");
 
         var end = start + 1;
         while (end < lines.Length && !lines[end].StartsWith("## ", StringComparison.Ordinal))
@@ -168,14 +172,14 @@ public class CommittedArtefactTests
     }
 
     private static IReadOnlyList<Balenthiran.Kit.Abstractions.DataModels.IBehaviour> Corpus() =>
-        new CorpusParser().Parse(File.ReadAllText(Beh), "kit-ui.beh");
+        new CorpusParser().Parse(RepoLayout.KitSpecText(), "kit");
 
     // ---- BEH-USERS-5: the vault answer, recorded ---------------------------------------------
 
     [Fact]
     public void BEH_USERS_5_records_the_OCI_Vault_answer_with_its_source_note()
     {
-        var card = Block(File.ReadAllText(Beh), "BEH-USERS-5");
+        var card = Block(RepoLayout.KitSpecText(), "BEH-USERS-5");
 
         Assert.Contains("contract his answer (kit-ui.notes.md#2026-11-03-2337): OCI Vault for now", card);
         Assert.Contains("OCI Vault for now", NoteSection("2026-11-03 23:37Z"));
@@ -184,7 +188,7 @@ public class CommittedArtefactTests
     [Fact]
     public void BEH_USERS_5_says_Kit_writes_a_secret_but_can_never_read_it_back()
     {
-        var card = Block(File.ReadAllText(Beh), "BEH-USERS-5");
+        var card = Block(RepoLayout.KitSpecText(), "BEH-USERS-5");
 
         Assert.Contains("Kit can write a value but never read it back", card);
         Assert.Contains("cannot read one back", card);
@@ -193,7 +197,7 @@ public class CommittedArtefactTests
     [Fact]
     public void BEH_USERS_5_keeps_the_storage_choice_behind_a_seam()
     {
-        var card = Block(File.ReadAllText(Beh), "BEH-USERS-5");
+        var card = Block(RepoLayout.KitSpecText(), "BEH-USERS-5");
 
         Assert.Contains("The storage choice stays behind a seam", card);
     }
@@ -262,20 +266,18 @@ public class CommittedArtefactTests
     }
 
     /// <summary>
-    /// BEH-UI-7, BEH-UI-8, BEH-UI-9: the runs page's cards and details are declared in kit-ui.beh beside the run page
-    /// (BEH-VIS-1, BEH-VIS-2), and not in kit.beh, which is the command-line layer.
+    /// BEH-UI-7, BEH-UI-8, BEH-UI-9: the runs page's cards and details are page behaviours like the run page's own
+    /// (BEH-VIS-1, BEH-VIS-2), not the command-line layer. Since Kit's spec became one tree (claude-code-bot#151) the
+    /// command line is no longer a separate file; it is the technical layer, so that is what is checked.
     /// </summary>
     [Fact]
-    public void BEH_UI_9_the_run_cards_and_details_are_declared_in_kit_ui_beh_beside_the_run_page()
+    public void BEH_UI_9_the_run_cards_and_details_are_page_behaviours_beside_the_run_page()
     {
-        var ui = File.ReadAllText(Path.Combine(RepoLayout.Behaviours, "kit-ui.beh"));
-        var kit = File.ReadAllText(Path.Combine(RepoLayout.Behaviours, "kit.beh"));
+        var corpus = Corpus();
 
         foreach (var id in new[] { "BEH-UI-7", "BEH-UI-8", "BEH-UI-9", "BEH-VIS-1", "BEH-VIS-2" })
         {
-            Assert.Contains($"behaviour {id} \"", ui, StringComparison.Ordinal);
-            Assert.DoesNotContain($"behaviour {id} \"", kit, StringComparison.Ordinal);
+            Assert.Equal("ux", corpus.Single(b => b.Id == id).Layer);
         }
-        Assert.True(ui.IndexOf("behaviour BEH-UI-8 \"", StringComparison.Ordinal) > ui.IndexOf("behaviour BEH-VIS-2 \"", StringComparison.Ordinal));
     }
 }

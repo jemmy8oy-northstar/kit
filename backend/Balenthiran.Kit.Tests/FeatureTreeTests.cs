@@ -44,6 +44,24 @@ public class FeatureTreeTests
         Assert.Equal(["BEH-NOTE-1", "BEH-ORCH-1"], c.Behaviours.Select(b => b.Id));
     }
 
+    /// <summary>claude-code-bot#151: a feature in an epic keeps it. Kit's FEAT-ONBOARD-LOVABLE is `in EPIC-ONBOARD`, and a
+    /// README that could not say so would drop it from the epic without a word.</summary>
+    [Fact]
+    public void A_README_puts_its_feature_in_an_epic_and_the_epic_is_not_a_folder()
+    {
+        var files = Tree
+            .Select(f => f.Path == "project.kit" ? (f.Path, f.Text + "epic EPIC-ONBOARD \"Onboard projects\"\n") : f)
+            .Append(("features/lovable/README.md", "# Lovable apps\n\nin EPIC-ONBOARD\nstage development\n"))
+            .ToArray();
+
+        var c = _parser.ParseCorpus(FeatureTree.Compose(files), "kit");
+
+        var lovable = c.Features.Single(f => f.Id == "FEAT-LOVABLE");
+        Assert.Equal(["EPIC-ONBOARD"], lovable.Epics.Select(t => t.Id));
+        Assert.Empty(lovable.In);
+        Assert.Empty(FeatureTree.Problems(files, c));
+    }
+
     [Fact]
     public void Every_location_names_its_own_file_and_line()
     {

@@ -58,7 +58,7 @@
   "BEH-UI-9": [
     {
       "file": "backend/Balenthiran.Kit.Tests/CommittedArtefactTests.cs",
-      "title": "BEH_UI_9_the_run_cards_and_details_are_declared_in_kit_ui_beh_beside_the_run_page"
+      "title": "BEH_UI_9_the_run_cards_and_details_are_page_behaviours_beside_the_run_page"
     },
     {
       "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx",

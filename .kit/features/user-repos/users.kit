@@ -52,7 +52,8 @@ behaviour BEH-USERS-12 "Each project's spec lives in a hidden .kit/ directory in
   review approved
   priority 2
   pending
-  needs-context "Kit's move waits on your kit#919 (CI reads .kit/). Will you merge it? Once you do, I move Kit's spec the next wake. If you never do, Kit's own spec stays in prototypes/ and this card stays parked; nothing else here is left to build."
+  paused
+  contract my assumption (2026-12-10, after his kit#919 merge): Kit's own spec has moved into .kit/ (scripts/feature-tree-move.mjs, claude-code-bot#151 slice 3). What is left is the other corpora still in prototypes/behaviour-ast/behaviours (ideas, macro-metrics, the trials), slice 5, which the bot does one repo per pull request; the card is paused so the pipeline does not build it alongside
   actor engineer
   when opens page:KitProjects
   then sees region:KitMain
