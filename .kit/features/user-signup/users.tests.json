@@ -1,0 +1,84 @@
+{
+  "BEH-USERS-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs",
+      "title": "He_creates_an_account_and_its_user_signs_in_with_it"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs",
+      "title": "Only_the_operator_creates_accounts"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs",
+      "title": "A_user_changes_the_password_he_gave_them"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs",
+      "title": "The_operator_signs_in_with_or_without_his_name"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubConnectTests.cs",
+      "title": "A_user_connects_the_installation_on_their_own_account"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubConnectTests.cs",
+      "title": "A_state_made_for_another_user_or_gone_stale_is_refused_before_GitHub_is_asked"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubConnectTests.cs",
+      "title": "One_installation_belongs_to_one_user"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubConnectTests.cs",
+      "title": "The_connector_takes_only_the_authorising_accounts_installation_and_revokes_the_token"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubConnectTests.cs",
+      "title": "An_organisations_or_the_operators_installation_is_never_returned"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx",
+      "title": "posts the add-user body and says who was added"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx",
+      "title": "posts the change-password body and says so"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx",
+      "title": "offers a user the install link, and the operator nothing"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx",
+      "title": "hands the code and state to the server, then reloads without them"
+    }
+  ],
+  "BEH-USERS-10": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubConnectTests.cs",
+      "title": "Once_connected_a_user_signs_in_with_GitHub_and_their_password_is_gone"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubConnectTests.cs",
+      "title": "A_GitHub_no_user_has_connected_signs_no_one_in"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubConnectTests.cs",
+      "title": "A_connect_state_never_signs_in_and_a_sign_in_state_never_connects"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubConnectTests.cs",
+      "title": "Without_a_connector_there_is_no_GitHub_sign_in_and_the_password_still_works"
+    }
+  ],
+  "BEH-USERS-14": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs",
+      "title": "BEH_USERS_14_no_sign_up_route_exists_and_a_sign_up_request_is_not_found"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/AccountsTests.cs",
+      "title": "A_wrong_password_and_an_unknown_user_answer_alike"
+    }
+  ]
+}

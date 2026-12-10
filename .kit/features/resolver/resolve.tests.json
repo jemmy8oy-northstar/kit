@@ -1,0 +1,53 @@
+{
+  "BEH-RESOLVE-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "A_hole_is_filled_by_a_different_behaviour",
+      "verified": {
+        "hash": "77871eeacc85469cd615195fe3a827f017d73c397510cf44338644fedbbddd6d",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Filled.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Hole.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Provide.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Symbol.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Unknown.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-RESOLVE-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "Two_behaviours_disagreeing_is_a_conflict_with_both_sides_named",
+      "verified": {
+        "hash": "b51d18d0c7d3040b4d2170daffbfd3128fd4698fbbde7e2127bb4ecad57e0eec",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Challenger.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Conflict.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Provide.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Symbol.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ]
+}

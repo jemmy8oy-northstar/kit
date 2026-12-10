@@ -1,0 +1,33 @@
+behaviour BEH-USERS-7 "A user sees what their compute and AI tokens cost, and pays for them"
+  in FEAT-USER-BILLING
+  source inferred kit.notes.md#2026-10-19-1721
+  priority 4
+  review approved
+  pending
+  contract his answer (kit.notes.md#2026-10-31-0058): AI support comes first, so this card waits for BEH-USERS-9, which now asks for the provider and cap
+  needs-context "This waits for BEH-USERS-9, as nothing spends tokens for a user until that agent runs. If you're silent, I build it straight after USERS-9, starting with a usage page that shows cost and charges nothing."
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract his list: "usage, cost and payment, charging for compute and AI tokens"
+  contract his answer (kit.notes.md#2026-10-23-0641): test users will not want to pay, so during testing Kit covers the AI cost and users bring no key of their own
+  contract in later testing, usage is tracked and billed before anyone is charged, so a user sees a bill coming before payment exists
+  contract his thoughts as we start to design this (kit.notes.md#2026-11-04-0052, kit.notes.md#2026-11-04-0057): a base subscription, say £15 a month, covering some number of projects, which gives £15 of monthly token credit priced with a premium, so about £10 is spent on tokens and £5 funds the pod and running costs; monthly credit expires unused, though that may push idle users to cancel; extra credit can be bought, does not expire, and needs an active subscription; refunds have to be supported
+  contract his ask (kit.notes.md#2026-11-04-1058): "we should start recording the cost that Claude code bot incurs from kit sessions… figure out weekly cost historically? And compare to subscription cost?" Done 2026-11-04: tools/session-cost.js in claude-code-bot prices every session at API list prices, per week; the figures are on BEH-USERS-9
+  contract my reading, unreviewed: at the measured $3 to $4 a merged PR with Opus (about half with Sonnet), £10 of tokens is roughly 3 to 6 PRs a month, so the £15 tier fits a light user; a busy one buys credit, which is where the premium earns
+  contract my assumption: no volume is priced, because a run needs none (BEH-USERS-9); the £5 pays for compute while a run is live
+
+behaviour BEH-USERS-13 "A user brings their own AI subscription by signing in with its provider, as a cheaper tier"
+  in FEAT-USER-BILLING
+  source defined kit#669
+  review unreviewed
+  priority 4
+  pending
+  needs-context "Waits on the cost work (your kit#678): the agent pipeline has to complete a real run first, which needs kit-runner restarted on the kit#743 fix. Then I read the providers' terms and start."
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract his ask (kit#669, kit#678): "open ai has announced a sign in with chat gpt. Meaning users can bring there open ai subscription to my app… We can offer different tiers api, bring your own… later this is definitely a feature worth integrating."
+  contract his answer (kit#678): the cost work (FEAT-AGENT-PIPELINE) comes first, so this waits at priority 4
+  contract my assumption: before building, the provider's terms are read, because a subscription token used by Kit's server on a user's behalf has to be something the provider allows
+  contract my assumption: a Claude sign-in is added the same way if Anthropic offers one, as he expects (kit#678)

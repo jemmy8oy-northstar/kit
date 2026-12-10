@@ -1,0 +1,72 @@
+{
+  "BEH-FEAT-6": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-6: the overview is the default, ?tab=questions still opens Questions, and its bar entry carries the waiting count"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-6: with nothing waiting, the Questions page says so and its bar entry carries no count"
+    }
+  ],
+  "BEH-FEAT-7": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-7: above the tabs there is only the describe box, and no tablist sits on the overview"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-7: the Notes entry in the bar counts open notes, and ?tab=notes opens Notes"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-7: a project with principles has a Principles entry, and an unknown ?tab falls back to the overview"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "asks for a new behaviour in prose: no id, title or actor, and nothing sent while it is blank"
+    }
+  ],
+  "BEH-FEAT-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/FeaturePage.test.tsx",
+      "title": "BEH-FEAT-1: a project shows its top-level features, then only its untagged behaviours"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/FeaturePage.test.tsx",
+      "title": "BEH-FEAT-1: a project with no features lists every behaviour, as before"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-1: the overview lists at most six top-level features, in order, and a seventh is not shown"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-1: View all features is shown when there are features, and opens the whole top level, more than six"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-1: a project with no features still lists its behaviours, and has no View all features button"
+    }
+  ],
+  "BEH-FEAT-8": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-8: the description comes after the features, and is the README at the repo root, shown as read text"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-8: a project with no README shows no description, and its overview is its features alone"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "BEH-FEAT-8: a README with a spec-looking line creates no card, and the corpus still loads"
+    }
+  ],
+  "BEH-FEAT-5": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/FeaturePage.test.tsx",
+      "title": "draws every file’s features together, each linking into its own file, and names no file"
+    }
+  ]
+}

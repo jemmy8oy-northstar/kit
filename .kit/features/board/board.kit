@@ -1,0 +1,342 @@
+behaviour BEH-BOARD-1 "The board shows every behaviour in a column for where it stands"
+  contract to be deleted (BEH-TICKET-6): it draws the spec board, which goes with the ticket model (BEH-TICKET-6); BEH-BOARD-10 to 21 hang off its columns and stay untouched; not removed until the owner confirms the list
+  in FEAT-BOARD
+  source defined kit#237
+  priority 5
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardProposed
+  then sees region:KitBoardBacklog
+  then sees region:KitBoardDone
+  contract proposed is source inferred and review unreviewed; pending is Backlog, Queue, Blocked or In progress (BEH-BOARD-18); done is everything else
+  contract a denied inference is on no column — it is not work, it is a correction waiting to be written
+  contract each card is the behaviour's id and title, links to its behaviour page, and names its project
+  contract a corpus that will not parse is named on the board as an error, never silently left out
+
+behaviour BEH-BOARD-2 "Cards are coloured by project, and the board can be filtered to projects"
+  in FEAT-BOARD
+  source defined kit#237
+  priority 5
+  actor engineer
+  when opens page:KitBoard
+  when activates button:KitBoardShowTrials
+  then sees region:KitBoardBacklog
+  contract a project keeps the same colour on every visit; the filter lives in the url so it can be shared
+  contract my assumption: a card's colour is its project's colour, the same colour as that project's filter button, so a card can be matched to its filter (kit.notes.md#2026-10-11-1239: "colour coded by project and you can also filter by project")
+  contract trial corpora (not-a-real-app, duplicate-corpus) are hidden until asked for
+
+behaviour BEH-BOARD-3 "An in-progress column sits before done"
+  in FEAT-BOARD
+  in FEAT-SCHEDULE
+  source defined kit#237
+  priority 5
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardInProgress
+  contract in progress is the top of the project's schedule, the one marked next (BEH-SCHED-3)
+  contract it waits on BEH-SCHED; until it is built it is not drawn, rather than drawn empty
+  contract the Scheduled column this once named went with BEH-BOARD-18 (his 2026-10-22 22:37Z note: "Lets ditch scheduled"); the rest of a schedule waits in the Queue
+
+behaviour BEH-BOARD-4 "Done is ordered most recently completed first"
+  in FEAT-BOARD
+  source defined kit#237
+  priority 5
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardDone
+  contract completed is when the behaviour last stopped being pending, read from git history, not stored in the .beh
+  contract a behaviour with no history (never pending) is completed when it was added
+
+behaviour BEH-BOARD-5 "Proposed and backlog put the top priority at the top"
+  in FEAT-BOARD
+  source defined kit#284
+  priority 2
+  review approved
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardProposed
+  then sees region:KitBoardBacklog
+  contract a `priority` line ranks a card 1 (first) to 5, across projects; a card with none comes after every ranked one
+  contract the score is shown on the card, so the order can be read without opening anything
+  contract it is how the agent's suggestions reach the top: an unreviewed inference with `priority 1` leads Proposed
+
+behaviour BEH-BOARD-6 "Review requested comes first: built work the agent wants looked at, top priority at the top"
+  in FEAT-BOARD
+  source defined kit#284
+  priority 5
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardReview
+  contract a `review requested <what to look at>` line puts a behaviour here whatever else is true of it, and the card says what
+  contract approving it moves it on (built is Done); denying it needs the correction, like any denial, and takes it off the board
+  contract it is how built-and-merged work asks for his eyes without blocking on them
+
+behaviour BEH-BOARD-7 "A long column shows its top ten, and more on request"
+  in FEAT-BOARD
+  source defined kit#284
+  priority 5
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardBacklog
+  contract capped after sorting, so what is hidden is always the bottom of the column's order
+  contract the header still counts every card, and the button says how many it will show and how many are hidden
+
+behaviour BEH-BOARD-10 "The agent scores every card it wants looked at, and equal scores take each project in turn"
+  in FEAT-BOARD
+  source defined kit.notes.md#2026-10-19-1340
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardProposed
+  contract "would be good for the ai to score the proposed items so that top is the one that it most wants to be reviewed. Currently it seems to be ordered by project"
+  contract the score is the existing priority line (BEH-BOARD-5): every proposed card carries one, written by the agent
+  contract within one priority the column takes each project in turn, so a tie never reads as a block of one project
+  contract inferences of code that already ships are scored 4 or 5: confirming what runs is the least urgent review
+
+behaviour BEH-BOARD-12 "Backlog is worked top priority first, and new work comes in low, so old work is not starved"
+  in FEAT-BOARD
+  source defined kit.notes.md#2026-10-21-0008
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardBacklog
+  contract "atm we get starvation where kit just prioritises new work. I think by default new work comes in as low priority but I guess score can override"
+  contract "order by (score, most recent)": within one priority, the most recently added card is first; added is the first commit holding the behaviour, read from git like BEH-BOARD-4, and one no commit holds yet is the newest
+  contract equal scores still take each project in turn (BEH-BOARD-10); recency orders each project's own cards
+  contract my assumption: a behaviour the agent writes from a new note comes in at priority 4, and the agent raises it only for a stated reason (something he is waiting on, or something broken)
+  contract my assumption: the agent picks its next work from the top of the Queue, not from the newest note
+  contract my assumption: since his 2026-10-22 22:37Z note, the ordering above is of the Queue (BEH-BOARD-18); Backlog holds only paused cards and is not worked, so its region is no longer where work is ranked
+  contract "when the dev bells an item kit might choose to change priority of it": ringing the bell is how he lifts an old card (BEH-BELL-1/2)
+
+behaviour BEH-BOARD-13 "He can drag a Backlog card to reorder it"
+  in FEAT-BOARD
+  source defined kit.notes.md#2026-10-21-0710
+  review denied Deny backlog cards a placed based on the state they are in
+  priority 3
+  pending
+  paused until 2026-11-14
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardBacklog
+  contract "Ability for me to reorganise the order of the backlog … This would be expensive I. Kit having to commit to every repo. What is a good approach here"
+  contract my answer: every corpus lives in the kit repo, so a reorder is one commit to one repo, never one per project repo
+  contract my proposal: the order he sets is one list of ids in one file beside the corpora; a card not on it falls back to (score, most recent) below the ones that are, so a new card never needs a write
+  contract my proposal: drags made within a few seconds of each other land as one commit, so rearranging ten cards is not ten commits
+  contract my proposal: a drag across a priority boundary does not rewrite the priority line; the list is his order, the score stays the agent's, and a bell still lifts a card above both (BEH-BELL-3)
+  contract paused, by his word when he denied it on 2026-10-22 11:19Z: "Tbh I think let's just pause this for now. Do we have an option for backlog but don't action. Paused seems appropriate. I think we pause because we have bell now. Let's see how that goes first." The denial stood in for a pause until BEH-BOARD-16 existed; Resume brings it back, Deny drops it
+
+# His denial of BEH-BOARD-13 (2026-10-22 11:19Z) asked for this state, and BOARD-13
+# is to be its first card once it is built.
+behaviour BEH-BOARD-16 "A card can be paused: it stays on the Backlog, and the agent does not build it"
+  in FEAT-BOARD
+  source defined kit-ui.beh#BEH-BOARD-13
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardBacklog
+  contract "Do we have an option for backlog but don't action. Paused seems appropriate. I think we pause because we have bell now. Let's see how that goes first."
+  contract my assumption: paused is a line on the behaviour, as pending is, so the corpus says it and a pause survives every wake; denying still means dropped
+  contract a paused card sits at the foot of the Backlog column under a Paused heading, with a "paused" badge, and its page offers Pause and Resume beside Approve and Deny
+  contract the agent's wake sweep never lists a paused card as work, so it can sleep over one
+  contract ringing a paused card's bell asks the agent whether it should resume, and the agent answers as for any bell (BEH-BELL-2)
+  contract my assumption: the paused line is a corpus language change (claude-code-bot#58), which his request for it approves
+  contract my assumption: a card the agent parks to think more is not paused and is not put on the Backlog by this card; that half of Backlog is open (BEH-BOARD-18)
+  contract built: the `paused` line (bare, one per behaviour, a second is refused like a second `priority`), served as `paused` on the behaviour, the board's Paused heading and badge, and Pause and Resume on the behaviour page, which add or remove the line and commit it like any edit (POST /api/projects/<app>/behaviours/<id>/paused with { paused: true|false })
+  contract built on the agent's side (claude-code-bot tools/kit-backlog.js, 2026-10-22): the wake sweep leaves a paused card out of its work list, counts his Pause and Resume as verdicts it must act on, and lists a rung bell first whether or not its card is paused, so the resume question is answered as any bell is (BEH-BELL-2)
+  contract my assumption: a paused card stays in Backlog even if a schedule lists it, because paused is how he says "do not action", and Pause is offered only on a card still to be built
+  contract my assumption: a rung bell lifts a paused card above every priority, under the Rung heading and still badged paused, because ringing it is how he asks whether to resume (BEH-BELL-3); the bell never un-pauses it, only Resume does
+  contract ordering: no corpus carries a `paused` line until the parser that reads it is live in production, or production refuses the whole file; the first one, BEH-BOARD-13, was paused after kit#405 put it there
+
+behaviour BEH-BOARD-25 "Approving a paused card resumes it, unless something still blocks it"
+  in FEAT-BOARD
+  layer technical
+  source defined kit.notes.md#2026-10-31-0942
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitInbox
+  contract "Kit approving unpauses if there are no blockers"
+  contract approving a paused card removes its `paused` line in the same commit as the approval, so it moves from Backlog to the Queue without a second press
+  contract my assumption: the one blocker a card can carry today is a needs-context line (BEH-BOARD-17), because it means the agent still needs his answer before it can build; approving a paused card that has one approves it and leaves it paused
+  contract my assumption: approving a card that is not paused does exactly what it did before; denying a paused card still drops it, and leaves the `paused` line where it is
+  contract built 2026-10-31: CorpusWriter.SetReview drops a dated or bare `paused` line when the state is approved and the card has no needs-context line, in the one write the approval makes, so the Inbox, the card's page and the board all get it
+
+behaviour BEH-BOARD-26 "A paused card leaves his Inbox until the date it should be asked about again"
+  in FEAT-BOARD
+  layer technical
+  source defined kit.notes.md#2026-10-31-0946
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitInbox
+  contract "Kit pause has some reask date tag or soemthing so it doesn't keep appearing in the inbox whilst it's paused. I guess bell can override this"
+  contract my assumption: the date is on the line, `paused until 2026-11-14`, so the corpus says it and every reader sees the same date; a bare `paused` still parses, and means "ask again now"
+  contract my assumption: Pause writes a date 14 days out; the card stays on the Backlog under Paused, and the Inbox leaves it out until that date, then shows it again with Resume and Pause (which pushes the date another 14 days)
+  contract the card's page and the Backlog badge say when it will be asked about again
+  contract a rung bell overrides the date: the agent answers it as any bell (BEH-BELL-2), and if the answer is to ask him rather than resume, it drops the date so the card is back in his Inbox at once
+  contract ordering: no corpus carries a dated `paused` line until the parser that reads it is live in production; the bare lines already in the corpora get their dates in a later pull request, once it is
+  contract done 2026-10-31: the parser went live with kit#579 (its bundle served "Ask again in 2 weeks"), and then the eleven bare `paused` lines across six corpora were dated 2026-11-14, so every paused card leaves his Inbox for 14 days
+  contract built 2026-10-31: the parser takes `paused` or `paused until YYYY-MM-DD` and refuses anything else, served as `pausedUntil`; Pause writes today (UTC) plus 14 days, and pausing a paused card re-dates it; the Inbox leaves out a card paused until a later date and offers "Ask again in 2 weeks" beside Resume; the badge and the card's page read "asks again <date>"
+  contract the bell half is the agent's (claude-code-bot): when it answers a bell on a dated paused card by asking him, it rewrites the line bare
+
+behaviour BEH-BOARD-17 "Every card on the board says whose move it is: his, or the agent's"
+  in FEAT-BOARD
+  source defined kit-ui.beh#BEH-BOARD-16
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardBacklog
+  contract "I think we need visibility over what you have marked as yours to act on and mine to add context. Maybe we could have a badge. And everything is either mine or yours."
+  contract my assumption: every card not yet done carries one badge, "yours" or "agent's"; a done card carries neither, because it is nobody's move
+  contract my assumption: yours = a review request, an unreviewed proposal, a paused card, or a card with a needs-context line; agent's = everything else still to build, and a rung bell, even on a paused card
+  contract my assumption: the agent marks a card his with a `needs-context "<what he must add>"` line, a corpus language change his request approves (claude-code-bot#58); the card shows the text under its title, not in a hover he cannot reach on a phone, and the behaviour page shows it too
+  contract my assumption: no button sets or clears it yet; he says so in a note or denies this card, and the agent edits the line
+  contract ordering: no corpus carries a `needs-context` line until the parser that reads it is live in production, or production refuses the whole file
+  contract first used on 2026-10-22, once kit#409 was serving: the 18 Backlog cards waiting on him (USERS-1/2/3/4/7/8, the six ideas, whos-accountable BACKLOG-1/2/3, TELE-10, FEEDBACK-1, and EDITION-3, whose PR snip-it#69 awaits his review) each carry one, in place of pausing them; the agent's wake sweep counts them as his, not as work
+
+behaviour BEH-BOARD-18 "The board's pending columns are Backlog, Queue, Blocked and In progress, with no Scheduled"
+  in FEAT-BOARD
+  layer ux
+  source defined kit.notes.md#2026-10-22-2237
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardBacklog
+  then sees region:KitBoardQueue
+  then sees region:KitBoardBlocked
+  then sees region:KitBoardInProgress
+  contract "Backlog items that are the humans to act should go in a blocked column… Lets ditch scheduled since backlog is essentially backlog… Backlog can more be like this is on the backlog no plan to implement right now either because the ai needs to put more thought into it or the human has actively paused it. Maybe we can have a queue column for ready to be executed tasks"
+  contract the columns, left to right: Review requested, Proposed, Backlog, Queue, Blocked, In progress, Done
+  contract Queue is what the old Backlog held: approved, pending, and the agent's to build now, ranked as Backlog was (BEH-BOARD-5/10/12/14); the agent builds from its top
+  contract Blocked is a pending card with a needs-context line (BEH-BOARD-17): his to act on; it outranks the schedule, because the agent cannot start what waits on him
+  contract Backlog is a paused card (BEH-BOARD-16): no plan to build it now
+  contract my assumption: the "ai needs to put more thought into it" half of Backlog has no line yet; until one exists the agent writes that as a review request or a needs-context line, and Backlog holds only what he paused
+  contract my assumption: paused outranks needs-context, so a paused card is Backlog even with a needs-context line, because he has said not to build it
+  contract my assumption: a card on a schedule but not its next waits in the Queue, ranked like any other, not in schedule order; In progress still reads the schedule's next (BEH-BOARD-3), and nothing is scheduled today
+  contract my assumption: approving a paused card (BEH-BOARD-25) moves it to the Queue, not In progress; it waits there ranked like any other card and does not run until the agent picks it from the top of the Queue
+  contract built on the agent's side (claude-code-bot tools/kit-backlog.js): the wake sweep reads the Queue as its work list and counts Blocked as his
+
+behaviour BEH-BOARD-22 "A Done card whose code is on the project's dev but not yet live says so"
+  in FEAT-BOARD
+  layer ux
+  source defined tracks.notes.md#2026-10-26-2044
+  review approved
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardDone
+  contract "I didn't see this on tracks today why is it marked as done?": tracks BEH-HIGH-3 was merged to tracks dev, and live Tracks deploys main, so Done claimed more than he could see
+  contract my assumption: a Done card carries "on dev" until the project's main contains the change, then nothing; a card for a project with no dev branch is never marked
+  contract my assumption: the agent, not Kit, decides it at first: a card it merged to dev only carries an `on-dev "<promotion PR>"` line, and deletes it once that PR is merged to main
+  contract my assumption: waiting only on a promotion keeps a card in Done with an on-dev line, not in Blocked (BEH-BOARD-23 is for a secret or a command of his), because "why is it marked as done?" asked for the card to say where it is, not to move
+  contract built: an `on-dev "..."` line parses like needs-context (quoted, one per card); a Done card shows "🧪 On dev, not live yet: ships with <the line>"; other columns show nothing, since only Done claims anything is finished
+  contract my assumption: for a project whose promotion is his, the agent raises the dev→main PR in the same wake it merges a card's last slice, so "on dev" always points at a PR he can merge
+
+behaviour BEH-BOARD-23 "A card whose code is built but still waits on him, for a secret or a step, is Blocked, not Done"
+  in FEAT-BOARD
+  layer ux
+  source defined kit.notes.md#2026-10-26-2250
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardBlocked
+  contract "when you finish work but you are waiting for secrets or soemthing this needs to go into blocked not done"
+  contract a built card with a needs-context line naming his step (BEH-BOARD-17) is Blocked, not Done; the agent deletes the line once his step is done and it has seen the card work, and the card moves to Done
+  contract built: on 2026-10-26 this moved tracks BEH-HIGH-2 (built, waiting on his private-playlist answer) and kit-ui BEH-NOTIFY-3 (built, waiting on a push reaching his phone) from Done to Blocked
+
+behaviour BEH-BOARD-24 "The board has no note box of its own; the floating button is how a note is added"
+  in FEAT-BOARD
+  layer ux
+  source defined kit.notes.md#2026-10-26-2251
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract "Remove notes from the boards page, we have the floating action button note now. This will declutter the board page."
+  contract the board's describe box (BEH-BOARD-8) goes; its mention suggestion moves to the floating button (BEH-NOTE-13)
+  contract built: the board has no text box. Its box wrote a request note; the floating button writes a plain note, which the agent folds the same way
+
+behaviour BEH-BOARD-14 "A ranked column shows where each priority starts, so its order can be read"
+  in FEAT-BOARD
+  layer ux
+  source defined kit.notes.md#2026-10-21-1547
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardProposed
+  contract "Proposed column is organised by developer review priority. Current state i cannot identify the order"
+  contract in Review requested, Proposed and Backlog a small heading starts each run of cards: Rung, then Priority 1 to 5, then Unscored, with how many cards are under it
+  contract the measured cause on 2026-10-21: 13 of 67 proposals were P1, and 7 of those were whos-accountable, a repo untouched since August, so the top of the column was a project nobody is building
+  contract "review priority" is how soon the agent's next work waits on his answer, which is not how much the feature matters: a proposal on a project with no work this fortnight scores 4 or 5, and the agent re-scores an approved card when it moves to Backlog
+  contract my assumption: the headings are the only change to the order; the order itself stays BEH-BOARD-10/12 and BEH-BELL-3
+
+behaviour BEH-BOARD-15 "Coming back from a card lands on that card's column, not the first one"
+  in FEAT-BOARD
+  layer ux
+  source defined kit.notes.md#2026-10-22-1130
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardProposed
+  contract "When clicking into a card to approve or deny. When i navigate back to the board it is no longer focused on the same column"
+  contract "whether this is performing a full redirect rather than just a reroute": it is a reroute, but the board is rebuilt and re-read on return, and on a phone the swipe between columns started again at the first
+  contract opening a card writes its column and its id into the board's url, replacing the entry, so Back returns to them and the filter beside them survives
+  contract my assumption: if the card has left that column (he approved it out of Proposed), he lands on the column, not on the card's new place, because he was working through that column
+  contract a card past the "Show more" cap is drawn when he comes back to it, so he never has to page down to find his place
+  contract decided 2026-11-15 from the router: the card link is a react-router Link to the behaviour page, a reroute inside the app, not a full load; but the board's data is read again on mount, so its state is lost on return, and the column and card in the url are what carry his place
+  contract the column and scroll position survive the return: the card is brought to the centre of the screen, or, when it has left its column, the column is brought to its start, and the focus lands on the card
+  contract my assumption: the Back link returns him to the column he opened the card from even when the card has moved, and the column's own scroll is not kept beyond the card's place
+
+behaviour BEH-BOARD-11 "The agent's open questions show on the board"
+  in FEAT-BOARD
+  source defined kit.notes.md#2026-10-19-1725
+  priority 3
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardReview
+  contract "questions should probably appear on the board as well"
+  contract my assumption: a question is a `review requested` line that asks him something, and it sits at the top of the review column, worded as the question, so it is not missed among cards that only want a look
+  contract my assumption: "asks him something" means the request's note ends in a question mark; the card carries a question badge, and only a rung card sits above it
+
+behaviour BEH-BOARD-19 "On a wide screen the board uses the width of the window, and no column is narrower than a card can read"
+  in FEAT-BOARD
+  source defined kit.notes.md#2026-10-25-1233
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardBacklog
+  contract "I think columns could be a bit wider on the board on desktop, they are quite cramped atm"
+  contract my assumption: the board page alone drops the 72rem page width, so its columns share the whole window; every other page keeps it
+  contract my assumption: a column is never narrower than 15rem; when the window cannot fit them all, the board scrolls sideways as it already does on a phone
+  contract built 2026-10-25: at 1440px wide the seven columns went from 144px to 240px each
+
+behaviour BEH-BOARD-20 "Every card carries a score, and the agent scores each new one on its next wake"
+  in FEAT-BOARD
+  source defined kit.notes.md#2026-10-25-1234
+  priority 3
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardBacklog
+  contract "kit should also priority score new items, i think every item should be scored currently there are lots of unscored items"
+  contract on 2026-10-25, 178 of 347 behaviours had no priority line; each now has one. A built card scores 5, because confirming what runs is the least urgent review (BEH-BOARD-10), and each unbuilt one was scored on its own
+  contract my assumption: a card he writes comes in at 4, like a card the agent writes from a note (BEH-BOARD-12), and the agent re-scores it when it reads it
+  contract my assumption: the agent counts unscored cards at every wake and scores them before picking work, so a card is unscored only until the agent's next wake; that check lives in claude-code-bot
+  contract built: a card added through Kit is written with `priority 4` under its source line, unless its steps already carry a priority; the agent's wake sweep (claude-code-bot tools/kit-backlog.js) lists any card still unscored, to score before picking work. On 2026-10-27 that list was empty
+
+behaviour BEH-BOARD-21 "A denied card can still be found on the board, under Denied"
+  in FEAT-BOARD
+  source defined kit.notes.md#2026-10-25-1315
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardDenied
+  contract "Do denied items get deleted i denied an item cus i thought it needed refuning and jow i cant find it"
+  contract nothing is deleted. A denial stays in the file as its review line with his reason, but the board has had no column for it, so the card vanished. The one he meant is BEH-USERS-2, now re-proposed with his correction
+  contract my assumption: a Denied column after Done holds every denied card, newest denial first, with his reason on the card, and each card opens to its page as any card does
+  contract my assumption: when the agent revises a denied card and re-proposes it, the card leaves Denied for Proposed

@@ -1,0 +1,62 @@
+behaviour BEH-FLAGS-1 "Settings lists Kit's features with one switch for him and one for testers"
+  in FEAT-FLAGS
+  depends-on ADR-DATA-1
+  layer ux
+  source defined kit.notes.md#2026-10-31-1039
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract "Can you also build a way for features to be toggled on and off for myself and for users as two separate user groups. This way we can be very experimental but can customise the testers experience to be more minimal"
+  contract built: a "Features" section on Settings, for the operator only (the same condition as the other sections), lists every feature of Kit's own corpus (the files of project kit) with two checkboxes, "You" and "Testers"; GET /api/settings/features serves { group, off, features: [{ id, title, operator, testers }] } and POST /api/settings/features with { feature, group: "operator"|"testers", on } writes the switch behind the same operator-only gate as every write, committed and written back like the promotion switch
+  contract built: a switch is one comment line in Kit's primary file (kit.beh), `# kit:switch FEAT-X operator|testers on|off`, placed after the leading `# kit:` lines; main's parser skips every `#` line, so production reads the file unchanged. A malformed line is skipped, and the first good line for a feature and group wins. Setting a switch back to its default removes its line
+  contract built: a feature whose row has no screen of its own says "no visible effect" beside it, because only features that own a page or navigation entry (BEH-FLAGS-2) change anything yet
+  contract his stance (kit.notes.md#2026-10-31-1040): "The current approach with kit is aggressive experimentation and then later we can refine the ui and streamline the experience"; switches are what let an experiment reach him without reaching testers
+  contract my assumption: a switch is per Kit feature (a FEAT- in the kit corpus), and the two groups are the operator and test users (BEH-USERS-1)
+  contract my assumption: a new feature starts on for him and off for testers, so experiments reach him first and testers see a minimal Kit
+  contract my assumption: the storage line is `# kit:switch FEAT-X operator|testers on|off` in kit.beh, one line per feature and group, because Kit's own features span kit.beh, kit-ui.beh and kit-hosted.beh and the promotion and idle settings already live in the primary file; the default is stored as no line, so a new feature needs no edit anywhere
+  contract my assumption: the group names are "operator" in the file and "You" in the UI, since the file is read by agents and the page by him
+  contract my assumption: the section shows only when accounts are on, as the promotion and idle sections do, because a Kit with no accounts has no testers to switch for
+  contract "Can you enable some features for testers. I guess we will need them working as well but I think the projects page the boards the inbox and settings is a good place to start right?" (kit.notes.md#2026-11-02-1741)
+  contract built (17:41Z note): on for testers: FEAT-PROJECTS, FEAT-PROJECT, FEAT-BOARD, FEAT-STAGES, FEAT-EPICS (the three board views), FEAT-INBOX and FEAT-SETTINGS. Of these, only the board views and the Inbox have a screen a switch hides today; Projects and Settings were already shown to everyone, and are switched on so the record says what he asked for
+  contract my assumption: "the projects page" includes a project's own page (FEAT-PROJECT), and not yet its behaviour pages, notes or schedule
+  contract my assumption: "working" for a tester means seeing their own projects, which is BEH-USERS-2 (not built yet); until then a tester on these pages sees the same projects he does, and every write stays operator-only
+
+behaviour BEH-FLAGS-2 "A feature switched off for a group is gone from that group's pages and navigation"
+  in FEAT-FLAGS
+  layer technical
+  source defined kit.notes.md#2026-10-31-1039
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract built: the UI asks GET /api/settings/features, which names the caller's group from the session (the operator, or any other signed-in user, as a tester; with no session on a locked Kit it answers 401, BEH-GATE-H1) and the features switched off for it; a switched-off feature's navigation entry is left out, and visiting its route directly shows a "Not available" heading and one line instead of the page
+  contract built: a small explicit table in the UI (components/flags.ts) maps features to the screens they own: FEAT-BOARD /board, FEAT-STAGES /stages, FEAT-EPICS /epics, FEAT-INBOX /inbox, FEAT-HEALTH /health, FEAT-ACTIVITY /activity, FEAT-NOTIFICATIONS /notifications; the Board link goes to the first of the three board views that is on, and is left out when none is
+  contract built: while the switches load, or if they cannot be read, every screen shows
+  contract my assumption: switched off means hidden, not greyed out, and a direct visit gets a short "not available" message rather than a blank page or a redirect, so a tester never meets half an experiment
+  contract my assumption: the switches are stored in the corpus, as the promotion switch is (BEH-SETTINGS-4), so a change is a commit he can see and revert
+  contract my assumption: this hides screens per group; it is not a security boundary. API routes are not refused, because what a tester may reach is already decided by their account (BEH-USERS-*). This replaces the earlier "its routes refused" assumption
+  contract my assumption: the table maps only features that own a page or navigation entry; every other feature has a switch with no visible effect yet, and Settings says so beside it
+  contract my assumption: Settings, Principles and the Projects list have no row, so a tester always keeps the way to sign out and the shell the other switches live in (Principles belongs to FEAT-NAV, which is the shell; Settings to FEAT-SETTINGS, which is where the switches are set)
+
+behaviour BEH-FLAGS-3 "Testers can open the projects, boards, inbox and settings pages, and they work for them"
+  in FEAT-FLAGS
+  layer ux
+  source defined kit.notes.md#2026-11-02-1741
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract rests on BEH-FLAGS-1, BEH-USERS-2 and BEH-USERS-8 (written here, as depends-on takes only ADR ids)
+  contract my assumption: BEH-FLAGS-1 already turns these four features on for testers, so this card is the other half of the 17:41Z note: the pages must work for a tester, not only show
+  contract my assumption: a tester's Projects page lists only the repos of their own GitHub (BEH-USERS-2), and their boards and Inbox show only items in those projects; nothing of the operator's is listed or counted for them
+  contract my assumption: "work" means a tester may also act on their own items (approve, deny, answer, pause, lower priority) on the Board and in the Inbox; every other write stays operator-only, and a write to a project the tester does not own is refused (BEH-USERS-8)
+  contract my assumption (tester-feature-access merge): the item's test plan asks that a tester can read an operator project in a public repo by its URL; BEH-USERS-8 as revised on 2026-11-14 (kit#795) refuses it with 403 not-yours whatever repo it is in, so the built reading is the 403, and the test asserting it is TesterFeatureAccessTests.BEH_FLAGS_3_a_tester_is_refused_an_operator_project_by_url_and_it_is_never_in_their_list. Deny it and say which reading is true, and it is rebuilt to that
+  contract my assumption: a tester's Settings shows their account and their GitHub (BEH-SETTINGS-1) and nothing else; the operator's sections (promotion, idle, depth, conflicts, features) stay operator-only
+  contract my assumption: no tester action starts an agent run; the agent that works for testers is BEH-USERS-9, not yet built, so a tester's cards cost nothing until it is approved
+  contract my assumption: a feature switched off for testers still shows "Not available" on its page (BEH-FLAGS-2), so turning a page off stays one switch
+  contract built (tester-feature-access): a tester's Projects list, Board and Inbox hold none of the operator's projects, the Settings session and features responses carry no operator section, every project write and every operator-only write is refused to them, and no tester action starts or lists an agent run
+  contract not built (tester-feature-access): a tester's own GitHub project does not open as a board, and their approve, deny, answer, pause and priority on their own items are refused like every write; the Board and Inbox show a tester nothing yet, because they load only the operator's projects. Both need a write path to a user's repo, which Kit does not have

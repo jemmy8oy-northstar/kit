@@ -1,0 +1,56 @@
+{
+  "BEH-GEN-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "An_unbound_noun_is_refused_and_the_missing_noun_is_named",
+      "verified": {
+        "hash": "36a6057517eeb04d8b9cd49e71b99e17748bd62c8abb44fa4caf3d9ed7e2a4a4",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GenerateStats.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GeneratedTest.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/JsValue.cs",
+          "backend/Balenthiran.Kit.Services/TestGenerator.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-GEN-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "An_unsupplied_route_param_is_refused_rather_than_truncated",
+      "verified": {
+        "hash": "1bc758fa3128d01fa7c84278c291b7353ffd2ffeaefacd488288ba66195343bd",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GenerateStats.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GeneratedTest.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Provide.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Symbol.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/JsValue.cs",
+          "backend/Balenthiran.Kit.Services/TestGenerator.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ]
+}

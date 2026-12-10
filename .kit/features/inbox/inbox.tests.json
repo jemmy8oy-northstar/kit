@@ -1,0 +1,74 @@
+{
+  "BEH-INBOX-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "queues only the cards that are his, by priority, across projects (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "shows the question, or the needs-context line, on the card (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "puts cards he has not opened before the ones he has, in this browser (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "says so plainly when nothing is waiting on him (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "says so when the last card is answered (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "approve writes the review the card page writes, then moves on (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "skip moves on without writing anything (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "deny asks for a reason first and sends it (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "pauses a pending card and resumes a paused one (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "answer and comment each leave a note on the card, and need words (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "lower priority adds 1 as an ordinary edit, and stops at 5 (BEH-INBOX-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "a refused write keeps the card on screen and says why (BEH-INBOX-1)"
+    }
+  ],
+  "BEH-INBOX-2": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "deny uses his words as the reason when he has typed some, and still asks to confirm (BEH-INBOX-2)"
+    }
+  ],
+  "BEH-INBOX-3": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "puts an answer to his question before higher-priority cards, opened ones still last (BEH-INBOX-3)"
+    }
+  ],
+  "BEH-INBOX-4": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "narrows the queue and the counter to the projects he picks, and unfiltered is unchanged (BEH-INBOX-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "says so when the projects he picked have nothing waiting (BEH-INBOX-4)"
+    }
+  ]
+}

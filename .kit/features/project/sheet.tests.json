@@ -1,0 +1,24 @@
+{
+  "BEH-SHEET-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "shows the question sheet Kit built for a project, with its review queue and the way to ask for more"
+    }
+  ],
+  "BEH-SHEET-2": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "leads the Questions tab with what Kit is asking him, above the problems, and counts it (BEH-SHEET-2)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "puts the questions before the problems in the spec (BEH-SHEET-2)"
+    }
+  ],
+  "BEH-SHEET-3": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx",
+      "title": "replies under a question as a note on its card, and shows a reply still waiting for Kit (BEH-SHEET-3)"
+    }
+  ]
+}

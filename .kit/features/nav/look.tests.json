@@ -1,0 +1,14 @@
+{
+  "BEH-LOOK-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/look.test.ts",
+      "title": "takes every margin, padding and gap from one spacing scale (BEH-LOOK-1)"
+    }
+  ],
+  "BEH-LOOK-2": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/look.test.ts",
+      "title": "wears the design system professional theme (BEH-LOOK-2)"
+    }
+  ]
+}

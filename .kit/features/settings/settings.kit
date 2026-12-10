@@ -1,0 +1,126 @@
+behaviour BEH-SETTINGS-7 "He can wake the agent from Settings at its next look"
+  in FEAT-SETTINGS
+  source defined kit#714
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract his note (kit#714, 2026-11-07): "i would still like a way to wake ccb manually maybe at that as a me feature only in settings - an on next wake it wakes rather than stays asleep"
+  contract my assumption: a "Wake the agent" button on Settings, for the operator only, records the time he pressed it; the agent's scheduler looks every 5 minutes and wakes it when that time is newer than its last wake, even from a sleep it chose itself; his own pause still wins
+  contract my assumption: stored as a "# kit:wake <ISO time>" line in kit.beh, so a press is a commit he can see; GET /api/settings/wake serves { requested } and POST /api/settings/wake sets it to now, behind the operator-only gate
+  contract my assumption: it matters once the bot stops waking on every Kit action and wakes on a schedule instead (his kit#714 suggestion); the scheduler half lives in claude-code-bot and is his to merge
+  contract his note (kit.notes.md#2026-11-14-1250): "Can I get a button to flag for a ccb wake for my personal kit only. Sometimes I want it to wake but have to wait or write a note"
+  contract my answer: it is this card, live on main since 2026-11-07 and never pressed (kit.beh has no "# kit:wake" line). Settings, "Wake the agent": the press is a Kit commit, so the scheduler wakes the agent about 5 minutes later, the same as a note does but with nothing to write
+  contract built: a "Wake the agent" section on Settings, shown to the operator only, with a "Wake the agent" button, a "Last asked: <local time>" or "Never asked" line, and the sentence "The agent wakes at its next look, within about 5 minutes, unless you have paused it."; pressing it POSTs /api/settings/wake with no body, which replaces any "# kit:wake" line in kit.beh with exactly "# kit:wake <ISO 8601 UTC time>" (nothing after, so grep -E '^# kit:wake [0-9]' and the third field give the time) or adds one after the leading directives; GET serves { requested: <iso> | null }; both sit behind the same operator-only gate as every write
+
+behaviour BEH-SETTINGS-1 "A Settings page shows your GitHub integration and your account, with room for more config later"
+  in FEAT-SETTINGS
+  in FEAT-NAV
+  source defined kit.notes.md#2026-10-27-0854
+  priority 4
+  actor engineer
+  when opens page:KitSettings
+  then sees heading:KitSettingsTitle
+  then sees region:KitMain
+  contract "A settings page to show your GitHub integration and any other config in the future"
+  contract my assumption: Settings is a navbar link to /settings, and the account area that was a "Signed in as" dropdown in the header moves onto it whole (who is signed in, sign out, change password, add a user), so the header gets lighter and there is one place for config
+  contract my assumption: a user sees their connected GitHub account or a Connect your GitHub link; the operator is told Kit runs on its own GitHub App, set where Kit is deployed, because his GitHub is not connected through Kit
+  contract my assumption: GitHub still sends a connecting user back to Kit's root, the App's callback URL, and Kit sends that return on to Settings with its query intact, so no App setting of his has to change
+  contract my assumption: a Kit without user accounts shows the page saying it has one password, rather than an empty page
+  contract BEH-USERS-5's secrets form, when it is built, belongs on this page
+
+behaviour BEH-SETTINGS-2 "Settings chooses the page Kit opens on"
+  in FEAT-SETTINGS
+  source defined kit.notes.md#2026-10-27-1258
+  review unreviewed
+  priority 4
+  actor engineer
+  when opens page:KitSettings
+  then sees heading:KitSettingsTitle
+  then sees region:KitMain
+  contract "Can settings define the default opening page"
+  contract my assumption: the choice is one of the navbar's top-level pages, Projects, Board, Ideas, Activity or Notifications, and Projects stays the default
+  contract my assumption: it is remembered in this browser (localStorage), not on the server, so it needs no account, and a phone and a laptop can differ
+  contract my assumption: only Kit opened at its root, /, goes on to the chosen page, and only once; a link to any other page opens that page, and the Projects link still reaches Projects
+  contract a GitHub connect return to the root still goes on to Settings (BEH-SETTINGS-1), whatever page is chosen
+  contract my assumption: a stored page that no longer exists falls back to Projects
+  contract built: an "Opening page" section on Settings, shown with or without accounts
+
+behaviour BEH-SETTINGS-3 "The operator can connect his own GitHub account from Settings, as a user does"
+  in FEAT-SETTINGS
+  source defined kit.notes.md#2026-10-27-1258
+  source inferred kit.notes.md#2026-10-28-0003
+  source defined kit.notes.md#2026-10-31-1626
+  review approved
+  priority 4
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract "Can settings allow me to integrate my GitHub with kit?"
+  contract the org's GitHub is integrated already: that is Kit's own App installation, which reads and writes every project on the board, so it is set where Kit is deployed and Settings only says so
+  contract what he can't do yet is connect his personal GitHub account: Kit refuses the operator ("operator-github"), because when it was built the operator had no account record to hang a link on
+  contract my assumption: he connects the same way a user does (BEH-USERS-1), and repos on his personal account that carry a corpus appear under "From your GitHub" beside the board's projects (BEH-USERS-2); the org installation Kit runs on still can never be claimed as his link
+  contract connecting at all, for him or any user, waits on kit#433: it passes the App's slug, client id and client secret to Kit, so until it merges no one is offered it
+  contract kit#433 is live since kit#503 (2026-10-27 21:39Z), so a user can connect now; the operator still cannot, which is what this card builds
+  contract built: Settings offers him "Connect your personal GitHub" under a line saying the board's projects run on Kit's own App. Connecting works as a user's does, and stores his link on an account row named "@operator", which no user name can take
+  contract built: his projects list keeps every board project and adds his personal repos that carry a corpus under "From your GitHub"; a GitHub already connected by a user stays theirs
+  contract my assumption: connecting is never a way for him to sign in. "Sign in with GitHub" refuses his account (401 operator-password) and his password stays KIT_PASSWORD; the row's stored hash matches no password
+  contract found in review: his Kit never read the database before this card, so if the database cannot be read his session and board load as before, with no GitHub shown
+  contract "Oh it won't let me install it because it's already installed should I uninstall it and install it with oauth to test the feature?"
+  contract my assumption: no uninstalling. GitHub's install page dead-ends for an account that already has the App, so beside "Connect" Settings offers "Already installed? Connect it", which goes straight to GitHub's authorise step and finds the existing installation; a user sees the same link
+  contract "When I click already installed? connect it i get - This GitHub App must be configured with a callback URL. also slightly confused what this is acc for - on my account it is already installed everything is working fine what's left?"
+  contract found: the authorise step sends GitHub back to https://balenthiran.co.uk/kit/, and Kit's GitHub App has no Callback URL registered, so GitHub refuses before Kit is reached. "Sign in with GitHub" (BEH-USERS-10) goes through the same step, so a tester's GitHub sign-in fails the same way. Nothing in Kit can set it: it is on the App's settings page
+  contract what it is for: the board's projects run on the org's installation, which already works and is not what this connects. This connects his personal account, so repos there that carry a corpus show under "From your GitHub". If he keeps no corpus on his personal account, nothing is left for him here
+  needs-context "Set Kit's GitHub App's Callback URL to https://balenthiran.co.uk/kit/ (App settings → General → Callback URL), which fixes this and testers' GitHub sign-in. Do you want your personal GitHub connected at all? If you're silent by 2026-11-07, I take the Connect offer off your own Settings (testers keep theirs), since your board already works without it."
+
+behaviour BEH-SETTINGS-4 "Settings says which projects the agent may promote to main itself, and he can change it per project"
+  in FEAT-SETTINGS
+  depends-on ADR-DATA-1
+  source defined kit.notes.md#2026-10-27-2111
+  review approved
+  priority 4
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract "Button in settings to choose default permission to merge to main for kit. Maybe a selection to choose projects which do or don't have permission for finer control"
+  contract today that permission lives in the agent's own rules, granted by him per project in a thread: Kit (kit#286), language-vocab, earnyourbeers and, from tonight, Tracks (tracks#28)
+  contract my assumption: Settings lists every project on the board with an on/off switch, plus a default for new projects (off), and the agent reads the switch at each wake instead of its written list
+  contract my assumption: only he can change it; a test user's projects have no switch until BEH-USERS-4 gives them an agent
+  contract my assumption: turning a project off stops future promotions only; anything already on main stays
+  contract my assumption: the switch is stored as a "# kit:promote self" line in the project's corpus, so every change is a commit he can see; it was seeded from his thread grants (kit#286, earnyourbeers#1, tracks#28) and the agent's own rules point at it only after he approves that change
+  contract built: a "Promotion to main" section on Settings, for the operator only, lists each project (not ideas or trials, one row per project) with a checkbox; POST /api/projects/<project>/promote with { promote: true|false } adds or removes the line in the project's own file (the one named for the project, so kit.beh for kit) behind the same operator-only gate as every write, and GET /api/projects serves promote: "self" on that row, absent otherwise
+
+behaviour BEH-SETTINGS-5 "Settings says how busy the agent should be when nothing is asked of it, and he can change it"
+  in FEAT-SETTINGS
+  source defined kit.notes.md#2026-10-28-1505
+  review approved
+  priority 4
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract "maybe there should be a part of settings where we configure the agents churn rate. What do we want the agent to do. Wake as soon as some changes something? Work on tech debt when nothing is available? Suggest ideas when no tasks are available. Sit idle until instructed specifically to conserve tokens?"
+  contract today the agent wakes on a 15-minute tick, builds the Queue, and sleeps only when nothing is left; on 2026-10-28 it slept with the Queue full after a usage limit, which he did not ask for
+  contract my assumption: one choice of four, read by the agent at each wake: "wake on any change", "work on test health when idle" (BEH-HEALTH-2), "suggest ideas when idle", "idle until asked"
+  contract my assumption: whichever is chosen, work he has asked for is always built; the choice only decides what happens when the Queue is empty
+  contract my assumption: the default is "work on test health when idle", and a usage limit never changes the choice by itself
+  contract my assumption: the choice is stored as a "# kit:idle <mode>" line in Kit's own corpus (kit.beh), so every change is a commit he can see; the agent behaves as the default and never sleeps to save tokens while the Queue has work until he approves its rules reading it
+  contract built: a "When nothing is asked of the agent" section on Settings, for the operator only, with four radio choices (on-change, health, ideas, idle; health when no line); GET /api/settings/idle serves { idle } and POST /api/settings/idle with { idle: <mode> } adds or replaces the line in kit.beh behind the same operator-only gate as every write
+  contract the single radio choice is replaced by BEH-SETTINGS-6, an ordered list he can switch items off in; { idle } is still served, so an agent reading it keeps working
+
+behaviour BEH-SETTINGS-6 "He puts the agent's idle work in his order, and switches off what he does not want"
+  in FEAT-SETTINGS
+  source defined kit.notes.md#2026-10-30-0038
+  review approved
+  priority 3
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract "A user can order idle priority not just pick one. They can also decide which options are not a priority or they do not want Kit working on it"
+  contract my assumption: the list holds the two kinds of idle work, "work on test health" (BEH-HEALTH-2) and "suggest ideas"; when the Queue is empty the agent does the first one switched on that has anything to do, then the next
+  contract my assumption: each item has a switch and up/down buttons; one switched off is never worked on, and with every item off the agent sleeps until asked
+  contract my assumption: "wake on any change" and "idle until asked" stop being choices: the first is how the agent wakes anyway (BEH-NOTIFY-4), the second is everything switched off
+  contract my assumption: the default, with no line, is test health alone, as before
+  contract my assumption: stored as "# kit:idle health, ideas" in kit.beh, in his order, or "# kit:idle none" with all off; an old single-mode line still reads, with "idle" and "on-change" meaning none
+  contract my assumption: GET /api/settings/idle serves { idle, order }, where idle is the first item on or "idle" when none; POST takes { order: [...] }
+  contract built: the "When nothing is asked of the agent" section on Settings is an ordered list, switched-on items first in his order then the off ones, each with a checkbox and Move up / Move down buttons (only on-items move); every change posts { order } at once, and a POST of the old { idle: <mode> } still works, mapping health and ideas to a one-item list and idle and on-change to none

@@ -1,0 +1,19 @@
+behaviour BEH-GEN-1 "An unbound noun is refused, and the missing noun is named"
+  in FEAT-GENERATOR
+  layer technical
+  priority 5
+  actor engineer
+  given corpus:UnboundNoun
+  when runs command:KitGenerate
+  then reports marker:Ungenerated
+  contract no locator is ever guessed from the noun's own name
+
+behaviour BEH-GEN-2 "An unsupplied route param is refused rather than truncated"
+  in FEAT-GENERATOR
+  layer technical
+  priority 5
+  actor engineer
+  given corpus:RouteParam
+  when runs command:KitGenerate
+  then reports marker:Ungenerated
+  contract emitting ./editor/ would navigate to the wrong page and look correct

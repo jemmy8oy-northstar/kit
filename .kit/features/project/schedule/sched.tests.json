@@ -1,0 +1,46 @@
+{
+  "BEH-SCHED-4": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_SCHED_1_a_build_that_has_not_woken_does_not_run_while_triage_runs_on_its_own_wake"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs",
+      "title": "BEH_SCHED_1_an_idle_build_does_not_hold_back_triage_when_triage_wakes"
+    }
+  ],
+  "BEH-SCHED-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/SchedulePanel.test.tsx",
+      "title": "with nothing scheduled, says nothing is next and lists the backlog"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/SchedulePanel.test.tsx",
+      "title": "shows a built or vanished entry as such rather than dropping it, and neither is next"
+    }
+  ],
+  "BEH-SCHED-2": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/SchedulePanel.test.tsx",
+      "title": "schedules a backlog behaviour, which moves across and is marked next"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/SchedulePanel.test.tsx",
+      "title": "moves a behaviour up, and the top is next"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/SchedulePanel.test.tsx",
+      "title": "unschedules back to the backlog"
+    }
+  ],
+  "BEH-SCHED-3": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/SchedulePanel.test.tsx",
+      "title": "moves a behaviour up, and the top is next"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/SchedulePanel.test.tsx",
+      "title": "with nothing scheduled, says nothing is next and lists the backlog"
+    }
+  ]
+}

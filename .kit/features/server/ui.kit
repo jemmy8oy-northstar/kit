@@ -1,0 +1,81 @@
+behaviour BEH-UI-1 "A verb the server has no meaning for reaches no handler"
+  in FEAT-SERVER
+  layer technical
+  priority 5
+  actor engineer
+  given request:Unsupported
+  when runs command:KitUi
+  then reports status:MethodNotAllowed
+  contract decision 2 landed on 2026-09-08, so POST now has a handler and this
+  contract behaviour narrowed rather than disappeared — PUT, PATCH and DELETE have
+  contract one meaning each that nobody has decided, and a route accepting a verb it
+  contract cannot serve is a 405 waiting to be discovered as a 500
+
+behaviour BEH-UI-2 "The server binds the loopback interface, not every interface"
+  in FEAT-SERVER
+  layer technical
+  priority 5
+  actor engineer
+  given option:Default
+  when runs command:KitUi
+  then reports host:Loopback
+  contract 0.0.0.0 would publish every corpus in the working tree, and the absolute
+  contract path of every repo beside it, to anything that can reach the host
+
+behaviour BEH-UI-3 "A traversal in an app name is refused rather than resolved to a path"
+  in FEAT-SERVER
+  layer technical
+  priority 5
+  actor engineer
+  given request:Traversal
+  when runs command:KitUi
+  then reports status:NotFound
+  contract the name is looked UP in the set of corpora that exist; it is never
+  contract joined to a path, so there is nothing to traverse with
+
+behaviour BEH-UI-4 "Coverage that could not be read is null in the list, never zero"
+  in FEAT-SERVER
+  layer technical
+  priority 5
+  actor engineer
+  given repo:Absent
+  when runs command:KitUi
+  then reports coverage:Unavailable
+  contract project.js's rule, carried through the transport — a UI that cannot tell
+  contract "no mapping exists" from "nothing is covered" renders the second
+
+behaviour BEH-UI-6 "A ticket keeps its state column and sits by priority, blocked tickets first"
+  in FEAT-SERVER
+  layer technical
+  priority 3
+  actor engineer
+  given board:Tickets
+  when runs command:KitUi
+  then reports column:State
+  contract my assumption: tickets keep their state columns; each column orders its tickets by priority
+  contract my assumption: within one priority, a blocked ticket appears above the rest
+  contract my assumption: "ticket" means the cards on the board, and their priority is the 1 to 5 of BEH-PARSE-3
+  contract built on the pipeline's tickets (BEH-ORCH-16), not the cards: a card's columns are BEH-BOARD-18's, and a blocked tag beside unblocked tickets of one state exists only on a ticket. The third line above says cards; deny it to say which is true
+  contract my assumption: the columns are the ticket states that have open tickets, in the order new, ready, planned, built, stopped, and an unlisted state goes last; a merged and resolved ticket goes to a closed column shown after the open columns, and is not counted as open
+  contract my assumption: a ticket in state merged counts as merged and resolved, since a ticket has no separate resolved field
+  contract my assumption: the ticket board shows its state columns on screen the same way the spec board shows its status columns, one visible column per state that has open tickets
+  contract built (ui/src/tickets.ts ticketColumns, ui/src/components/Tickets.tsx): each state is a column of the Tickets section, ordered by priority 1 first and within one priority blocked first
+  review requested conflict with BEH-ORCH-16 (built, slice 4), which lists every blocked ticket first across the whole Tickets section; this card builds priority first, blocked within one priority, per state column. Approve to keep this reading; deny to say which is true and I rebuild to it
+
+behaviour BEH-UI-11 "A project's home page shows what the pipeline is running, as dots coloured by stage on a timeline"
+  in FEAT-SERVER
+  layer technical
+  priority 3
+  actor engineer
+  given pipeline:Running
+  when opens page:ProjectHome
+  then shows diagram:StageTimeline
+  contract my assumption: the diagram has one column per pipeline stage, in pipeline order, with time running left to right
+  contract my assumption: each work item actively being worked on is one dot, placed in the column of its current stage and coloured by that stage
+  contract my assumption: finished, merged and parked work is not shown; only work being worked on now
+  contract my assumption: it is shown on a project's home page, one project at a time
+  contract my assumption: the dots come from the same run and ticket data as BEH-UI-6, so the picture never disagrees with the board
+  contract my assumption: each stage is a labelled bubble on the timeline, so the reader sees which stage holds the work without reading the text beneath (kit.notes.md#2026-12-01-2306Z)
+  contract my assumption: a dot's size or shade may show pressure, how many tickets wait at that stage; this is his idea, not decided, so the colour-by-stage picture ships first and pressure is a later step (kit.notes.md#2026-12-01-2306Z)
+  contract my assumption: the nouns pipeline:Running and diagram:StageTimeline are not yet bound to a page or a locator; the builder binds them
+  review unreviewed

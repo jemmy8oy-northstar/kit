@@ -1,0 +1,16 @@
+{
+  "BEH-PRIN-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Principles.test.tsx",
+      "title": "lists global principles first, then each project with its own (BEH-PRIN-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Principles.test.tsx",
+      "title": "never reads the Ideas file for principles (BEH-PRIN-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Principles.test.tsx",
+      "title": "Principles leaves the top bar, and its page still opens by its URL (BEH-PRIN-1, BEH-NAV-4)"
+    }
+  ]
+}

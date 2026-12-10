@@ -1,0 +1,214 @@
+{
+  "BEH-ARCH-3": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_goals_and_architecture_are_read_into_the_summary_and_behaviours_is_no_key"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_only_an_exact_choice_counts_and_anything_else_is_behaviours"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_only_the_primary_file_of_a_project_can_choose"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_the_writer_adds_replaces_and_removes_the_line_and_behaviours_restores_the_text"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_a_depth_that_is_not_goals_behaviours_or_architecture_is_refused"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_the_operator_chooses_over_the_route_and_it_is_a_commit_shaped_edit"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_a_signed_in_user_who_is_not_the_operator_is_refused_and_nothing_is_written"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_a_secondary_file_of_a_project_is_refused_saying_where_to_set_it"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_the_body_must_name_goals_behaviours_or_architecture"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_the_spec_agent_is_told_the_depth_a_project_chose_and_nothing_for_the_default"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_a_secondary_app_of_a_project_is_told_the_depth_its_primary_file_chose"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DepthModeTests.cs",
+      "title": "BEH_ARCH_3_the_shared_process_tells_the_coding_agent_how_to_honour_the_depth"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx",
+      "title": "shows the operator this project's depth choice only, behaviours unless the project says otherwise"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx",
+      "title": "posts the named depth when a choice is made, and says so"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx",
+      "title": "shows the server reason when the depth choice is refused"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Settings.test.tsx",
+      "title": "does not show the depth section to anyone but the operator"
+    }
+  ],
+  "BEH-ARCH-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureTests.cs",
+      "title": "BEH_ARCH_2_the_parser_accepts_stage_architecture_and_a_feature_may_skip_it"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureTests.cs",
+      "title": "BEH_ARCH_2_the_stage_error_lists_architecture_between_logic_and_development"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Stages.test.tsx",
+      "title": "BEH-ARCH-2: shows an Architecture column between Business logic and Development, holding a feature staged architecture"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Stages.test.tsx",
+      "title": "BEH-ARCH-2: a feature may skip architecture, going from logic to development"
+    }
+  ],
+  "BEH-ARCH-4": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/stackDiagram.test.ts",
+      "title": "BEH-ARCH-4: generating the diagram twice for the same repo gives byte-identical output, and a repo whose files are read in a different order gives the same output too"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/stackDiagram.test.ts",
+      "title": "BEH-ARCH-4: a repo that declares a database, an external API and a Helm chart shows each one as a part, taken from the repo’s own files"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/stackDiagram.test.ts",
+      "title": "BEH-ARCH-4: a repo with none of the three shows no diagram and draws no invented part"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/stackDiagram.test.ts",
+      "title": "BEH-ARCH-4: the diagram is produced by code and makes no model call, so it works with the model unavailable"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/StackDiagram.test.tsx",
+      "title": "BEH-ARCH-4: a repo with none of the three shows the page without error and draws no invented part"
+    }
+  ],
+  "BEH-ARCH-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "A_decision_is_its_own_block_with_a_part_and_repeating_considered_and_because"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "A_malformed_decision_is_refused_naming_the_line"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "A_decision_is_served_with_its_part_review_and_empty_lists"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_approving_a_decision_rewrites_only_its_own_review_line"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_a_decision_with_no_review_line_gets_one_at_the_end_of_its_own_block_not_the_next"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_a_same_named_review_in_a_behaviour_above_is_never_touched"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_denying_a_decision_without_a_correction_is_refused_and_writes_nothing"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_a_bad_state_is_refused"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_a_note_cannot_smuggle_a_second_line"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_an_unknown_decision_is_refused_naming_the_known_ones"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_depends_on_is_repeatable_and_keeps_its_order_and_lines"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_a_bad_depends_on_is_refused_naming_the_line"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_a_behaviour_without_depends_on_serves_no_such_key_and_one_with_serves_the_ids"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_a_review_write_on_a_behaviour_with_depends_on_leaves_it_intact"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_a_depends_on_naming_no_decision_is_a_surface_error_not_a_parse_error"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/DecisionTests.cs",
+      "title": "BEH_ARCH_1_the_decision_route_adjudicates_through_the_same_write_as_a_behaviour"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/DecisionsList.test.tsx",
+      "title": "groups decisions by part in the fixed order, whatever order the file wrote them in"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/DecisionsList.test.tsx",
+      "title": "shows the title, what was chosen, what else was considered and why"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/DecisionsList.test.tsx",
+      "title": "badges an unreviewed decision, and not an approved one"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/DecisionsList.test.tsx",
+      "title": "omits the Considered list when nothing was considered"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/DecisionsList.test.tsx",
+      "title": "offers no Approve or Deny on a decision that names no file to write to"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/DecisionsList.test.tsx",
+      "title": "lists, linked, only the behaviours that name this decision (BEH-ARCH-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/DecisionsList.test.tsx",
+      "title": "shows nothing when no behaviour depends on any decision (BEH-ARCH-1)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/DecisionsList.test.tsx",
+      "title": "approves: posts to the decision route, drops the Unreviewed badge and shows Approved"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/DecisionsList.test.tsx",
+      "title": "denies only with a correction, sends it, and shows it on the card"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/DecisionsList.test.tsx",
+      "title": "shows the server’s refusal and leaves the card unreviewed"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+behaviour BEH-PRIN-API-1 "A `# kit:principle [global] <Name>: <what it means>` line is a principle in the project view"
+  in FEAT-SERVER
+  layer technical
+  source defined kit#284
+  priority 5
+  actor engineer
+  given corpus:PrincipleLines
+  when runs command:KitUi
+  then reports project:Principles
+  contract in file order, each with its `<corpus>.beh:<line>`, because the file is the only place one is changed
+  contract absent when a file declares none, so no response that predates it changes shape
+  contract a line that does not say a name and what it means is refused, never skipped: a principle that silently vanished is one nobody knows was lost
+  contract only the directive line counts; a comment that mentions kit:principle does not

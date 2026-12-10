@@ -1,0 +1,116 @@
+{
+  "BEH-SPECAGENT-3": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx",
+      "title": "leaves the question as a note marked for the coding agent, says so, and can be undone"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "A_question_for_the_coding_agent_reads_as_an_action_that_needs_no_item_in_hand"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "The_chat_offers_to_ask_the_coding_agent_what_the_spec_cannot_answer"
+    }
+  ],
+  "BEH-SPECAGENT-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx",
+      "title": "Design this project asks the agent to lead, and every turn on that project stays in design until he stops it"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx",
+      "title": "design is for the project being designed: a turn about another project is the ordinary chat"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx",
+      "title": "a link with ?project=x&design=1 opens on that project and starts designing it once"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx",
+      "title": "what the agent saves while designing is a note on the project, which the coding agent files as spec"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "A_design_turn_adds_the_design_instructions_to_the_chats_own"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "A_design_flag_that_is_not_a_boolean_is_refused_and_reaches_no_model"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "The_design_instructions_cover_his_topics_and_save_each_as_a_note"
+    }
+  ],
+  "BEH-SPECAGENT-4": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/TriageChat.test.tsx",
+      "title": "offers nothing when the server has no model key, or the session cannot ask"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/TriageChat.test.tsx",
+      "title": "sends the whole chat each turn, shows the reply, and a reply becomes his words"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/TriageChat.test.tsx",
+      "title": "a refused turn shows the reason and puts his message back to retry"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "A_turn_sends_the_card_and_the_chat_to_the_model_and_answers_its_reply"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "The_card_block_stops_at_the_next_unindented_line"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "A_chat_that_is_not_one_is_refused_400_and_reaches_no_model"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "A_chat_too_long_or_a_message_too_long_is_refused"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "An_unknown_card_is_404_and_reaches_no_model"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "The_daily_cap_refuses_429_and_a_new_day_starts_the_count_again"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "A_failed_reply_is_502_with_the_reason_and_gives_its_allowance_back"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "A_model_that_throws_is_502_and_gives_its_allowance_back"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "Without_the_key_GET_says_off_and_a_turn_is_503_naming_the_secret"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "GET_triage_is_served_only_to_a_session_on_a_locked_Kit"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "The_key_switches_the_chat_on_never_prints_and_the_cap_is_read_or_refused"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "The_client_sends_haiku_the_key_a_cached_card_and_the_turns_and_reads_the_text"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "An_API_refusal_is_a_failure_with_its_status_and_never_echoes_the_body"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TriageTests.cs",
+      "title": "A_reply_with_no_text_block_is_a_failure_not_an_empty_answer"
+    }
+  ]
+}

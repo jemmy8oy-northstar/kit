@@ -1,0 +1,81 @@
+behaviour BEH-USERS-1 "An early-access user signs in with a username and password James made, then connects their GitHub"
+  in FEAT-USER-SIGNUP
+  depends-on ADR-DATA-2
+  source inferred kit.notes.md#2026-10-19-1721
+  priority 5
+  review approved
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract his list: "works with the user's own GitHub (OAuth and a GitHub App, with a smooth sign-up)"
+  contract his answer (kit.notes.md#2026-10-23-0638): "let's have a username and password sign in for early access. And then you integrate your GitHub. Then maybe later for general release it's just a GitHub sign in"
+  contract early access is invite-only because James creates each account himself; there is no open sign-up, no GitHub allowlist and no code word (he weighed both in kit.notes.md#2026-10-23-0635 and dropped them)
+  contract a user can change the password James gave them
+  contract my assumption: the username and password choice is James's decision and reversible; his 06:38Z note ends "Can always change later if need be", so no other card may assume sign-in stays username and password for good
+  contract early access accounts are made only by the operator, for invited people; the card for that is BEH-USERS-14
+  contract once signed in, the user connects their GitHub by installing Kit's GitHub App, which is what reads and writes their repos
+  contract later, for general release, signing in with GitHub replaces the username and password; that is a separate behaviour, not this one
+  contract my assumption: he creates each account inside Kit, signed in as himself, rather than with a command run in the cluster
+  contract my assumption: he signs in as before, with KIT_PASSWORD and no name or the name james; his password is changed where Kit is deployed, not in Kit
+  contract my assumption: a user name is 2 to 32 lower-case letters, digits, '-' or '_'; a password has at least 12 characters and is stored only as a PBKDF2-SHA256 hash
+  contract my assumption: accounts live in the database Kit runs (the one BEH-USERS-4 names); until that database exists, Kit keeps its single password and no account can be made
+  contract his answer (kit.notes.md#2026-10-23-0639, and kit#423 at 08:50Z): Kit may use a database; he approved it on BEH-USERS-4, so accounts need no separate approval
+  contract my assumption: connecting is two steps on GitHub, installing Kit's App and then authorising it; Kit records only the installation on the personal account of the user who authorised, never the id on the install redirect (GitHub warns it can be forged) and never an organisation's (any member can reach one); the user's own token is used for that and revoked, never kept
+  contract my assumption: one installation belongs to one Kit user, and the installation Kit itself runs on is never a user's
+  contract my assumption: it switches on when Kit's App has an OAuth client (KIT_GITHUB_APP_SLUG, KIT_GITHUB_CLIENT_ID, KIT_GITHUB_CLIENT_SECRET) and Kit's page as its setup and callback URL; until James sets those, no user is offered it
+  contract his answer (kit#431, 2026-10-23 22:03Z): "I think we make a new public GitHub app"; so users install a new public App named Kit, and the bot's own App stays private and keeps running Kit
+  contract built: kit#431 (merged 2026-10-23); kit#433 has the chart read the App's slug, client id and secret from a hand-made kit-github-connect secret, and connecting stays off until James creates that App and secret
+  contract live since kit#503 (2026-10-27 21:39Z): he merged kit#433 reading the keys from the existing kit-github secret, and signed-out Kit now offers GitHub. Untested end to end: only a real user connecting proves the client secret and callback URL
+
+behaviour BEH-USERS-10 "Once a test user has connected their GitHub, they sign in with GitHub"
+  in FEAT-USER-SIGNUP
+  source defined kit.notes.md#2026-10-27-1259
+  review approved
+  priority 4
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract "For the test users can they sign in with a username and password and then the onboarding is you connect your GitHub and then after that you just sign on with your GitHub?"
+  contract yes: the first sign-in is the username and password he made (BEH-USERS-1), connecting their GitHub is the onboarding step, and every sign-in after that is a "Sign in with GitHub" button
+  contract this brings forward, for early access, the GitHub sign-in BEH-USERS-1 left for general release
+  contract my assumption: GitHub's answer names the GitHub account, and Kit signs in the one user whose connected installation belongs to that account; a GitHub account no user has connected is refused, so there is still no open sign-up
+  contract my assumption: the same public Kit App and its OAuth client do it, so it needs no new secret, and like connecting it is off until kit#433 merges
+  contract my assumption: his own sign-in stays KIT_PASSWORD
+  contract his answer (kit-ui.notes.md#2026-10-27-1430) to "should a test user's password still work once their GitHub is connected?": "No, password gone after sign in for test users"
+  contract built: signed out, GET /api/session carries gitHubSignIn, GitHub's authorise link with a state of its own ("in." and an expiry, signed apart from a connect's), and the sign-in page shows "Sign in with GitHub" above the password. GitHub returns to Kit's root; the page posts the code and state to POST /api/session/github, which signs in the one user whose connected installation is on the authorising account, and reloads without them. A GitHub no user has connected answers 401 github-not-connected
+  contract built: once a user's GitHub is connected their password signs them in no more (401 github-sign-in, said only after the right password, so it tells a guesser nothing) and cannot be changed; Settings stops offering the change
+  contract my assumption: on a Kit deployed without the App's OAuth client the password still works, as otherwise a connected user could not sign in at all
+  contract my assumption, found in review: a user who uninstalls and reinstalls the App gets a new installation, so GitHub no longer signs them in and their password is gone; nothing in Kit recovers that yet, so BEH-USERS-11 proposes he can reset a user's sign-in
+  contract my assumption: the sign-in state is not tied to the browser, so someone with their own connected account could send a link that signs another person into it; with only the test users he makes, I left it, and a short-lived cookie binding is the fix if he wants it
+  contract live since kit#503 (2026-10-27 21:39Z): signed out, Kit's sign-in page now offers "Sign in with GitHub"
+  contract his question (kit.notes.md#2026-10-31-0055), "Am I able to act as a test user myself by logging in with a different organisation or my personal account?": your personal account, yes; another organisation, no. Kit only records an install on the personal account of whoever authorises (an organisation's install is reachable by any member), and Kit's own install is on the organisation, so your personal account counts as a separate user. Make a test user in Settings, sign in as them in a private window, and connect your personal GitHub. One catch: a GitHub account links to one Kit user, so if you already connected your personal account to yourself in Settings (BEH-SETTINGS-3), the test user needs a second GitHub account
+  contract my assumption, for him to confirm: he tests as a test user by signing in through this card with a second GitHub account; the answer above stands, so another organisation's install is still not claimed
+  contract my assumption, for him to decide: whether to uninstall and reinstall the installed App to test OAuth (kit.notes.md#2026-10-28-0003, "it won't let me install it because it's already installed"); no code change here, and this card is the way to test OAuth without it
+
+behaviour BEH-USERS-11 "The operator can reset a test user's sign-in when their GitHub stops working"
+  in FEAT-USER-SIGNUP
+  source inferred kit-ui.beh#BEH-USERS-10
+  review unreviewed
+  pending
+  priority 4
+  paused until 2026-11-14
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract my proposal: once a test user signs in only with GitHub (BEH-USERS-10), reinstalling the App, or losing that GitHub account, leaves them no way in
+  contract my assumption: in Settings, beside "Add a user", he names a user and gives them a new password; their GitHub link is cleared, so they sign in with that password and connect again
+  contract my assumption: the reinstall case (kit.notes.md#2026-10-28-0003) is the one this card resets; it stays paused, and his answer to that question decides whether it is needed for testing
+
+behaviour BEH-USERS-14 "Early access accounts are made by the operator for invited people only, with no sign-up page"
+  in FEAT-USER-SIGNUP
+  source defined kit.notes.md#2026-10-23-0638
+  review unreviewed
+  priority 4
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract my assumption: early access is invite-only; James makes each account himself inside Kit (BEH-USERS-1), so there is no open sign-up, no sign-up page and no code word to try
+  contract my assumption: the GitHub-account whitelist he asked about (kit.notes.md#2026-10-23-0635) is not built in early access; a GitHub account signs in only when James has made the user it belongs to (BEH-USERS-10)
+  contract my assumption: a stranger who opens Kit's sign-in page finds no way to create an account, and a sign-up request is answered as not found
+  contract my assumption, as built: a sign-up request from a stranger is answered 401 not-signed-in, not 404, because the sign-in gate answers before routing (BEH-GATE-H1), so it reveals no route; a signed-in user is answered 403 not-yours (BEH-USERS-8); neither creates an account
+  contract my assumption: this is the default; he can open self sign-up later, which would be a new card

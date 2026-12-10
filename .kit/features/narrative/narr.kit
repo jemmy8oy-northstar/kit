@@ -1,0 +1,40 @@
+behaviour BEH-NARR-1 "Each project says what it is working towards, taken from its open epics"
+  in FEAT-NARRATIVE
+  layer ux
+  source defined kit.notes.md#2026-10-31-1041
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "Kit would benefit from the agent driving some narrative for the user… I guess epics can help figure out what the big goals are"
+  contract my assumption: the top of a project's page names its current goal (its highest-priority open epic) and how far along it is, and the agent picks work that moves that goal before anything else
+  contract built 2026-10-31: the project page leads with "Working towards" and its goal epic, linked, with how many of its behaviours are built; an epic is open while any behaviour under it is pending, and the goal is the first open epic in the corpus (epics carry no priority yet), never one its title parks "out of scope"
+  contract my assumption: the agent ranking its own work by that goal is not built here; its Queue order still comes from card priorities
+  contract my assumption (kit.notes.md#2026-11-24-2246Z): on the projects page the opening page shows, "Working towards: {epic}" is the first thing shown for each project, before its other content; the epic is the same goal epic as above
+
+behaviour BEH-NARR-2 "A project with no goal gets asked what it is working towards, or whether it is being maintained"
+  in FEAT-NARRATIVE
+  layer technical
+  source defined kit.notes.md#2026-10-31-1041
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitInbox
+  contract "And if there aren't any big goals the ai can probe to find out the direction, what are we working towards or are we maintaining?"
+  contract my assumption: the question reaches the user's Inbox once per project, with a default: if they stay silent, the project is treated as maintained (fix what breaks, build nothing new)
+  contract my assumption: "Just maintaining it" writes `# kit:goal maintained` into the project's own file; words are left as a note the agent turns into a goal epic, and the browser remembers he answered so the card does not come straight back
+
+behaviour BEH-NARR-3 "The agent's shared rules tell it how to steer a user toward their goal"
+  in FEAT-NARRATIVE
+  layer technical
+  source defined kit.notes.md#2026-10-31-1041
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "Some rules to help the agent keep the user pushing in the right direction"
+  contract my assumption: the rules go in the generic agent's shared instructions (BEH-USERS-4): finish what is open before starting more, say when a project is spreading too wide, and close each session by naming the next step toward the goal
+  contract built: backend/Balenthiran.Kit.Services/Process/agent.md, served at GET /api/process, has a "Keep the user moving toward their goal" section with those three rules, and says the goal is the epic the project page shows as "Working towards" (BEH-NARR-1), or none for a project marked `# kit:goal maintained` (BEH-NARR-2)
+  contract my assumption: these rules are for the generic user agent only; my own agent's rules (CLAUDE.md) are his to change by PR, so this does not change how I work on Kit

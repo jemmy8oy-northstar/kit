@@ -1,0 +1,19 @@
+behaviour BEH-WELCOME-1 "A new user connects their GitHub, then sees their Kit projects with test health, or is offered a new one"
+  in FEAT-USER-SIGNUP
+  layer ux
+  source defined kit.notes.md#2026-10-31-1643
+  review unreviewed
+  priority 4
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract "The onboarding process takes me through setting integrating my git account. It shows any projects that I already have setup with kit and their test health. If there are no existing projects it asks if I would like to create a new project"
+  contract his note (kit.notes.md#2026-11-07-2121): "A new user as part of the onboarding has to sign in with git before they can use the app - currently a user can look around without having signed into git"
+  contract my assumption: until a user's GitHub is connected, every page other than "Welcome to Kit" and Settings' sign-out sends them back to "Connect your GitHub", and the API answers 403 to every read of a project
+  contract my assumption: this holds for users James made; the operator is not held to it
+  contract my assumption: it joins what is built: connecting GitHub (BEH-USERS-1, BEH-USERS-10), the user's own projects (BEH-USERS-2), test health (BEH-HEALTH-1) and a new repo (BEH-USERS-3); the new part is the first-visit order and the empty state
+  contract his question, a new web template for Kit users or the existing one: my default is web-template as it is, and a Kit-specific template only once the first tester's project shows what it lacks
+  contract my assumption: setting up branches, branch rules and CI on the new repo stays as BEH-USERS-3 specifies; rules need the user to grant the App administration rights, so they are offered, not assumed
+  contract built: a user whose GitHub is not connected opens Projects on "Welcome to Kit", whose first step is "Connect your GitHub"; once connected, their projects are listed, or with none Kit offers a new one. The operator never sees it
+  contract built: each of their projects shows its test health, read from the repo with their own installation (GET /api/github/:owner/:repo/health) and counted as BEH-HEALTH-1 counts: each x.beh by the x.tests.json beside it, against the repo's own tests. One that cannot be counted is "not measured", with why
+  contract my assumption: a user's tests live in the same repo as their corpus, so their project needs no `# kit:repo` line

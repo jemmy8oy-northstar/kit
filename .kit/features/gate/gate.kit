@@ -1,0 +1,30 @@
+behaviour BEH-GATE-1 "A behaviour with no test naming it fails the build"
+  in FEAT-GATE
+  layer technical
+  priority 5
+  actor engineer
+  given corpus:SnipIt
+  when runs command:KitCheck
+  then exits status:One
+  contract this is stage 0's stated deliverable in docs/timeline.md
+
+behaviour BEH-GATE-2 "Could-not-look is never reported as green"
+  in FEAT-GATE
+  layer technical
+  priority 5
+  actor engineer
+  given repo:WithNoTests
+  when runs command:KitCheck
+  then exits status:Two
+  contract exit 2 is distinct from 0 AND from 1 — a gate that reads nothing and
+  contract exits 0 is indistinguishable in CI from a passing one
+
+behaviour BEH-GATE-3 "A mapping naming a test that no longer exists is a hard failure"
+  in FEAT-GATE
+  layer technical
+  priority 5
+  actor engineer
+  given mapping:Stale
+  when runs command:KitCheck
+  then exits status:One
+  contract this checkability is the whole argument for option C over markers

@@ -1,0 +1,18 @@
+behaviour BEH-RESOLVE-1 "A hole in one behaviour is filled by a different behaviour"
+  in FEAT-RESOLVER
+  layer technical
+  priority 5
+  actor engineer
+  given corpus:CrossBehaviourHole
+  when runs command:KitResolve
+  then reports slot:Filled
+  contract this is the part no BDD tool has, and it needs ONE symbol table
+
+behaviour BEH-RESOLVE-2 "Two behaviours disagreeing is a conflict, with both sides named"
+  in FEAT-RESOLVER
+  layer technical
+  priority 5
+  actor engineer
+  given corpus:Disagreement
+  when runs command:KitResolve
+  then reports conflict:BothSides

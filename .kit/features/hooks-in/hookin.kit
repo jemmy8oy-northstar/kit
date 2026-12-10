@@ -1,0 +1,13 @@
+behaviour BEH-HOOKIN-1 "An external integration can trigger Kit"
+  in FEAT-HOOKS-IN
+  layer technical
+  source defined kit.notes.md#2026-11-02-1859
+  review unreviewed
+  priority 5
+  pending
+  needs-context "It is a public endpoint that takes a credential, so it is auth and public-facing (claude-code-bot#58); it needs your go before it is built."
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract "and even some way that external integrations can trigger kit"
+  contract my assumption: this is the inbound half, an outside system starting something in Kit with a credential the user issues in Settings; what it may start is for him to decide, and it is a public-facing surface so it needs his review before it is built

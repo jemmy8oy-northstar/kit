@@ -1,0 +1,347 @@
+{
+  "BEH-UI-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/RoutesConformanceTests.cs",
+      "title": "The_router_answers_as_ui_js_does",
+      "verified": {
+        "hash": "f6b3514883b8b5dbeb5367030b0ed724b6185e65aedc610c1d870e6c172697d7",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/AdjudicationReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/AgentSchedule.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ApiError.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/BehaviourQuestion.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/BehaviourView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Challenger.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Citation.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Conflict.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ConflictQuestion.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/CoverageSummary.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/EngineReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Filled.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/FilledView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GenerateStats.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GeneratedTest.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GeneratedView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Health.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Hole.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/IdRef.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/KitResponse.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Need.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NotificationFeed.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NounRequirement.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NounView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Option.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/OwnedOpenHole.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ProjectList.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ProjectSummary.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ProjectView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Provide.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/QuestionSide.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Recommendation.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/RequiresReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/RequiresView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/SessionState.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/StepView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/SurfaceReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Symbol.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/UnavailableCoverage.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Unknown.cs",
+          "backend/Balenthiran.Kit.Database/CorpusDirectory.cs",
+          "backend/Balenthiran.Kit.Database/GitStore.cs",
+          "backend/Balenthiran.Kit.Services/ActivityReader.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CompletionReader.cs",
+          "backend/Balenthiran.Kit.Services/ConflictsDirective.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/DepthDirective.cs",
+          "backend/Balenthiran.Kit.Services/EngineJsonSerialiser.cs",
+          "backend/Balenthiran.Kit.Services/GoalDirective.cs",
+          "backend/Balenthiran.Kit.Services/JsValue.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Accounts.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.GitHub.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Runs.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Triage.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.cs",
+          "backend/Balenthiran.Kit.Services/MemoryAgentRunStore.cs",
+          "backend/Balenthiran.Kit.Services/MemoryUserMemoryStore.cs",
+          "backend/Balenthiran.Kit.Services/NotificationReader.cs",
+          "backend/Balenthiran.Kit.Services/OriginPolicy.cs",
+          "backend/Balenthiran.Kit.Services/ProjectReporter.cs",
+          "backend/Balenthiran.Kit.Services/ProjectViewer.cs",
+          "backend/Balenthiran.Kit.Services/PromoteDirective.cs",
+          "backend/Balenthiran.Kit.Services/TestGenerator.cs",
+          "backend/Balenthiran.Kit.Services/UiBundle.cs",
+          "backend/Balenthiran.Kit.Tests/RoutesConformanceTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-UI-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/LoopbackTests.cs",
+      "title": "The_default_host_is_loopback_not_every_interface",
+      "verified": {
+        "hash": "ed7accb2ab0b73373d451ff1e2f3031525108b5bfb9ca08ed247f26dc8ecd787",
+        "files": [
+          "backend/Balenthiran.Kit.Database/GitHubPullRequestOpener.cs",
+          "backend/Balenthiran.Kit.Services/AgentProxy.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/KitHost.cs",
+          "backend/Balenthiran.Kit.Services/OriginPolicy.cs",
+          "backend/Balenthiran.Kit.Tests/LoopbackTests.cs",
+          "backend/Balenthiran.Kit.WebApi/KitSettings.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-UI-3": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/RoutesConformanceTests.cs",
+      "title": "The_router_answers_as_ui_js_does",
+      "verified": {
+        "hash": "f6b3514883b8b5dbeb5367030b0ed724b6185e65aedc610c1d870e6c172697d7",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/AdjudicationReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/AgentSchedule.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ApiError.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/BehaviourQuestion.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/BehaviourView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Challenger.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Citation.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Conflict.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ConflictQuestion.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/CoverageSummary.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/EngineReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Filled.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/FilledView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GenerateStats.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GeneratedTest.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GeneratedView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Health.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Hole.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/IdRef.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/KitResponse.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Need.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NotificationFeed.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NounRequirement.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NounView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Option.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/OwnedOpenHole.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ProjectList.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ProjectSummary.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ProjectView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Provide.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/QuestionSide.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Recommendation.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/RequiresReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/RequiresView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/SessionState.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/StepView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/SurfaceReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Symbol.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/UnavailableCoverage.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Unknown.cs",
+          "backend/Balenthiran.Kit.Database/CorpusDirectory.cs",
+          "backend/Balenthiran.Kit.Database/GitStore.cs",
+          "backend/Balenthiran.Kit.Services/ActivityReader.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CompletionReader.cs",
+          "backend/Balenthiran.Kit.Services/ConflictsDirective.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/DepthDirective.cs",
+          "backend/Balenthiran.Kit.Services/EngineJsonSerialiser.cs",
+          "backend/Balenthiran.Kit.Services/GoalDirective.cs",
+          "backend/Balenthiran.Kit.Services/JsValue.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Accounts.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.GitHub.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Runs.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Triage.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.cs",
+          "backend/Balenthiran.Kit.Services/MemoryAgentRunStore.cs",
+          "backend/Balenthiran.Kit.Services/MemoryUserMemoryStore.cs",
+          "backend/Balenthiran.Kit.Services/NotificationReader.cs",
+          "backend/Balenthiran.Kit.Services/OriginPolicy.cs",
+          "backend/Balenthiran.Kit.Services/ProjectReporter.cs",
+          "backend/Balenthiran.Kit.Services/ProjectViewer.cs",
+          "backend/Balenthiran.Kit.Services/PromoteDirective.cs",
+          "backend/Balenthiran.Kit.Services/TestGenerator.cs",
+          "backend/Balenthiran.Kit.Services/UiBundle.cs",
+          "backend/Balenthiran.Kit.Tests/RoutesConformanceTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-UI-4": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/RoutesConformanceTests.cs",
+      "title": "Unavailable_coverage_is_null_in_the_list_never_zero",
+      "verified": {
+        "hash": "44a50cc79f506b381bef6d1b68efee5995928b493f18c1b8c761180c9e2d6ecd",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/AdjudicationReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/AgentSchedule.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/BehaviourQuestion.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/BehaviourView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Challenger.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Citation.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Conflict.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ConflictQuestion.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/CoverageSummary.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/EngineReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Filled.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/FilledView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GenerateStats.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GeneratedTest.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/GeneratedView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Hole.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/IdRef.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/KitResponse.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Need.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NotificationFeed.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NounRequirement.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NounView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Option.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/OwnedOpenHole.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ProjectList.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ProjectSummary.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ProjectView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Provide.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/QuestionSide.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Recommendation.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/RequiresReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/RequiresView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Resolution.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/StepView.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/SurfaceReport.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Symbol.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/UnavailableCoverage.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Unknown.cs",
+          "backend/Balenthiran.Kit.Database/CorpusDirectory.cs",
+          "backend/Balenthiran.Kit.Database/GitStore.cs",
+          "backend/Balenthiran.Kit.Services/ActivityReader.cs",
+          "backend/Balenthiran.Kit.Services/BehaviourResolver.cs",
+          "backend/Balenthiran.Kit.Services/CompletionReader.cs",
+          "backend/Balenthiran.Kit.Services/ConflictsDirective.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/DepthDirective.cs",
+          "backend/Balenthiran.Kit.Services/EngineJsonSerialiser.cs",
+          "backend/Balenthiran.Kit.Services/GoalDirective.cs",
+          "backend/Balenthiran.Kit.Services/JsValue.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Accounts.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.GitHub.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Runs.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Triage.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.cs",
+          "backend/Balenthiran.Kit.Services/MemoryAgentRunStore.cs",
+          "backend/Balenthiran.Kit.Services/MemoryUserMemoryStore.cs",
+          "backend/Balenthiran.Kit.Services/NotificationReader.cs",
+          "backend/Balenthiran.Kit.Services/OriginPolicy.cs",
+          "backend/Balenthiran.Kit.Services/ProjectReporter.cs",
+          "backend/Balenthiran.Kit.Services/ProjectViewer.cs",
+          "backend/Balenthiran.Kit.Services/PromoteDirective.cs",
+          "backend/Balenthiran.Kit.Services/TestGenerator.cs",
+          "backend/Balenthiran.Kit.Services/UiBundle.cs",
+          "backend/Balenthiran.Kit.Tests/RoutesConformanceTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-UI-6": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/tickets.test.ts",
+      "title": "keeps each ticket in the column of its state, and puts merged tickets in a closed column after the open ones (BEH-UI-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/tickets.test.ts",
+      "title": "still drops merged tickets from openTickets, so the open list and its count are unchanged by the closed column (BEH-UI-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/tickets.test.ts",
+      "title": "returns no closed column when no ticket is merged (BEH-UI-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/tickets.test.ts",
+      "title": "orders the closed column by priority, and a blocked merged ticket sits above the unblocked ones (BEH-UI-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/tickets.test.ts",
+      "title": "places the closed column after an unlisted-state column, which goes after the listed ones (BEH-UI-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/tickets.test.ts",
+      "title": "orders each column by priority, 1 first and 5 last (BEH-UI-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/tickets.test.ts",
+      "title": "within one priority lists a blocked ticket above the unblocked ones, and never above a higher priority (BEH-UI-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "shows the open tickets in one column per state, each column by priority with blocked first within a priority (BEH-UI-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "shows each open state as a labelled column, then a closed column last for merged tickets, and no column for a state with none open (BEH-UI-6)"
+    }
+  ],
+  "BEH-UI-11": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/ProjectTimeline.test.tsx",
+      "title": "shows the stage timeline on the project home when work is running, and asks for that project tickets only (BEH-UI-11)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx",
+      "title": "has one labelled column per pipeline stage, in pipeline order from left to right, and each stage name sits outside the dots (BEH-UI-11)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx",
+      "title": "shows each active work item as one dot in the column of its current stage, coloured by that stage, so two items in one stage give two dots (BEH-UI-11)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx",
+      "title": "draws dot size and shade the same whatever number of tickets wait at a stage, so pressure is not shown in this step (BEH-UI-11)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx",
+      "title": "draws no dot for a merged ticket, so a finished item is not drawn (BEH-UI-11)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx",
+      "title": "agrees with the board: each stage has as many dots as the board lists open tickets in that state column (BEH-UI-11)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/StageTimeline.test.tsx",
+      "title": "with no active work the stages still show and no dot appears (BEH-UI-11)"
+    }
+  ]
+}

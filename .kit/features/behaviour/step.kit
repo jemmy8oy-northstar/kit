@@ -1,0 +1,8 @@
+behaviour BEH-STEP-1 "A step can be added while the generated test is in view"
+  in FEAT-BEHAVIOUR
+  priority 5
+  actor engineer
+  when opens page:KitBehaviour
+  then sees heading:KitAddAStep
+  then sees button:KitAddStep
+  contract the page re-reads after the write, so the REGENERATED test is what is on screen

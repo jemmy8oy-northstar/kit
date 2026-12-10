@@ -1,0 +1,56 @@
+behaviour BEH-GATE-H1 "Nothing of Kit is read by anyone who has not signed in"
+  in FEAT-LOCK
+  layer technical
+  source inferred kit#795
+  review approved
+  priority 5
+  actor engineer
+  given request:Anonymous
+  when runs command:KitServe
+  then reports status:Unauthorized
+  contract until 2026-11-14 this said "a read is served to anyone": kit was a public repo, so a corpus served to an unauthenticated caller disclosed nothing that `git clone` did not
+  contract kit went private to protect the IP (kit#663), and that reasoning stopped holding: production Kit served kit's whole spec and his notes to anyone signed out (kit#795, found by Northstar Review #8)
+  contract his words on kit#795, 2026-11-14 08:38Z: "none of kit should be accessible to anyone that's not signed in. Viewable kit specs should be determined by the projects in your github"
+  contract this replaces the morning's assumption (kit#800) that a project in a public repo was read by anyone: whether a repo is public no longer matters to Kit
+  contract signed out, every API read answers 401 not-signed-in before anything is looked up: the project list, every per-project read, activity, notifications, features and wake. An unknown project answers the same, so a stranger cannot tell which exist
+  contract another user is refused each of the operator's projects with 403 not-yours, and their list holds only their own (BEH-USERS-2, BEH-USERS-8)
+  contract my assumption: still open signed out are health and session (the sign-in page needs them), the idle setting (the agent reads it with no session) and the dev process (each run fetches it with no session); the UI bundle and the splash are pages, not data
+  contract on a Kit with no password, loopback reads everything, as it writes everything; any other interface reads nothing
+  contract my assumption: the early-access username and password sign-in (BEH-USERS-1) and its GitHub sign-in (BEH-USERS-10) are the only ways in while signed out; they add no read to the list above, so this card's answers do not change for them
+
+behaviour BEH-GATE-H2 "A write is refused unless the caller proved they are the operator"
+  in FEAT-LOCK
+  layer technical
+  source defined docs/design/process.md
+  priority 5
+  actor engineer
+  given request:Unauthenticated
+  when runs command:KitCommit
+  then reports status:Unauthorized
+  contract Unauthorized (401), not Forbidden (403): the caller has not signed in, which is 401's meaning;
+  contract the spec said Forbidden until 2026-10-16 (kit#181), and the server always answered 401
+  contract this is the half BEH-WRITE-5 used to hold by binding loopback, which a
+  contract hosted service cannot do — so the gate moves from the interface to a
+  contract credential, and kit#47's KIT_PASSWORD is the first one
+  contract ⚠️ TWO DIFFERENT LAYERS, and a later reader must not collapse them: the
+  contract App installation token is how KIT talks to GITHUB; the password is how a
+  contract PERSON is let into Kit. Neither substitutes for the other
+
+# His note of 2026-10-19 19:28Z: "Everytime kit updates, my browser signs out. I really
+# thought that the cookie would stick around and that I would stay signed in."
+behaviour BEH-GATE-H3 "A sign-in survives a deploy, and lasts until its seven days run out"
+  in FEAT-LOCK
+  layer technical
+  source inferred kit.notes.md#2026-10-19-1928
+  priority 5
+  review approved
+  actor engineer
+  given session:SignedIn
+  when runs command:KitServe
+  then reports status:Ok
+  contract the cookie was always seven days; the server forgot its own tokens on restart,
+  contract so every deploy signed him out while the browser still held a live cookie
+  contract my choice: the token carries its expiry and an HMAC keyed from KIT_PASSWORD,
+  contract so it is checked without remembering it and without a session table (kit#41)
+  contract changing the password signs every session out; sign-out before a restart is
+  contract forgotten by it, which leaves a token the browser has already deleted

@@ -1,0 +1,71 @@
+behaviour BEH-ARCH-1 "A project has an architecture page: its stack, its parts and the decisions behind them"
+  in FEAT-ARCH
+  layer technical
+  source defined kit.notes.md#2026-10-31-1039
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "Maybe it needs an architecture design page… I think kit system currently requires architecture design so we should build the feature out"
+  contract my assumption: each architecture decision is a card he can approve or deny, like a behaviour, because platform and architecture choices are his to make; a decision names what was chosen, what else was considered, and why
+  contract my assumption: the page groups a project's decisions by part (front end, back end, data, deployment), and each behaviour can name the decision it depends on
+  contract built 2026-10-31 (slice A): the `decision ADR-<PART>-<N> "<title>"` block, served as `decisions` and shown on the project page's Architecture tab, grouped by part
+  contract built 2026-10-31 (slice B1): approving or denying a decision. Each card on the Architecture tab has Approve, and Deny which asks for the correction (as the Inbox does, BEH-INBOX-2); POST /api/projects/<app>/decisions/<id>/review with { state, note } takes the behaviour review's body and refusals (a denial without a correction is refused), runs under the same edit lock and commits through the same write-back as a behaviour's review, and CorpusWriter.SetDecisionReview rewrites only that decision's `review` line (or adds one at the end of its block), refusing the write if anything else in the corpus would parse differently. No new keyword: `review` on a decision was already parsed
+  contract built 2026-10-31 (slice B2, grammar): a behaviour may carry `depends-on ADR-<PART>-<N>` lines; the behaviour page shows what it depends on, and each decision card lists the behaviours resting on it
+  contract my assumption: Kit's own behaviours get their depends-on lines only after this reaches main, because production's parser refuses a keyword it does not know
+  contract my assumption, written once B2 reached main (kit#600): the first links are the four cards that rest most plainly on one decision: BEH-USERS-1 on ADR-DATA-2 (accounts in Postgres), BEH-SETTINGS-4 and BEH-FLAGS-1 on ADR-DATA-1 (their switches are corpus lines), BEH-NOTIFY-4 on ADR-DEPLOYMENT-2 (his action is a kit/hosted commit). Each is my reading; more are added as cards are touched, not in a sweep
+  contract my assumption: a card keeps both buttons after it is ruled on, so a ruling can be changed; Approve is disabled on an approved card
+  contract my assumption: `requested` stays a valid state on the route, as for a behaviour, but the Architecture tab offers only approve and deny
+  contract my assumption: a project of several files writes the ruling to the file the decision was read from
+
+behaviour BEH-ARCH-2 "A feature can pass an architecture stage before it is built"
+  in FEAT-ARCH
+  layer technical
+  source defined kit.notes.md#2026-10-31-1039
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "Maybe kit needs another layer to its ux ui business logic spec state"
+  contract my assumption: architecture is a stage between logic and development, used only when a feature needs a new part or a new platform choice; a feature that fits the existing design skips it
+  contract built 2026-11-01: the stage word is architecture, between logic and development; a feature that fits the existing design skips it
+
+behaviour BEH-ARCH-3 "A user chooses how involved to be, and Kit decides the rest for them"
+  in FEAT-ARCH
+  layer ux
+  source defined kit.notes.md#2026-10-31-1039
+  review unreviewed
+  priority 4
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract "Or maybe this is abstracted away from the user? Idk I kind of feel that everything is opt in for a user they should be able to go as high level or as involved as they like"
+  contract built: a "How involved you are" section on Settings, for the operator only, lists each project (not ideas or trials, one row per project) with a choice of "Goals only: Kit decides the behaviours", "Behaviours: you decide what it does (default)" or "Behaviours and architecture: you also decide how it is built"; POST /api/projects/<project>/depth with { mode: "goals"|"behaviours"|"architecture" } writes or removes a # kit:depth goals|architecture line in the project's own file (the one named for the project) behind the same operator-only gate as every write, and GET /api/projects serves depth: "goals"|"architecture" on that row, absent for behaviours
+  contract built: the spec agent in the Chat is told the project's depth on every turn: on goals not to ask the user to decide individual behaviours but to propose them itself as notes the coding agent files as unreviewed suggestions, and to ask only about goals and priorities; on architecture to raise stack and design choices with the user rather than deciding them; on behaviours, or no line, nothing is added
+  contract built: the dev process every user's agent follows (GET /api/process) has a "How involved the user is" section: on goals the agent writes the behaviours as unreviewed suggestions and builds them; on behaviours it builds what the spec says and records what is open as unreviewed assumptions; on architecture it also raises each architecture decision as a review request before building on it
+  contract my assumption: what a user leaves out, the agent decides and records as an unreviewed suggestion they can open later; the depth levels are goals only, behaviours, or behaviours and architecture
+  contract my assumption: the depth is per project, a `# kit:depth` line like the conflicts and promote switches, rather than per user, because a project has one user today and a per-user store would be a data-model change that is his to make
+  contract my assumption: behaviours is the default and is stored as no line, as it is today, so a project that never chose behaves as it did
+
+behaviour BEH-ARCH-4 "A project's architecture page draws a diagram of its stack, the same picture every time for the same repo"
+  in FEAT-ARCH
+  layer technical
+  source defined kit.notes.md#2026-11-06-1801
+  review approved
+  priority 5
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract his note (kit-ui.notes.md#2026-11-06-1801): "a project's architecture page draws a diagram of its stack, generated deterministically, so the same repo always gives the same picture. The diagram's parts come from the repo: the databases, external APIs and the Helm chart. Backlog, not for now"
+  contract it extends BEH-ARCH-1 and does not change it
+  contract my assumption: the diagram is drawn by plain code from what the repo declares, with no model, so it costs nothing and cannot vary between runs
+  contract his note (kit-ui.notes.md#2026-11-15-1252): "do not backlog it. Keep it as a pending behaviour at low priority, so higher-priority work is built first. The layout and whether anything from the spec is drawn stay open." So it is in the Queue at priority 5, the lowest, and the layout and what is drawn are decided when it is built
+  contract built: stackDiagram.ts is plain code over the repo's files (RepoFile: path and text). Files are read in path order, so the same files give the same diagram whatever order they arrive in; no model or network is touched
+  contract built: the parts are declared in the repo: a `.kit/stack` file with `database <name> <engine>` and `external-api <name> <url>` lines, and any `Chart.yaml` is the Helm chart, named by its `name:` line (or its directory). Blank lines and # comments are skipped, and an unknown line declares nothing
+  contract my assumption: the `.kit/stack` file and its two keywords are my choice of where a repo declares its databases and external APIs; the owner has not named one, so it is to be confirmed or replaced
+  contract my assumption: a repo that declares none of the three draws no diagram and says so in words, rather than an empty picture
+  contract built: the Architecture tab draws the diagram under the decisions as a plain grouped list (Databases, External APIs, Helm chart), each with the file it came from. The layout is left open by the owner, so this is the simplest form that can be replaced
+  contract my assumption: the diagram is drawn only from what the repo declares; nothing from the spec (behaviours, features) is drawn
+  contract my assumption: the Architecture tab shows the diagram from the project's repoFiles, which the server does not serve yet; until it does, the tab shows the decisions alone, as before

@@ -1,0 +1,53 @@
+{
+  "lastImprovedBy": {
+    "pr": "kit#538",
+    "url": "https://github.com/jemmy8oy-northstar/kit/pull/538",
+    "on": "2026-10-28"
+  },
+  "BEH-PULL-5": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubCorpusDirectoryTests.cs",
+      "title": "A_request_past_the_age_reads_GitHub_and_is_answered_from_that_read"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/ExpiringRefreshTests.cs",
+      "title": "Requests_that_arrive_during_a_read_join_it_rather_than_start_another"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/ExpiringRefreshTests.cs",
+      "title": "A_slow_read_lets_the_request_go_after_the_wait_and_carries_on"
+    }
+  ],
+  "BEH-PULL-4": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/RoutesConformanceTests.cs",
+      "title": "The_router_answers_as_ui_js_does"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/engineBoundary.test.ts",
+      "title": "no shipped UI file imports from outside ui/"
+    }
+  ],
+  "BEH-PULL-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubCorpusDirectoryTests.cs",
+      "title": "After_a_refresh_every_read_is_GitHubs_and_the_list_is_GitHubs_alone"
+    }
+  ],
+  "BEH-PULL-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubCorpusReaderTests.cs",
+      "title": "With_no_token_it_reads_without_one_as_a_public_repository_allows"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/GitHubCorpusReaderTests.cs",
+      "title": "A_failed_mint_still_reads_a_public_project_without_a_token"
+    }
+  ],
+  "BEH-PULL-3": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PullAuthTests.cs",
+      "title": "A_private_project_is_read_with_the_installation_token_and_an_expired_one_is_re_minted"
+    }
+  ]
+}

@@ -1,0 +1,220 @@
+{
+  "BEH-PARSE-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "An_unrecognised_keyword_is_an_error_not_silently_dropped",
+      "verified": {
+        "hash": "aa8527882d335092ec159a93f6440947a020b319ed648b4be7d83787995e108b",
+        "files": [
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/AppException.cs",
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/CorpusParseException.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-PARSE-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureTests.cs",
+      "title": "A_tag_graph_that_points_nowhere_loops_or_repeats_an_id_is_refused_naming_the_line",
+      "verified": {
+        "hash": "5bad95f2b401657771a9e72ea1e506b94da5d3d52db22deab7c9287a8c20f975",
+        "files": [
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/AppException.cs",
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/CorpusParseException.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Feature.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/IdRef.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Tests/FeatureTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureTests.cs",
+      "title": "A_malformed_feature_or_tag_line_is_refused",
+      "verified": {
+        "hash": "5bad95f2b401657771a9e72ea1e506b94da5d3d52db22deab7c9287a8c20f975",
+        "files": [
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/AppException.cs",
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/CorpusParseException.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Feature.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/IdRef.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Tests/FeatureTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_2_a_kit_or_readme_in_a_feature_folder_whose_in_names_no_feature_is_refused_naming_its_file_and_line"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_2_a_folder_child_whose_in_makes_its_feature_its_own_ancestor_is_refused_naming_its_line"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_2_a_feature_id_declared_by_two_folders_or_by_a_folder_and_a_kit_file_is_refused_naming_both"
+    }
+  ],
+  "BEH-PARSE-3": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PriorityTests.cs",
+      "title": "A_priority_Kit_cannot_rank_is_refused",
+      "verified": {
+        "hash": "88cecc98881c78d4db5e7f3c38b0855e57296f4480aefc73c31fe13ee66abeed",
+        "files": [
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/AppException.cs",
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/CorpusParseException.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/EngineJsonSerialiser.cs",
+          "backend/Balenthiran.Kit.Tests/PriorityTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PriorityTests.cs",
+      "title": "Without_a_line_there_is_no_priority_and_none_is_written",
+      "verified": {
+        "hash": "9bd9dd4f9bea19b03898ea4329fef3f6b8aedceb2d0b36c80720cc728c78a57e",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/EngineJsonSerialiser.cs",
+          "backend/Balenthiran.Kit.Tests/PriorityTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PriorityTests.cs",
+      "title": "A_priority_line_is_read_as_its_number",
+      "verified": {
+        "hash": "a0e6dd3f7e6cf18d248eed6f59d3700f9255845f8e026935b6b77eace54cd946",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/EngineJsonSerialiser.cs",
+          "backend/Balenthiran.Kit.Tests/PriorityTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-PARSE-4": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/ReviewRequestedTests.cs",
+      "title": "A_review_request_that_does_not_say_what_to_look_at_is_refused",
+      "verified": {
+        "hash": "2a857712c79b896091f2035aa9ee914eb8d880ffbfa56855b9fc73eca220ba95",
+        "files": [
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/AppException.cs",
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/CorpusParseException.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Tests/ReviewRequestedTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/ReviewRequestedTests.cs",
+      "title": "A_review_request_is_read_with_what_to_look_at",
+      "verified": {
+        "hash": "df0fa31de6c8366842ce12c8801c310f224d958af7ae77668ce0dcbecdba7f1b",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Tests/ReviewRequestedTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/ReviewRequestedTests.cs",
+      "title": "A_request_on_an_inference_is_not_overwritten_back_to_unreviewed",
+      "verified": {
+        "hash": "df0fa31de6c8366842ce12c8801c310f224d958af7ae77668ce0dcbecdba7f1b",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Tests/ReviewRequestedTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-PARSE-5": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_5_a_kit_and_a_readme_under_feature_folders_parse_to_features_reported_from_folders"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_5_a_readme_is_the_feature_description_and_is_never_parsed_as_a_spec"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_5_an_empty_folder_under_features_is_skipped_and_does_not_fail_the_parse"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_5_a_folder_holding_only_child_folders_is_a_feature_and_its_child_features_parse"
+    }
+  ],
+  "BEH-PARSE-6": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_6_a_kit_file_under_a_feature_folder_with_no_in_line_is_refused_naming_the_file"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_6_a_readme_under_a_feature_folder_with_no_in_line_is_refused_naming_the_file"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_6_a_kit_file_whose_only_in_names_a_feature_other_than_its_parent_is_refused_naming_the_file"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_6_a_child_that_tags_its_parent_and_another_feature_parses_and_the_extra_tag_is_display_only"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/FeatureFolderTests.cs",
+      "title": "BEH_PARSE_6_a_missing_parent_tag_fails_the_check_with_a_non_zero_exit_as_a_behaviour_with_no_test_does"
+    }
+  ]
+}

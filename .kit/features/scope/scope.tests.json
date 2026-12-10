@@ -1,0 +1,22 @@
+{
+  "BEH-SCOPE-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TesterFeatureAccessTests.cs",
+      "title": "BEH_SCOPE_1_a_second_tester_never_lists_the_first_testers_projects"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TesterFeatureAccessTests.cs",
+      "title": "BEH_FLAGS_3_a_tester_list_holds_their_own_repos_and_none_of_the_operators"
+    }
+  ],
+  "BEH-SCOPE-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/TesterFeatureAccessTests.cs",
+      "title": "BEH_SCOPE_2_a_repo_with_a_corpus_is_listed_for_the_user_it_is_connected_to_and_no_other"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/UserProjectsTests.cs",
+      "title": "A_project_is_a_repo_with_a_beh_file_on_its_default_branch"
+    }
+  ]
+}

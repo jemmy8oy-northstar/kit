@@ -1,0 +1,13 @@
+behaviour BEH-SECAGENT-1 "A security agent is switched on or off in Settings, audits a project's code and files tickets for what it finds"
+  in FEAT-SECURITY-AGENT
+  layer ux
+  source defined kit.notes.md#2026-11-02-1857
+  review unreviewed
+  priority 5
+  pending
+  needs-context "An audit spends model tokens on every run; it waits on your spend cap, as BEH-USERS-9 does."
+  actor engineer
+  when opens page:KitSettings
+  then sees region:KitMain
+  contract "Kit backlog feature - a security agent. An agent that can be switched on and off in settings which can do an audit on the code base and flag any security issues and create tickets to address them."
+  contract my assumption: off by default, because an audit spends; each finding becomes an unreviewed item on the project's board rather than a change to the code

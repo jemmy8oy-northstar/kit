@@ -1,0 +1,98 @@
+behaviour BEH-SPACE-1 "Each project is its own space in Kit, with its own chat, board and config, beside global entry, inbox and settings"
+  in FEAT-PROJECT-SPACES
+  layer ux
+  source defined kit.notes.md#2026-11-02-2027
+  review unreviewed
+  priority 4
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "there might be value in restructuring kit such that everything is organised by project. I think maybe the inventory might be worth having globally maybe with a take to chat button to take you to the chat within that project."
+  contract "I kind of feel like each project should be quite isolated in kit. Kind of like in git how there is a entry page, there is an inbox, there is global settings and configuration and then there is a repo with the repo code, with the config, the gh actions etc."
+  contract my assumption: the global level keeps the entry page, the Inbox and Settings; the project level holds its Chat, board and configuration
+  contract built: a project's page has its own navigation, "This project": its chat (the Chat on that project), its board (the board filtered to it) and its notes, beside designing it with the spec agent; the main navigation keeps Projects, the Inbox and Settings
+  contract my assumption: a project's configuration is, for now, the tabs its page already has (schedule, principles, architecture); its integrations and secrets join it with the integrations page (BEH-PROJCONF-1)
+  contract "Everything should be organised by project (repo). Just like in git. We should be able to view the boards, the inbox, the chat, the runs, settings etc all specific to an app one by one individually. There should obviously still be a settings page for global settings, a notifications page is still valuable at a global level but I think we should be moving towards isolated by repo just like github" (kit.notes.md#2026-11-23 22:57Z)
+  contract my assumption: the 2026-11-23 note moves the Inbox and the runs into each project, so the "Inbox" in the built line above is the global Inbox only, and each project gets its own; the global level keeps Projects, the global Notifications and global Settings, and the project level holds its Chat, Inbox, board, runs and settings (BEH-SPACE-5)
+
+behaviour BEH-SPACE-2 "Entering a project's chat with nothing waiting says so and offers a jump to the project that has the most recent item"
+  in FEAT-PROJECT-SPACES
+  layer ux
+  source defined kit.notes.md#2026-11-02-2027
+  review unreviewed
+  priority 4
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "I feel like it would be good if the chat was organise by space, maybe we can still have a message when you enter which says no new actions need your attention on this project jump to x project to respond to most recent item."
+  contract my assumption: the message appears only when the project has no item for him, and the jump goes to the project with his most recent item
+  contract built already, in BEH-CHAT-2: with nothing waiting in the project the Chat says "Nothing is waiting on you in x", and offers the next waiting item elsewhere as a button that moves the chat there
+  contract my assumption: "most recent" is the top of his stack in the Inbox's own order (unseen first, then by priority), not the newest by date, so the Chat and the Inbox never disagree about what is next
+
+behaviour BEH-SPACE-3 "Each project has its own board, and a button takes the user to the global board that shows everything"
+  in FEAT-PROJECT-SPACES
+  layer ux
+  source defined kit.notes.md#2026-11-02-2027
+  review unreviewed
+  priority 4
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract "Just thinking about whether it is still worth having a global board, maybe we can have project boards and have some button to take you to the global board, still feel like it is somewhat useful to see everything."
+  contract my assumption: the global board stays as it is today and is reached by a button on each project's board; the per-project board is the existing board filtered to that project
+  contract built: a project's page links to "Its board" (/board?project=x); a board filtered to one project is headed "Board · x" and has "See every project", which clears the filter
+
+behaviour BEH-SPACE-5 "Each project has its own inbox, runs and settings, and only the entry page, global notifications and global settings are kept above projects"
+  review requested conflict with BEH-NAV-4 (kit.beh): this card keeps the Inbox out of the global navigation, and BEH-NAV-4 (2026-12-01 23:04Z note) puts the Inbox in the top bar. Built as BEH-NAV-4: the top bar holds the Inbox and a menu, and the all-projects Inbox stays at its URL too. Approve to keep this reading; deny to say the Inbox leaves the top bar, and I rebuild to that
+  in FEAT-PROJECT-SPACES
+  layer ux
+  source defined kit.notes.md#2026-11-23-2257
+  review unreviewed
+  priority 4
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "We should be able to view the boars, the inbox, the chat, the runs, settings etc all specific to an app one by one individually. There should obviously still be a settings page for global settings, a notifications page is still valuable at a global level but I think we should be moving towards isolated by repo just like github" (kit.notes.md#2026-11-23 22:57Z)
+  contract my assumption: each project's page has its own Inbox (only items of that project), its runs (only that project's pipeline runs) and its settings (its configuration, BEH-SPACE-1), beside its Chat and board
+  contract my assumption: the global navigation keeps Projects, the global Notifications and the global Settings; global Settings holds what is not about one project, and project settings hold what is
+  contract my assumption: the global Inbox and the global board stay as an all-projects view for seeing everything (BEH-SPACE-3), and nothing is removed from them; this card adds the per-project views, it does not replace the global ones
+  contract my assumption: "isolated by repo, like GitHub" means a project's views never show another project's items, runs or config, and switching project is a navigation step, not a filter left on
+  contract my assumption: this card does not decide the pipeline or the data store; it changes what each page is scoped to
+  contract my assumption: "global Notifications" is the existing Notifications page (the agent's feed, BEH-NOTIFY-1), which the main navigation already links; the all-projects Inbox is reached from the Projects page as "Inbox across every project", not from the main navigation
+  contract my assumption: the main navigation also keeps the global board, Ideas, Principles, Health, Activity, Chat and Agents, because BEH-NAV-1 requires the board in it and the global board stays (BEH-SPACE-3); only the Inbox and Runs left it
+  contract superseded by BEH-NAV-4 (kit.beh): the top bar now holds only the epic board, the ticket board, Projects and Settings, so Ideas, Principles, Health, Activity and Chat have no link in it
+  contract built: a project's page links to its Inbox (/projects/x/inbox, the Inbox showing only that project's cards with no picker), its Runs (/projects/x/runs, only that project's runs and pipeline items) and its Settings (/projects/x/settings, its promotion, conflict choice and depth); the global Settings holds none of those, and the global Runs page stays at /runs with no link in the navigation
+
+behaviour BEH-SPACE-6 "A project's pages share one tab bar, as on GitHub, so its runs, inbox and settings are one tap from each other"
+  in FEAT-PROJECT-SPACES
+  layer ux
+  source defined claude-code-bot#151
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "I currently have no way to access it." (about a project's Runs page, claude-code-bot#151)
+  contract "Please take inspiration from GitHub and restructure this site to closer match this navigation wise, nav bar, project tabs etc" (claude-code-bot#151)
+  contract my assumption: one tab bar, headed by the project's name, sits at the top of a project's overview, runs, inbox and settings pages, so leaving the overview never strands him
+  contract my assumption: the tabs are Overview, Features, Questions, Chat, Inbox, Board, Runs, Health, Notes, Schedule, Principles, Architecture and Settings, each shown on the same conditions as the links they replace (Chat, Inbox and Board when their feature is on; Runs not for a signed-in account that is not the operator, BEH-USERS-9; Health when FEAT-HEALTH is on; Architecture only when the project has decisions, BEH-ARCH-1); Features, Questions, Notes, Schedule, Principles and Architecture move up from the project page's own tabs, and Principles shows only when the project has any (kit.notes.md#2026-11-28-0941Z); the project page has no tab row of its own, so the bar is its only one
+  contract my assumption: the current tab is underlined and marked aria-current; the bar scrolls sideways on a phone rather than wrapping
+  contract my assumption: this slice does not restructure the global header; that is a later step of the same note
+  contract built (ProjectNav): a navigation "This project" of tabs at the top of the project, runs, inbox and settings pages
+
+behaviour BEH-SPACE-4 "The structure of the spec is redesigned, as one file dump per project is not well structured"
+  in FEAT-PROJECT-SPACES
+  layer technical
+  source defined kit.notes.md#2026-11-07-2114
+  review approved
+  priority 4
+  pending
+  needs-context "What do you find wrong with one spec file per project: its size, finding things in it, or how it reads in a diff? Until you say, it stays on the Backlog and I build nothing."
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract his note (kit.notes.md#2026-11-07-2114): "Backlog: I want to do some proper work on designing the kit spec structure I think one file dump per project is not structured well at all"
+  contract my assumption: this is a design job for him and me together, not a build; no spec file is split or moved until he has said what the structure should be
+  contract my assumption: BEH-USERS-12 (the .kit/ directory) moves the files and does not change their shape, so it can go ahead without this
+  contract his note (kit.notes.md#2026-11-07-2113): "I think it would be worth changing the .beh extension to .kit or .spec or something. .beh is not intuitive it's not easy to say i don't really like it. Currently im leaning towards .kit"
+  contract my assumption: the extension change is part of this redesign, not done on its own, so the files are renamed once; .kit is his leaning and the default, and the parser, gh-sync and every path that names .beh move with it

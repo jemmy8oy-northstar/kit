@@ -1,0 +1,27 @@
+behaviour BEH-LOADING-1 "While Kit opens, the screen shows Kit's name and a spinner, and says so if the server is slow"
+  in FEAT-NAV
+  source defined kit.notes.md#2026-10-27-0918
+  priority 4
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract "A better loading experience, currently just shows checking… in the top left"
+  contract my assumption: before Kit knows whether you are signed in, it shows its name in the middle of the screen with a spinner and "Opening Kit…", in place of "Checking…" in the corner
+  contract my assumption: a page still loading its data shows the same spinner beside "Loading…"
+  contract my assumption: after 5 seconds either wait adds "Still waiting for Kit's server…", so a slow server never looks like a stopped page
+  contract my assumption: with reduced motion on, the spinner stands still
+
+behaviour BEH-LOADING-2 "On the installed iPhone app, pulling the page down reloads it"
+  in FEAT-NAV
+  source defined kit.notes.md#2026-10-27-2130
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract "Kit iPhone installed app can I pull down to reload currently I have to swap to a different page and back"
+  contract the installed app has no browser bar, so iOS gives it no pull-to-refresh of its own; Kit has to draw one
+  contract my assumption: pulling down from the top of any page shows a spinner and, once released past a short distance, re-reads that page's data from the server without reloading the whole app
+  contract my assumption: it only starts when the page is already scrolled to the top, so normal scrolling never triggers it
+  contract my assumption: in a Safari tab Kit draws nothing, because Safari already has its own pull-to-refresh
+  contract my assumption: the page keeps showing its data while the new read is in flight, rather than blanking to a spinner

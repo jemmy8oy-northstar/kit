@@ -1,0 +1,166 @@
+{
+  "BEH-NAV-4": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "on the board, the top bar holds only the Inbox and a menu button, with no Epics, Tickets, Projects or Settings button in it (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the menu button opens the menu, and the menu lists Epics, All Tickets, Projects, Settings, Ideas, Principles, Activity, Health and Chat, each linking to its own page (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "under a project the project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) is unchanged and sits beneath the top bar, and the menu does not replace it (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts",
+      "title": "opens the menu as a dropdown from its button on a wide screen, and as a full panel on a phone at 390px (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts",
+      "title": "at 390px the header holds the title, the Inbox and the menu button on one line (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "opening a project shows its views as a tab row beneath the top bar, and the tab for the current page is marked active (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the tab row appears on every page under a project (spec, notes, chat, runs, health, settings), and every tab stays inside that project (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the project tab row changes only the layout: the project page keeps its heading, its tab row and its behaviours (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts",
+      "title": "scrolls the project tab row sideways only, with no transform that could move it (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx",
+      "title": "shows the project tabs in order, with the current page marked, for a signed-in operator with every flag on (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx",
+      "title": "leaves Runs out for a signed-in non-operator, and the other tabs stay in order (BEH-NAV-4, BEH-USERS-9)"
+    }
+  ],
+  "BEH-NAV-5": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the operator sees a Notifications entry in the menu, and it opens the notifications page (BEH-NAV-5)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "a signed-in user who is not the operator sees no Notifications entry in the menu, and opening /notifications directly shows an empty feed and never the messages of the operator (BEH-NAV-5)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "Notifications is not a button in the top bar for any user (BEH-NAV-5)"
+    }
+  ],
+  "BEH-NAV-6": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx",
+      "title": "at desktop width the project name and the tab row render on one header line, the name at the left of the tabs (BEH-NAV-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx",
+      "title": "at phone width the tabs are replaced by one menu button beside the name; opening it lists the same tabs as BEH-NAV-4, and the active tab is marked in it (BEH-NAV-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the top bar still holds only the Inbox and the menu, and no global page moves into the project header line (BEH-NAV-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts",
+      "title": "holds the project name and its tab row on one line, the name first and not wrapping (BEH-NAV-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts",
+      "title": "opens the phone menu over the page, not inside the header line (BEH-NAV-6)"
+    }
+  ],
+  "BEH-NAV-7": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/ProjectNav.test.tsx",
+      "title": "links the Tickets tab to the project, and marks it when the tickets page is open (BEH-NAV-7)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx",
+      "title": "lists only the tickets of that project, and asks the server for that project alone (BEH-NAV-7)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx",
+      "title": "orders its tickets in the same order ticketColumns gives them on the ticket board, so the two views agree (BEH-NAV-7)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx",
+      "title": "its headings are h4 and add no h2 or h3, so the Board tests that count those still hold (BEH-NAV-7)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/components/Tickets.test.tsx",
+      "title": "the all-projects Tickets page still lists tickets from every project (BEH-NAV-7)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the Tickets tab is marked on its page, and the page holds the project tickets (BEH-NAV-7)"
+    }
+  ],
+  "BEH-NAV-8": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx",
+      "title": "each project is one row holding its name first, with its goal line beside it, and no card markup (BEH-NAV-8)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx",
+      "title": "typing in the filter narrows the rows by project name, ignoring case; clearing it restores every row; a name that matches nothing says so (BEH-NAV-8)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Projects.test.tsx",
+      "title": "BEH-NAV-8: the opening page's projects content still shows each project's goal (BEH-NARR-1), unchanged by the row layout"
+    }
+  ],
+  "BEH-NAV-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "links the board and the projects from the menu and marks the current view"
+    }
+  ],
+  "BEH-NAV-2": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts",
+      "title": "keeps the Inbox and the menu button on the header line on a phone, and hides the tagline (BEH-NAV-2)"
+    }
+  ],
+  "BEH-NAV-3": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "on the board, the top bar holds only the Inbox and a menu button, with no Epics, Tickets, Projects or Settings button in it (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "opening a project shows its views as a tab row beneath the top bar, and the tab for the current page is marked active (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/App.test.tsx",
+      "title": "the tab row appears on every page under a project (spec, notes, chat, runs, health, settings), and every tab stays inside that project (BEH-NAV-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "links a card to its behaviour page and names its project"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "with no project picked, lists the cards of every project, not one"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "filters to the selected projects, in the url"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "a board filtered to one project is named for it, and See every project clears the filter"
+    }
+  ]
+}

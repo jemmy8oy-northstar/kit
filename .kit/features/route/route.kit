@@ -1,0 +1,25 @@
+behaviour BEH-ROUTE-2 "The pipeline wakes for a backlog item that the opus agent marks ready to schedule"
+  in FEAT-ROUTE
+  layer technical
+  priority 5
+  actor engineer
+  given item:ReadyToSchedule
+  when runs command:KitPipeline
+  then reports wake:Scheduled
+  review unreviewed
+  contract my assumption: the opus agent's mark is written into the corpus, so the wake reads the corpus and not chat
+  contract my assumption: a backlog item marked as depending on tickets that are not all met (BEH-TICKET-13) does not wake the pipeline; it wakes once they are met and the opus agent marks it ready to schedule
+  contract decided 2026-12-08 (kit#967, his question unanswered, so its default stands): BEH-ROUTE-1, "a backlog item is found by a cheap check, and triage skips it", is retired as covered by this card. A scheduled card starts at spec with no triage, and a ticket is never triaged again; shelving a note before any model reads it would be a guess from its words, so nothing is built for it
+  contract his note (kit.notes.md#2026-11-08 22:06Z): "actioning will take place based off priority not based off a hook". My assumption: once the pipeline is woken for a scheduled backlog item, the stages after triage take the waiting ticket with the highest priority, not whichever note hooked in last, so existing tickets are actioned as well as new ones
+
+behaviour BEH-ROUTE-3 "A review goes to the model its uncertainty flag's level asks for, so a low flag never takes opus"
+  in FEAT-ROUTE
+  layer technical
+  priority 5
+  actor engineer
+  given flag:Uncertain
+  when runs command:KitReview
+  then reports model:ByLevel
+  review unreviewed
+  contract my assumption: a flag at level low is reviewed by sonnet, and a flag at level high by opus
+  contract my assumption: a flag at level medium is reviewed by sonnet until the owner says otherwise

@@ -1,0 +1,276 @@
+{
+  "BEH-BOARD-10": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "takes each project in turn within one priority, so equal scores never read as a block of one project (BEH-BOARD-10)"
+    }
+  ],
+  "BEH-BOARD-11": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "puts questions from the agent above requests that only want a look, whatever their priority (BEH-BOARD-11)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "CONTROL: a question mark on a card that is not a review request makes it no question (BEH-BOARD-11)"
+    }
+  ],
+  "BEH-BOARD-12": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "puts the most recently added first within one priority, but never above a higher one (BEH-BOARD-12)"
+    }
+  ],
+  "BEH-BOARD-14": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "starts each run of a ranked column with a heading that counts it, so the order can be read (BEH-BOARD-14)"
+    }
+  ],
+  "BEH-BOARD-25": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PausedTests.cs",
+      "title": "BEH_BOARD_25_approving_a_paused_card_with_nothing_blocking_it_resumes_it_in_the_same_write"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PausedTests.cs",
+      "title": "BEH_BOARD_25_a_needs_context_line_keeps_an_approved_card_paused"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PausedTests.cs",
+      "title": "BEH_BOARD_25_denying_a_paused_card_or_approving_an_unpaused_one_leaves_pause_as_it_was"
+    }
+  ],
+  "BEH-BOARD-26": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "a card paused until a later date leaves the inbox; a bare pause or a date reached stays (BEH-BOARD-26)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Inbox.test.tsx",
+      "title": "a paused card offers \"Ask again in 2 weeks\", which pauses it again so the server re-dates it (BEH-BOARD-26)"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PausedTests.cs",
+      "title": "BEH_BOARD_26_a_bare_paused_has_no_date_and_a_dated_one_carries_it"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PausedTests.cs",
+      "title": "BEH_BOARD_26_a_malformed_paused_until_is_refused"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PausedTests.cs",
+      "title": "BEH_BOARD_26_pausing_writes_the_date_repausing_replaces_it_and_resuming_removes_the_line"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PausedTests.cs",
+      "title": "BEH_BOARD_26_the_pause_route_dates_it_fourteen_days_from_the_injected_today"
+    }
+  ],
+  "BEH-BOARD-16": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "holds a paused card in Backlog, not the Queue, under a Paused heading with a paused badge, and a rung bell still lifts it (BEH-BOARD-16, BEH-BOARD-18)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "keeps a paused behaviour in Backlog even when a schedule lists it (BEH-BOARD-16)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/BehaviourPage.test.tsx",
+      "title": "offers Pause on a pending behaviour and writes paused true, then re-reads (BEH-BOARD-16)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/BehaviourPage.test.tsx",
+      "title": "offers Resume on a paused behaviour and writes paused false (BEH-BOARD-16)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/BehaviourPage.test.tsx",
+      "title": "offers no Pause on a built behaviour, which is not waiting to be built (BEH-BOARD-16)"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PausedTests.cs",
+      "title": "A_second_paused_line_is_refused_like_a_second_priority"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PausedTests.cs",
+      "title": "Pausing_adds_one_line_under_the_head_of_that_behaviour_only"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/PausedTests.cs",
+      "title": "Resuming_removes_the_line_and_restores_the_text_exactly"
+    }
+  ],
+  "BEH-BOARD-17": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "says on every card not yet done whose move it is, and shows on the card what he must add (BEH-BOARD-17)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "every card not done belongs to him or to the agent, and a finished or denied one to nobody (BEH-BOARD-17)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/BehaviourPage.test.tsx",
+      "title": "shows what he must add, in full, on the behaviour (BEH-BOARD-17)"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/NeedsContextTests.cs",
+      "title": "A_needs_context_line_parses_and_marks_only_its_own_behaviour"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/NeedsContextTests.cs",
+      "title": "A_second_needs_context_line_is_refused_like_a_second_paused"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/NeedsContextTests.cs",
+      "title": "Pausing_and_resuming_keep_the_needs_context_line"
+    }
+  ],
+  "BEH-BOARD-18": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "lays the columns out Backlog, Queue, Blocked, In progress, then Done (BEH-BOARD-18)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "pending work is Backlog when paused, Blocked when it needs his context, else Queue or In progress (BEH-BOARD-18)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "puts the top of a schedule in progress and the rest of it in the Queue, with no Scheduled column (BEH-BOARD-3, BEH-BOARD-18)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "holds a paused card in Backlog, not the Queue, under a Paused heading with a paused badge, and a rung bell still lifts it (BEH-BOARD-16, BEH-BOARD-18)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "says on every card not yet done whose move it is, and shows on the card what he must add (BEH-BOARD-17)"
+    }
+  ],
+  "BEH-BOARD-15": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "comes back from a card to that card in its column, not to the first column (BEH-BOARD-15)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "lands on the column when the card has left it, and shows enough of the column to reach it (BEH-BOARD-15)"
+    }
+  ],
+  "BEH-BOARD-20": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/NewCardScoreTests.cs",
+      "title": "A_new_card_comes_in_scored_at_four"
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/NewCardScoreTests.cs",
+      "title": "A_priority_the_caller_gives_wins_over_the_default"
+    }
+  ],
+  "BEH-BOARD-22": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "says on a Done card that its code is on dev, not live, and what ships it (BEH-BOARD-22)"
+    }
+  ],
+  "BEH-BOARD-23": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "a built card still waiting on him is Blocked, not Done, and is Done once the line goes (BEH-BOARD-23)"
+    }
+  ],
+  "BEH-BOARD-24": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "has no note box of its own: a note is added from the floating button (BEH-BOARD-24)"
+    }
+  ],
+  "BEH-BOARD-3": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "puts the top of a schedule in progress and the rest of it in the Queue, with no Scheduled column (BEH-BOARD-3, BEH-BOARD-18)"
+    }
+  ],
+  "BEH-BOARD-4": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "orders Done most recently completed first, across projects (BEH-BOARD-4)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "keeps every card when a history cannot be read, says so, and puts them after the dated ones"
+    }
+  ],
+  "BEH-BOARD-7": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "caps each column at ten, keeps the top of the order, and shows more on request (BEH-BOARD-7)"
+    }
+  ],
+  "BEH-BOARD-6": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "puts review requests first, by priority, with what to look at on the card (BEH-BOARD-6)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "a review request waits in Review requested whatever else is true of it (BEH-BOARD-6)"
+    }
+  ],
+  "BEH-BOARD-5": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "orders Proposed and the Queue by priority, 1 first, across projects, unranked last (BEH-BOARD-5)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "priority sorts 1 first, unranked last, keeping ties in place"
+    }
+  ],
+  "BEH-BOARD-1": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "puts each behaviour in the column for where it stands"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "puts a denied inference on no work column"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "names a corpus that will not parse, not drops it"
+    }
+  ],
+  "BEH-BOARD-2": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "colours and filters by project, so files naming one # kit:project share a button and a colour"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "hides trial corpora until asked, and records the ask in the url"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "filters to the selected projects, in the url"
+    }
+  ],
+  "BEH-BOARD-21": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "keeps a denied card under Denied with his reason, and counts it nowhere else (BEH-BOARD-21)"
+    },
+    {
+      "file": "prototypes/behaviour-ast/ui/src/pages/Board.test.tsx",
+      "title": "has no Denied card to show when nothing is denied, and the filter narrows it (BEH-BOARD-21)"
+    }
+  ],
+  "BEH-BOARD-19": [
+    {
+      "file": "prototypes/behaviour-ast/ui/src/test/layout.test.ts",
+      "title": "gives the board the whole window, and no column under 15rem on a wide screen (BEH-BOARD-19)"
+    }
+  ]
+}

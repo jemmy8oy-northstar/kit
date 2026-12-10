@@ -1,0 +1,28 @@
+behaviour BEH-LITE-1 "A lite version of a user's app is hosted cheaply, with no integrations, fake data of the right shape, and an in-memory database seeded with start data"
+  in FEAT-LITE-APPS
+  layer technical
+  source defined kit.notes.md#2026-11-02-2022
+  review approved
+  priority 4
+  pending
+  needs-context "Where users' apps run, and who pays for it, is a platform choice (claude-code-bot#58)."
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "host some really light version of there app maybe call it a lite version where there are no integrations, external dependencies mostly return bogus faker data or something but of the correct shape, and maybe these pods spin up with an in memory db which is injected with some start data to enable basic use and testing."
+  contract "Here we wouldnt need a block volume or anything just a really cheap dotnet and react pod."
+  contract my assumption: this is the stage before a user sets up a database, and a restart loses whatever was entered
+
+behaviour BEH-LITE-2 "A lite version can optionally use a test database and test integrations, so data survives pod restarts"
+  in FEAT-LITE-APPS
+  layer technical
+  source defined kit.notes.md#2026-11-02-2022
+  review unreviewed
+  priority 5
+  pending
+  needs-context "It builds on the lite version (BEH-LITE-1) and the integrations page (BEH-PROJCONF-1), both waiting on you."
+  actor engineer
+  when opens page:KitProject
+  then sees region:KitMain
+  contract "Maybe they can have the option to setup a test db and test integrations so that they get more accurate ux for testing and also data persistence between pod restarts."
+  contract my assumption: the test database and integrations are set up on the project's integrations page (BEH-PROJCONF-1), separate from anything production

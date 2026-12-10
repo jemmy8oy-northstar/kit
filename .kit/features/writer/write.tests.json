@@ -1,0 +1,294 @@
+{
+  "BEH-WRITE-1": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "The_writer_keeps_every_comment_byte_for_byte",
+      "verified": {
+        "hash": "60338d97c9e035cc77e74eea07d5c75eb89fb26f0d04b217b372af45f6e27e59",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/WriteResult.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "The_writer_lands_a_step_at_the_end_of_its_own_block",
+      "verified": {
+        "hash": "60338d97c9e035cc77e74eea07d5c75eb89fb26f0d04b217b372af45f6e27e59",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/WriteResult.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-WRITE-2": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "The_writer_refuses_an_edit_that_would_not_parse_and_hands_back_no_text",
+      "verified": {
+        "hash": "713d5ab382e1732478bcf746027f037d42c009e86f77bf4c6cd675a23e7cde5a",
+        "files": [
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/AppException.cs",
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/CorpusParseException.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/WriteResult.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-WRITE-3": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "The_writer_refuses_an_edit_that_would_change_a_neighbouring_behaviour",
+      "verified": {
+        "hash": "60338d97c9e035cc77e74eea07d5c75eb89fb26f0d04b217b372af45f6e27e59",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/WriteResult.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-WRITE-4": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs",
+      "title": "The_writer_has_no_path_to_git_or_a_process",
+      "verified": {
+        "hash": "fe27dd3a9f5d7e919dd095fe592e581e74428ebce9287c00d29b519056a59833",
+        "files": [
+          "backend/Balenthiran.Kit.Tests/EngineBehaviourTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/WritesConformanceTests.cs",
+      "title": "Every_route_answers_and_writes_as_ui_js_does",
+      "verified": {
+        "hash": "a043417424af0eb90f8040f17800eaaa78cd2557ce12742b4edcc856118657fe",
+        "files": [
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/AppException.cs",
+          "backend/Balenthiran.Kit.Abstractions/Exceptions/CorpusParseException.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/AgentSchedule.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ApiError.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Behaviour.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/HostAnswer.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/KitResponse.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NotificationFeed.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedCorpus.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Reference.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Review.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Source.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Step.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/WriteOutcome.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/WriteResult.cs",
+          "backend/Balenthiran.Kit.Database/CorpusDirectory.cs",
+          "backend/Balenthiran.Kit.Database/GitStore.cs",
+          "backend/Balenthiran.Kit.Database/GitWriteBack.cs",
+          "backend/Balenthiran.Kit.Services/ActivityReader.cs",
+          "backend/Balenthiran.Kit.Services/CompletionReader.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/EngineJsonSerialiser.cs",
+          "backend/Balenthiran.Kit.Services/JsValue.cs",
+          "backend/Balenthiran.Kit.Services/KitHost.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Accounts.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.GitHub.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Runs.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Triage.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.cs",
+          "backend/Balenthiran.Kit.Services/MemoryAgentRunStore.cs",
+          "backend/Balenthiran.Kit.Services/MemoryUserMemoryStore.cs",
+          "backend/Balenthiran.Kit.Services/NotificationReader.cs",
+          "backend/Balenthiran.Kit.Services/OriginPolicy.cs",
+          "backend/Balenthiran.Kit.Services/ProjectViewer.cs",
+          "backend/Balenthiran.Kit.Services/UiBundle.cs",
+          "backend/Balenthiran.Kit.Tests/WritesConformanceTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-WRITE-5": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/AuthConformanceTests.cs",
+      "title": "Every_step_answers_as_ui_js_does",
+      "verified": {
+        "hash": "d361454e5856b80207f45c92a9e69e3fa4adb77817b78064fba7463ad7a22b78",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/AgentSchedule.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ApiError.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/HostAnswer.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/KitResponse.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NotificationFeed.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedUrl.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/SessionState.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/SignInState.cs",
+          "backend/Balenthiran.Kit.Database/CorpusDirectory.cs",
+          "backend/Balenthiran.Kit.Database/GitStore.cs",
+          "backend/Balenthiran.Kit.Services/ActivityReader.cs",
+          "backend/Balenthiran.Kit.Services/CompletionReader.cs",
+          "backend/Balenthiran.Kit.Services/CorpusParser.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/EngineJsonSerialiser.cs",
+          "backend/Balenthiran.Kit.Services/KitHost.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Accounts.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.GitHub.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Runs.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Triage.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.cs",
+          "backend/Balenthiran.Kit.Services/MemoryAgentRunStore.cs",
+          "backend/Balenthiran.Kit.Services/MemoryUserMemoryStore.cs",
+          "backend/Balenthiran.Kit.Services/NotificationReader.cs",
+          "backend/Balenthiran.Kit.Services/OriginPolicy.cs",
+          "backend/Balenthiran.Kit.Services/ProjectViewer.cs",
+          "backend/Balenthiran.Kit.Services/SessionStore.cs",
+          "backend/Balenthiran.Kit.Services/SignInThrottle.cs",
+          "backend/Balenthiran.Kit.Services/UiBundle.cs",
+          "backend/Balenthiran.Kit.Services/UrlParser.cs",
+          "backend/Balenthiran.Kit.Tests/AuthConformanceTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/LoopbackTests.cs",
+      "title": "IsLoopback_accepts_the_loopback_range_and_nothing_that_merely_looks_like_it",
+      "verified": {
+        "hash": "e42211ef5070029014fed05a2d7bcc8ab0f40356de9155b5366bfe5ff003d864",
+        "files": [
+          "backend/Balenthiran.Kit.Services/OriginPolicy.cs",
+          "backend/Balenthiran.Kit.Tests/LoopbackTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ],
+  "BEH-WRITE-6": [
+    {
+      "file": "backend/Balenthiran.Kit.Tests/HostConformanceTests.cs",
+      "title": "The_host_answers_as_ui_js_does",
+      "verified": {
+        "hash": "8359b0683396e5f40c8e0650b3f5c774cf582649dd56b553c6c414cde3858d76",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/AgentSchedule.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ApiError.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Health.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/HostAnswer.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/KitResponse.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NotificationFeed.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedUrl.cs",
+          "backend/Balenthiran.Kit.Database/CorpusDirectory.cs",
+          "backend/Balenthiran.Kit.Database/GitStore.cs",
+          "backend/Balenthiran.Kit.Services/ActivityReader.cs",
+          "backend/Balenthiran.Kit.Services/CompletionReader.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/EngineJsonSerialiser.cs",
+          "backend/Balenthiran.Kit.Services/KitHost.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Accounts.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.GitHub.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Runs.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Triage.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.cs",
+          "backend/Balenthiran.Kit.Services/MemoryAgentRunStore.cs",
+          "backend/Balenthiran.Kit.Services/MemoryUserMemoryStore.cs",
+          "backend/Balenthiran.Kit.Services/NotificationReader.cs",
+          "backend/Balenthiran.Kit.Services/OriginPolicy.cs",
+          "backend/Balenthiran.Kit.Services/ProjectViewer.cs",
+          "backend/Balenthiran.Kit.Services/UiBundle.cs",
+          "backend/Balenthiran.Kit.Services/UrlParser.cs",
+          "backend/Balenthiran.Kit.Tests/HostConformanceTests.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    },
+    {
+      "file": "backend/Balenthiran.Kit.Tests/HostConformanceTests.cs",
+      "title": "Kestrel_delivers_every_answer_over_a_real_socket",
+      "verified": {
+        "hash": "67005b765b15689174a3c6e1dc685fcd1555c8a36fa7e20306f2bd3a3d73cf43",
+        "files": [
+          "backend/Balenthiran.Kit.DataModels/Models/AgentSchedule.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ApiError.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/Health.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/HostAnswer.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/KitResponse.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/NotificationFeed.cs",
+          "backend/Balenthiran.Kit.DataModels/Models/ParsedUrl.cs",
+          "backend/Balenthiran.Kit.Database/CorpusDirectory.cs",
+          "backend/Balenthiran.Kit.Database/GitHubPullRequestOpener.cs",
+          "backend/Balenthiran.Kit.Database/GitStore.cs",
+          "backend/Balenthiran.Kit.Database/StaticGitHubTokenSource.cs",
+          "backend/Balenthiran.Kit.Services/ActivityReader.cs",
+          "backend/Balenthiran.Kit.Services/AgentProxy.cs",
+          "backend/Balenthiran.Kit.Services/CompletionReader.cs",
+          "backend/Balenthiran.Kit.Services/CorpusWriter.cs",
+          "backend/Balenthiran.Kit.Services/CoverageCounter.cs",
+          "backend/Balenthiran.Kit.Services/EngineJsonSerialiser.cs",
+          "backend/Balenthiran.Kit.Services/KitHost.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Accounts.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.GitHub.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Runs.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.Triage.cs",
+          "backend/Balenthiran.Kit.Services/KitRouter.cs",
+          "backend/Balenthiran.Kit.Services/MemoryAgentRunStore.cs",
+          "backend/Balenthiran.Kit.Services/MemoryUserMemoryStore.cs",
+          "backend/Balenthiran.Kit.Services/NotificationReader.cs",
+          "backend/Balenthiran.Kit.Services/OriginPolicy.cs",
+          "backend/Balenthiran.Kit.Services/ProjectViewer.cs",
+          "backend/Balenthiran.Kit.Services/SessionStore.cs",
+          "backend/Balenthiran.Kit.Services/SignInThrottle.cs",
+          "backend/Balenthiran.Kit.Services/UiBundle.cs",
+          "backend/Balenthiran.Kit.Services/UrlParser.cs",
+          "backend/Balenthiran.Kit.Tests/HostConformanceTests.cs",
+          "backend/Balenthiran.Kit.WebApi/ExpiringRefresh.cs",
+          "backend/Balenthiran.Kit.WebApi/KitServer.cs",
+          "backend/Balenthiran.Kit.WebApi/KitSettings.cs",
+          "backend/Balenthiran.Kit.WebApi/ServiceRegistration.cs"
+        ],
+        "on": "2026-11-05"
+      }
+    }
+  ]
+}

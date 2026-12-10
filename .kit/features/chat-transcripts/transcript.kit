@@ -1,0 +1,14 @@
+behaviour BEH-TRANSCRIPT-1 "His Chat transcripts are saved to a dedicated volume, outside the repo, and never for other users"
+  in FEAT-CHAT-TRANSCRIPTS
+  layer technical
+  source defined kit.notes.md#2026-11-02-1854
+  review unreviewed
+  priority 5
+  pending
+  needs-context "It needs a volume in the cluster, which is yours to add (claude-code-bot#58): a PVC mounted into the kit pod, and its path."
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Does the chat get logged or saved at all when chatting with Kit? I am thinking this could have great value with the kit chat videos, however it could blow up the repo size."
+  contract "Do you think it would be good to dedicate a volume to this for personal chat saving. Probably no need to save chats for users"
+  contract my assumption: only his own session's chats are written, one file per conversation on the volume, readable only by him; nothing is committed to any repo and nothing is saved for a tester

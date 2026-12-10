@@ -1,0 +1,24 @@
+behaviour BEH-USERS-5 "A user's production secrets are stored for them, and never shown back in a page or a log"
+  in FEAT-USER-SECRETS
+  source inferred kit.notes.md#2026-10-19-1721
+  review approved
+  priority 3
+  pending
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract his list: "production security such as secret management"
+  contract his note (kit.notes.md#2026-10-26-1821): "Secrets can be added or updated from a ui", and "Secrets cannot be read once written"
+  contract my assumption: the first user is James, for Kit's own secrets (kit-github-connect, kit-push), so he can do the kubectl steps on BEH-USERS-2 and BEH-NOTIFY-3 from his phone. Other users' secrets come with BEH-USERS-9
+  contract my assumption: the page lists each secret by name with its key names and when each was last written, never a value; each key has a write-only box, and a saved value is not echoed in the page, the API response or a log
+  contract his answer (kit-ui.notes.md#2026-10-28-2353): "This is not about Kubernetes secrets. The future direction is we use some kind of vault". So values live in a secrets vault that Kit writes to, and the cluster reads them from there; the Kubernetes write-only Role idea is dropped
+  contract my assumption: Kit can write a value into the vault but cannot read one back, so even Kit cannot echo a secret
+  contract my assumption: priority 3 to 2, because it removes his only remaining kubectl steps
+  contract his answer (kit-ui.notes.md#2026-10-31-0100): "Oh I haven't heard of openbao or infiacal. I was thinking oci or hashicorp"
+  contract the four, briefly: OpenBao is the open-source fork of HashiCorp Vault, made when HashiCorp moved Vault to a source-available licence in 2023, with the same API; Infisical is an open-source secrets manager with a hosted plan
+  contract my answer, unreviewed: OCI Vault is my pick. It is in the same Oracle account as the cluster, so there is no new provider and nothing for us to run, and its software-protected tier costs little or nothing (to confirm on your account). Oracle's access rules can let Kit add a new version of a secret without being allowed to read secret contents, and the cluster reads them through External Secrets
+  contract my answer, unreviewed: HashiCorp Vault means either running it ourselves on the cluster (unsealing, backups, upgrades: the admin you wanted to avoid for databases) or paying for HashiCorp's hosted Vault. Pick it if you want to stay portable off Oracle; OpenBao is the same thing without the licence question
+  contract his answer (kit-ui.notes.md#2026-11-03-2337): OCI Vault for now. Kit writes secrets to OCI Vault and the cluster reads them; Kit can write a value but never read it back. The storage choice stays behind a seam, so moving to another vault (HashiCorp, say) later is one implementation
+  contract his priority (kit-ui.notes.md#2026-11-03-2339): "deprioritised, so that the agent Kit runs for users (BEH-USERS-9) gets built first". So 2 to 3, and it is built after BEH-USERS-9; the vault decision stands
+  contract my assumption: creating the vault and its access rules in his Oracle account stays his, as it touches his cloud account and keys
+  paused until 2026-11-14

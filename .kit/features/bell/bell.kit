@@ -1,0 +1,38 @@
+behaviour BEH-BELL-1 "Ringing an item's bell asks the AI to look at it again"
+  in FEAT-BELL
+  source inferred kit.notes.md#2026-10-19-1933
+  review approved
+  priority 1
+  actor engineer
+  when opens page:KitBehaviour
+  then sees region:KitMain
+  contract "Nudge just brings the ais attention to this item again"; his name for it may be bell or ring, which fits the cat theme
+  contract my assumption: an epic, feature or behaviour can be rung; ringing it again before the AI answers adds nothing
+  contract "Bell the bell feature. Cna u make this higher priority" (kit.notes.md#2026-10-21-0650): he rang this feature by note before there was a button, so it is priority 1
+  contract a bell is a note of kind bell in the item's notes file, headed `## <time> · bell <ID>`; it needs no words, and it stays until the agent answers it and deletes it
+  contract the button on a behaviour's, feature's or epic's page reads "Rung, waiting for Kit" while its bell is unanswered, and ringing again is refused with 409
+
+behaviour BEH-BELL-2 "A rung item is either reprioritised or answered with why not"
+  in FEAT-BELL
+  source inferred kit.notes.md#2026-10-19-1933
+  priority 5
+  review approved
+  actor engineer
+  when opens page:KitBehaviour
+  then sees region:KitMain
+  contract "the ai can choose to prioritise it higher or leave a comment on it … to explain why this is not higher priority"
+  contract my assumption: the answer is a comment on the item (FEAT-COMMENTS), so a bell is never silently dropped
+  contract my assumption: a comment is a note, and notes live on the branch Kit writes, which a fold into dev cannot touch (BEH-NOTE-3); so the agent answers in the pull request that folds the bell, which either changes the item's priority or adds a contract on it saying why not, and the answer shows on the item from there
+  contract built: the agent's wake sweep (claude-code-bot tools/kit-backlog.js) lists every unanswered bell first, above the Backlog, and the agent may not sleep while one is listed (kit#401)
+
+behaviour BEH-BELL-3 "A rung card sits at the top of its board column until its bell is answered"
+  in FEAT-BELL
+  source defined kit.notes.md#2026-10-21-0650
+  review unreviewed
+  priority 1
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitBoardBacklog
+  contract "Bell ordered board items": in Review requested, Proposed and Backlog a rung card is above every priority; rung cards are by priority among themselves
+  contract a card is rung when its own bell is, or the bell of a feature it is in, so ringing a feature lifts the cards that build it
+  contract a rung card carries a "rung" badge; Scheduled, In progress and Done keep their own order
