@@ -1,6 +1,7 @@
 # In a new project's first analysis, the spec agent researches the market and competitors
 Work-item: beh-specagent-5
 Flag: "new project" is read as a project with no behaviour yet, its first read runs the research inline; KIT_TRIAGE_DAILY_LIMIT=0 switches the cap off for research only, while the chat still refuses at 0 as BEH-SPECAGENT-4's code does; the research note is a plain note the pipeline may triage on a restart; KitRouter.cs cap went 1865 to 1857 by moving TriagedNotes to KitRouter.Notes.cs. (level: high)
+Review: revised — the build matches the card (its spend-cap contract already says 0 switches the cap off), but three readings the build made were not on the card; Context now has the spec change record them as unreviewed contracts, and names the chat refusing at 0 as a separate BEH-SPECAGENT-4 fix, out of this card.
 Cards:
 - BEH-SPECAGENT-5
 Notes:
@@ -9,6 +10,8 @@ Files:
 - prototypes/behaviour-ast/behaviours/kit-ui.beh
 Context:
 Blocked ticket beh-specagent-5 had no reply from him, so its default applies. Build with at most 5 searches per research run. Run research only when the project starts or when he asks. Count each run as one reply against KIT_TRIAGE_DAILY_LIMIT. The spec change records these as an unreviewed contract on BEH-SPECAGENT-5.
+The spec change also records on BEH-SPECAGENT-5, as unreviewed contracts (contract my assumption: ...): a new project is one with no behaviour yet, and its first read runs the research inline; the research note is a plain note on the project, which the pipeline may triage like any other on a restart; KIT_TRIAGE_DAILY_LIMIT=0 switches the cap off for research, as the card's spend-cap contract already says.
+The Inbox chat still refusing at 0 (BEH-SPECAGENT-4's code) goes against that same contract; that is a separate fix on BEH-SPECAGENT-4, not part of this card, and is not changed here.
 The card's own needs-context question (how much a design session may spend) stays open until he answers.
 Built:
 - BEH_SPECAGENT_5_A_new_projects_first_analysis_runs_market_research_once_and_writes_one_note_naming_the_products (backend/Balenthiran.Kit.Tests/ResearchTests.cs)
