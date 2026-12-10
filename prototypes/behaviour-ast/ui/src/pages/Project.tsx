@@ -16,6 +16,7 @@ import NotesPanel from '../components/NotesPanel'
 import PendingPanel from '../components/PendingPanel'
 import DecisionsList from '../components/DecisionsList'
 import StackDiagram from '../components/StackDiagram'
+import { ProjectTimeline } from '../components/StageTimeline'
 import PrinciplesList from '../components/PrinciplesList'
 import WorkingTowards from '../components/WorkingTowards'
 import PublishedHint from '../components/PublishedHint'
@@ -83,10 +84,11 @@ function Detail({ project }: { project: ProjectDetail }) {
 
   return (
     <>
-      <h1>{project.app}</h1>
-      <ProjectNav app={project.app} open={open} />
+      {/* BEH-NAV-6: the project's name is the page heading, on the same line as its tabs. */}
+      <ProjectNav app={project.app} open={open} heading />
       <p className="muted">{project.corpus}</p>
       <WorkingTowards files={[project]} />
+      <ProjectTimeline app={project.app} />
       <div className="badges">
         <Count n={project.behaviours.length} one="behaviour" tone="primary" />
         <CoverageBadge coverage={project.coverage} />
@@ -447,9 +449,10 @@ function OneProject({ name, files }: { name: string; files: ProjectDetail[] }) {
 
   return (
     <>
-      <h1>{name}</h1>
-      <ProjectNav app={name} open={open} />
+      {/* BEH-NAV-6: the project's name is the page heading, on the same line as its tabs. */}
+      <ProjectNav app={name} open={open} heading />
       <WorkingTowards files={files} />
+      <ProjectTimeline app={name} />
       <div className="badges">
         <Count n={sum((f) => f.behaviours.length)} one="behaviour" tone="primary" />
         <Badge tone="neutral">{sum((f) => f.adjudication.defined)} defined</Badge>

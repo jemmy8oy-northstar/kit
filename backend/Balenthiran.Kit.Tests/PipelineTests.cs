@@ -33,7 +33,7 @@ public class PipelineTests
         private readonly string root;
         private readonly bool owned;
 
-        public Rig(string corpus = Corpus, bool on = true, IReadOnlySet<string>? projects = null, bool canOpenPulls = true, StageTurnSettings? turns = null, bool scheduled = false, string? schedule = null, ITriagedNoteStore? sorted = null, string? root = null, bool merge = false, TimeProvider? clock = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false, bool mergeJob = false, IPullRequestMerger? merger = null, int runRetries = 0)
+        public Rig(string corpus = Corpus, bool on = true, IReadOnlySet<string>? projects = null, bool canOpenPulls = true, StageTurnSettings? turns = null, bool scheduled = false, string? schedule = null, ITriagedNoteStore? sorted = null, string? root = null, bool merge = false, TimeProvider? clock = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false, bool mergeJob = false, IPullRequestMerger? merger = null, int runRetries = 0, MemoryAgentRunStore? store = null)
         {
             owned = root is null;
             Tickets = tickets ?? new MemoryTicketStore();
@@ -46,7 +46,7 @@ public class PipelineTests
                 File.WriteAllText(Path.Combine(root, "demo.schedule"), schedule);
             }
 
-            Store = new MemoryAgentRunStore();
+            Store = store ?? new MemoryAgentRunStore();
             Pool = new RunnerPool(Store, clock);
             var corpora = new CorpusDirectory(root, root);
             var viewer = new ProjectViewer(corpora, new CorpusParser(), new BehaviourResolver(), new TestGenerator(), new ProjectReporter());
@@ -76,6 +76,8 @@ public class PipelineTests
 
         public RunnerPoolRoutes Routes { get; }
 
+        public string NotesFile => Path.Combine(root, "demo.notes.md");
+
         public void Note(string text, string kind = "note", string? behaviour = null)
         {
             var r = Router.Route("POST", "/api/projects/demo/notes", body: behaviour is null ? Json(new { text, kind }) : Json(new { text, kind, behaviour }));
@@ -103,8 +105,9 @@ public class PipelineTests
 
         // Kit restarting: the same files and the same triaged-notes store, but a new pool, run store and pipeline,
         // so everything kept in memory is gone. Disposing the restarted rig leaves the files to this one. Tickets
-        // are kept only when asked for (BEH-ORCH-11), so the BEH-ORCH-8 restarts above them are as they were.
-        public Rig Restart(ITriagedNoteStore? sorted = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false) => new(sorted: sorted ?? Sorted, root: root, tickets: tickets, planJob: planJob, buildJob: buildJob);
+        // are kept only when asked for (BEH-ORCH-11), so the BEH-ORCH-8 restarts above them are as they were; so are
+        // the runs, which Kit keeps in its database (claude-code-bot#151).
+        public Rig Restart(ITriagedNoteStore? sorted = null, ITicketStore? tickets = null, bool planJob = false, bool buildJob = false, MemoryAgentRunStore? store = null) => new(sorted: sorted ?? Sorted, root: root, tickets: tickets, planJob: planJob, buildJob: buildJob, store: store);
 
         // The stages a job owns, from the switches (BEH-ORCH-11).
         private static IReadOnlySet<PipelineStage> Jobs(bool plan, bool build, bool mergeJob) =>
@@ -1066,6 +1069,22 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_ORCH_19_after_a_restart_a_ticket_a_failed_review_run_blocked_runs_its_stage_again()
+    {
+        // claude-code-bot#151: the 2026-11-25 13:31Z outage left four tickets blocked like this, and no path brought them back.
+        var store = new MemoryTicketStore();
+        store.Save(Seeded("list-sorting") with { BlockedBecause = "the review run failed (claude exit 1), 3 runs in a row" });
+        using var rig = new Rig(tickets: store);
+
+        rig.Pipeline!.Resume();
+
+        var again = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the design stage", again.Task);
+        Assert.Null(store.Read("demo").Single(t => t.Slug == "list-sorting").BlockedBecause);
+        Assert.Equal("Trying again after a restart: the block was a run's, not a decision (the review run failed (claude exit 1), 3 runs in a row)", store.Comments("demo", "list-sorting").Last().Body);
+    }
+
+    [Fact]
     public void BEH_ORCH_19_after_a_restart_a_build_lost_every_time_stays_blocked_and_holds_no_runner()
     {
         // claude-code-bot#151: tab-row-scroll-lock was lost 10 times in 3 days, re-armed at each restart, each loss a
@@ -1083,12 +1102,34 @@ public class PipelineTests
         Assert.Equal((WorkItemStatus.Stopped, because), (item.Status, item.StoppedBecause));
     }
 
+    [Fact]
+    public void BEH_ORCH_19_after_a_restart_a_design_unchanged_every_time_stays_blocked_and_holds_no_runner()
+    {
+        // claude-code-bot#151: epic-work-left was re-armed at each restart from 12-07, three unchanged design runs each time.
+        const string because = "the design run left the bundle unchanged, 3 runs in a row";
+        var store = new MemoryTicketStore();
+        store.Save(Seeded("list-sorting", TicketState.Planned) with { BlockedBecause = because });
+        using var rig = new Rig(tickets: store);
+
+        rig.Pipeline!.Resume();
+
+        Assert.Null(rig.Claim());
+        Assert.Equal(because, store.Read("demo").Single(t => t.Slug == "list-sorting").BlockedBecause);
+    }
+
     [Theory]
     [InlineData("the build run failed", true)]
     [InlineData("the spec run left the bundle unchanged", true)]
     [InlineData("the context run reported no bundle for its work item", true)]
     [InlineData("the test run was lost, 3 runs in a row", true)]
-    [InlineData("the review run failed", false)]
+    // claude-code-bot#151: a review run that failed is a run's block, not a verdict (2026-11-25 outage left four for good).
+    [InlineData("the review run failed", true)]
+    [InlineData("the review run failed (claude exit 1), 3 runs in a row", true)]
+    [InlineData("the review run failed (lost), 3 runs in a row", false)]
+    [InlineData("the review run left the bundle unchanged", true)]
+    // claude-code-bot#151: unchanged every time means the run has nothing to do without an answer; it waits for a reply.
+    [InlineData("the design run left the bundle unchanged, 3 runs in a row", false)]
+    [InlineData("the implement run left the bundle unchanged, 2 runs in a row", false)]
     [InlineData("the project's tests failed at abc1234", true)]
     [InlineData("the build run failed (claude exit 1), 3 runs in a row", true)]
     // claude-code-bot#151: lost every time means the ticket's own work kills its runner; it waits for a reply instead.
@@ -1102,6 +1143,9 @@ public class PipelineTests
     [InlineData("the conflict-resolution run failed", true)]
     [InlineData("its pull request was not merged: it has a conflict with its base branch", true)]
     [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it", true)]
+    [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it, 2 times", true)]
+    // claude-code-bot#151: the third resolve run that changed nothing waits for him.
+    [InlineData("its pull request was not merged: it still conflicts with its base after an agent tried to resolve it, 3 times", false)]
     [InlineData("its pull request was not merged: its base kept moving and it conflicted again after 3 resolve runs", true)]
     [InlineData("its pull request was not merged: ci did not succeed (failure)", false)]
     [InlineData("Decision for a person: which sort order", false)]
@@ -1121,6 +1165,67 @@ public class PipelineTests
         rig.FinishWith(review, new { slug = "list-sorting", text = Built("list-sorting", "the sort may be unstable").Replace("Cards:", "Review: agreed — stable enough\nCards:") });
 
         Assert.Contains("Review: agreed — stable enough", Assert.Single(rig.Pulls.Asked).Body);
+        Assert.Equal(WorkItemStatus.Done, Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting").Status);
+    }
+
+    // A spec flagged and revised by its review: the build run is given a bundle carrying both lines.
+    private static PoolClaim SpeccedAndRevised(Rig rig)
+    {
+        rig.FinishWith(Triaged(rig), new { slug = "list-sorting", text = Specced("list-sorting", flag: "two cards may conflict") });
+        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = Specced("list-sorting", flag: "two cards may conflict").Replace("Cards:", "Review: revised — build the first card\nCards:") });
+        var build = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the implement stage", build.Task);
+        return build;
+    }
+
+    [Fact]
+    public void A_build_that_raises_a_new_flag_is_reviewed_though_the_spec_review_line_is_still_in_its_bundle()
+    {
+        // claude-code-bot#151, kit#964: implement stopped before any code with a new high flag and kept the design
+        // review's line; the pipeline opened a pull request of the bundle alone.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting", flag: "stopped before any code: the card waits on another (level: high)").Replace("Cards:", "Review: revised — build the first card\nCards:") });
+
+        Assert.Empty(rig.Pulls.Asked);
+        var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Review, PipelineStage.Implement), (item.Stage, item.ReviewedStage));
+        var review = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Contains("You are the review stage", review.Task);
+        Assert.DoesNotContain("Review: revised — build the first card", review.Task);
+        Assert.Contains("A Review line already in the file answered an earlier flag: replace it", review.Task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_2_A_build_that_adds_a_second_flag_line_under_the_reviewed_one_is_reviewed()
+    {
+        // claude-code-bot#151, beh-users-7: implement added its own Flag line beside design's reviewed one. Read as one flag,
+        // its text changed, so the doubt it adds is reviewed rather than carried past the old Review line.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+        var text = Built("list-sorting", flag: "two cards may conflict")
+            .Replace("Flag: two cards may conflict\n", "Flag: only part is built (level: high)\nFlag: two cards may conflict\n")
+            .Replace("Cards:", "Review: revised — build the first card\nCards:");
+        Assert.Contains("Flag: only part is built (level: high)\nFlag: two cards may conflict\n", text);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text });
+
+        Assert.Empty(rig.Pulls.Asked);
+        var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Review, PipelineStage.Implement), (item.Stage, item.ReviewedStage));
+    }
+
+    [Fact]
+    public void A_build_that_keeps_the_reviewed_flag_opens_its_pull_request_without_another_review()
+    {
+        // The other side of the seam: the flag the spec review already answered is not reviewed twice.
+        using var rig = new Rig();
+        var build = SpeccedAndRevised(rig);
+
+        rig.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting", flag: "two cards may conflict").Replace("Cards:", "Review: revised — build the first card\nCards:") });
+
+        Assert.Contains("Review: revised — build the first card", Assert.Single(rig.Pulls.Asked).Body);
         Assert.Equal(WorkItemStatus.Done, Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting").Status);
     }
 
@@ -2406,6 +2511,59 @@ public class PipelineTests
     }
 
     [Fact]
+    public void After_a_restart_a_build_run_still_going_is_the_items_run_and_is_not_started_again()
+    {
+        using var rig = new Rig();
+        var build = Specced(rig);
+
+        // A release while the build runs: the runner pod is not restarted with Kit, so the run reports to the new Kit.
+        using var restarted = rig.Restart(tickets: rig.Tickets, store: rig.Store);
+        restarted.Pipeline!.Resume();
+
+        Assert.Null(restarted.Claim());
+        var running = Assert.Single(restarted.Pipeline.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Running), (running.Stage, running.Status));
+
+        Assert.Equal(200, restarted.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting") }).Status);
+
+        var item = Assert.Single(restarted.Pipeline.Items(), i => i.Slug == "list-sorting");
+        Assert.Equal((PipelineStage.Implement, WorkItemStatus.Done, "https://github.com/someone/demo/pull/7"), (item.Stage, item.Status, item.PullRequest));
+        Assert.Single(restarted.Pulls.Asked);
+        Assert.Single(restarted.Store.List(), r => r.Stage == "implement");
+    }
+
+    [Fact]
+    public void After_a_restart_a_design_run_still_going_is_the_items_run_and_its_report_starts_the_build()
+    {
+        using var rig = new Rig();
+        var design = Triaged(rig);
+
+        using var restarted = rig.Restart(tickets: rig.Tickets, store: rig.Store);
+        restarted.Pipeline!.Resume();
+        Assert.Null(restarted.Claim());
+
+        Assert.Equal(200, restarted.FinishWith(design, new { slug = "list-sorting", text = Specced("list-sorting") }).Status);
+
+        Assert.Contains("You are the implement stage", Assert.IsType<PoolClaim>(restarted.Claim()).Task);
+        Assert.Single(restarted.Store.List(), r => r.Stage == "design");
+    }
+
+    [Fact]
+    public void After_a_restart_a_build_run_that_had_already_ended_is_built_again()
+    {
+        using var rig = new Rig();
+        Specced(rig);
+        // Over in the store, but the old Kit went before its pipeline moved on: nothing to adopt, so the stage runs again.
+        rig.Store.SetStatus(rig.Store.List().Single(r => r.Stage == "implement").Id, AgentRunStatus.Failed, DateTimeOffset.UtcNow, "lost");
+
+        using var restarted = rig.Restart(tickets: rig.Tickets, store: rig.Store);
+        restarted.Pipeline!.Resume();
+
+        Assert.Contains("You are the implement stage", Assert.IsType<PoolClaim>(restarted.Claim()).Task);
+        Assert.Equal(2, restarted.Store.List().Count(r => r.Stage == "implement"));
+    }
+
+    [Fact]
     public async Task BEH_ORCH_11_after_a_restart_a_built_ticket_keeps_its_pull_request_and_is_not_built_again()
     {
         using var rig = await BuiltRig(merge: false);
@@ -2623,7 +2781,7 @@ public class PipelineTests
             .ToList();
 
         var section = TriageStage.TicketSection(tickets);
-        var task = TriageStage.BuildTask("demo", [("demo.notes.md#x", new string('n', 6000))], [("BEH-A", "A card")], tickets);
+        var task = TriageStage.BuildTask("demo", [("demo.notes.md#x", new string('n', 1000))], [("BEH-A", "A card")], tickets);
 
         Assert.InRange(section.Length, 1, TriageStage.MaxTicketChars + 120);
         Assert.Contains("more open tickets not listed", section);
@@ -3552,6 +3710,34 @@ public class PipelineTests
     }
 
     [Fact]
+    public async Task BEH_ORCH_19_a_resolve_that_changes_nothing_is_counted_across_restarts_and_the_third_waits_for_him()
+    {
+        // claude-code-bot#151: kit#889 had 23 resolve runs in six days, one per restart or usage-limit reset, and its head never moved.
+        using var rig = ResolveRig(null, BuiltSeed("a", 1) with { BlockedBecause = Pipeline.StillConflicts + ", 2 times" });
+        Assert.Null(rig.Tickets.Read("demo").Single().BlockedBecause);
+        rig.Merges.Answer = ConflictingAt("h0");
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        var item = ItemOf(rig, "a");
+        Assert.Equal((WorkItemStatus.Stopped, Pipeline.StillConflicts + ", 3 times"), (item.Status, item.StoppedBecause));
+        Assert.False(Pipeline.Retryable(item.StoppedBecause));
+        Assert.Null(rig.Claim());
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("its pull request was not merged: it has a conflict with its base branch", 0)]
+    [InlineData(Pipeline.StillConflicts, 1)]
+    [InlineData(Pipeline.StillConflicts + ", 2 times", 2)]
+    [InlineData(Pipeline.StillConflicts + ", 7 times", 7)]
+    [InlineData(Pipeline.StillConflicts + ", twice", 0)]
+    public void BEH_ORCH_19_the_resolve_tries_are_read_back_from_the_stop(string? because, int tries) =>
+        Assert.Equal(tries, Pipeline.ConflictTries(because));
+
+    [Fact]
     public void BEH_ORCH_11_the_resolve_task_says_how_to_resolve_each_shared_kind_of_file()
     {
         var task = ResolveStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!, "dev");
@@ -3563,6 +3749,9 @@ public class PipelineTests
         Assert.Contains("do not pick one: push nothing and say the run failed, naming that behaviour", task);
         Assert.Contains("A .tests.json map: keep every key from both sides", task);
         Assert.Contains("it must find nothing", task);
+        // kit#1005: a branch that dev already built another way is a duplicate, not something to keep both of.
+        Assert.Contains("If dev has already built what the branch builds", task);
+        Assert.Contains("do not keep both versions or add code to honour both", task);
         Assert.True(task.Length <= KitRouter.MaxTask);
     }
 
@@ -3664,6 +3853,97 @@ public class PipelineTests
         Assert.Null(rig.Claim());
     }
 
+    // ---- kit#1005: a build whose cards another change built first is superseded, not tested or merged ----------
+
+    private const string PendingA = "# kit:repo someone/demo@dev\n\nbehaviour BEH-A \"A user sees the list\"\n  actor engineer\n  pending\n";
+
+    private const string BuiltA = "# kit:repo someone/demo@dev\n\nbehaviour BEH-A \"A user sees the list\"\n  actor engineer\n";
+
+    // A planned ticket for BEH-A, built with BEH-A pending: the build run ends and its pull request is open.
+    private static Rig BuiltWhilePending()
+    {
+        var store = new MemoryTicketStore();
+        store.Save(PlannedSeed("p1"));
+        var rig = new Rig(mergeJob: true, buildJob: true, tickets: store);
+        rig.SetCorpus(PendingA);
+        rig.Pipeline!.Resume();
+        rig.Pipeline.JobTick(PipelineStage.Implement);
+        var build = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("implement", build.Stage);
+        Assert.Equal(200, rig.FinishWith(build, new { slug = "p1", text = Built("p1") }).Status);
+        Assert.NotNull(ItemOf(rig, "p1").PullRequest);
+        return rig;
+    }
+
+    [Theory]
+    [InlineData("needs-test")]
+    [InlineData("conflict")]
+    [InlineData("waiting")]
+    public async Task BEH_ORCH_11_a_build_whose_cards_were_built_on_the_base_meanwhile_stops_as_superseded_and_starts_no_run(string answer)
+    {
+        using var rig = BuiltWhilePending();
+        rig.SetCorpus(BuiltA); // another change built BEH-A on dev while this one ran
+        rig.Merges.Answer = answer switch
+        {
+            "needs-test" => NeedsTest(HeadA),
+            "conflict" => new PullRequestMerge { Conflict = true, HeadSha = HeadA },
+            _ => new PullRequestMerge { Waiting = true },
+        };
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        var item = ItemOf(rig, "p1");
+        Assert.Equal((WorkItemStatus.Stopped, false), (item.Status, item.Merged));
+        Assert.StartsWith(Pipeline.SupersededStop + "BEH-A", item.StoppedBecause);
+        Assert.False(Pipeline.Retryable(item.StoppedBecause));
+        Assert.Null(rig.Claim());
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_build_whose_cards_are_still_pending_on_the_base_goes_on_to_its_test()
+    {
+        // The other side of the seam: the base did not move, so the merge look tests the pull request as before.
+        using var rig = BuiltWhilePending();
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        Assert.Equal("test", Assert.IsType<PoolClaim>(rig.Claim()).Stage);
+        Assert.Equal(WorkItemStatus.Running, ItemOf(rig, "p1").Status);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_build_of_a_card_that_was_already_built_is_a_refinement_and_is_never_superseded()
+    {
+        // A ticket refining a built card started with nothing pending, so a base without the pending line proves nothing.
+        var store = new MemoryTicketStore();
+        store.Save(PlannedSeed("p1"));
+        using var rig = new Rig(mergeJob: true, buildJob: true, tickets: store);
+        rig.SetCorpus(BuiltA);
+        rig.Pipeline!.Resume();
+        rig.Pipeline.JobTick(PipelineStage.Implement);
+        Assert.Equal(200, rig.FinishWith(Assert.IsType<PoolClaim>(rig.Claim()), new { slug = "p1", text = Built("p1") }).Status);
+        Assert.NotNull(ItemOf(rig, "p1").PullRequest);
+        rig.Merges.Answer = NeedsTest(HeadA);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        Assert.Equal("test", Assert.IsType<PoolClaim>(rig.Claim()).Stage);
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_11_a_superseded_check_never_stops_a_pull_request_that_merged()
+    {
+        using var rig = BuiltWhilePending();
+        rig.SetCorpus(BuiltA); // its own merge is what removed the pending line
+        rig.Merges.Answer = new PullRequestMerge { Merged = true };
+
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+
+        Assert.True(ItemOf(rig, "p1").Merged);
+        Assert.Null(ItemOf(rig, "p1").StoppedBecause);
+    }
+
     [Fact]
     public async Task BEH_ORCH_12_a_test_run_that_passed_is_remembered_and_the_next_merge_look_merges_that_commit()
     {
@@ -3728,13 +4008,52 @@ public class PipelineTests
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
         EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
 
-        // Still at HeadA, the commit that already failed: no test is paid for again, and no second fix.
+        // Still at HeadA: the fix run found the suite passing (claude-code-bot#151), so HeadA is tested once more, not fixed again.
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        var retest = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("test", retest.Stage);
+        Assert.Contains(HeadA, retest.Task);
+
+        // Red again at the same head: no third run of either kind, and the ticket stops saying both were tried.
+        EndRunFailed(rig, retest, Red);
         await rig.Pipeline.MergeTickAsync(CancellationToken.None);
 
         var item = ItemOf(rig, "a");
-        Assert.Equal((WorkItemStatus.Stopped, "its tests still fail at abc1234 after a fix run changed nothing"), (item.Status, item.StoppedBecause));
+        Assert.Equal((WorkItemStatus.Stopped, "its tests still fail at abc1234 after a fix run changed nothing and a retest"), (item.Status, item.StoppedBecause));
         Assert.Null(rig.Claim());
         Assert.True(Pipeline.Retryable(item.StoppedBecause));
+    }
+
+    [Fact]
+    public async Task BEH_ORCH_12_a_red_that_a_retest_does_not_repeat_was_load_and_the_ticket_goes_on_to_merge()
+    {
+        // claude-code-bot#151, 2026-12-02: four kit tickets were red on the runner, their fix runs changed nothing, and the
+        // same commits passed the same command elsewhere. A green retest is the head's verdict.
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        rig.Merges.Answer = NeedsTest(HeadA);
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRunFailed(rig, Assert.IsType<PoolClaim>(rig.Claim()), Red);
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true);
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+        EndRun(rig, Assert.IsType<PoolClaim>(rig.Claim()), true); // the retest passes
+
+        var item = ItemOf(rig, "a");
+        Assert.NotEqual(WorkItemStatus.Stopped, item.Status);
+        Assert.Null(item.StoppedBecause);
+    }
+
+    [Fact]
+    public void BEH_ORCH_12_a_fix_task_names_the_exact_test_command_that_judged_it_red()
+    {
+        var bundle = ContextBundle.Parse(Specced("a")).Bundle!;
+        var task = FixStage.BuildTask("demo", bundle, "dev", HeadA, "bash scripts/test-suite.sh");
+
+        Assert.Contains("run exactly `bash scripts/test-suite.sh`", task);
+        Assert.Contains("If it passes, run it twice more", task);
+        Assert.Contains("Kit then tests the commit once more", task);
+        Assert.DoesNotContain(TestStage.WholeSuite, task);
+        Assert.Contains("Do not delete or weaken a test", task);
     }
 
     [Fact]
@@ -3813,6 +4132,47 @@ public class PipelineTests
         Assert.Contains(ImplementStage.Reachable, task);
         Assert.Contains("A function that only its test calls is not built", task);
         Assert.Contains("add a Flag saying so and write no code for it", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_16_The_implement_task_says_a_card_is_built_only_when_its_tests_are_linked_and_pending_is_gone()
+    {
+        // kit#986 named NAV-6/7/8 in 14 test titles, linked none and left each pending, so the Queue offered them again.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.CloseCards, task);
+        Assert.Contains("its `pending` line is deleted", task);
+        Assert.Contains("\"contract left: <what is not built>\"", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_to_write_the_built_line_even_when_nothing_was_built()
+    {
+        // claude-code-bot#151: beh-users-13's run built nothing, flagged why, wrote no Built line, and was stopped for it.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.BuiltNothing, task);
+        Assert.Contains("\"- nothing: <one-line reason>\"", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_6_The_implement_task_says_to_name_each_failing_test_not_count_it()
+    {
+        // claude-code-bot#151: beh-projconf-1's run counted 2 failures as ICU; they were its own BEH-STAGE-10/EPIC-5 breaks.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.NameFailures, task);
+        Assert.Contains("name each failing test in the Built line", task);
+        Assert.Contains("a test your change broke is yours to fix", task);
+    }
+
+    [Fact]
+    public void BEH_ORCH_2_Design_implement_and_review_are_told_a_cited_note_may_not_be_on_their_branch_yet()
+    {
+        // claude-code-bot#151: his notes live on kit/hosted until he commits them, so a design run that looked for one on
+        // its branch stopped epic-work-left, and another flagged notes-show-triage-tag high, on that alone.
+        var bundle = ContextBundle.Parse(Specced("a", "unsure (level: high)")).Bundle!;
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, DesignStage.BuildTask("demo", "spec.beh", bundle));
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, ImplementStage.BuildTask("demo", bundle));
+        Assert.Contains(FlagLevels.NotesNotYetOnBranch, ReviewStage.BuildTask("demo", bundle));
+        Assert.Contains("not a reason to flag, escalate or stop", FlagLevels.NotesNotYetOnBranch);
     }
 
     [Fact]
@@ -4309,6 +4669,23 @@ public class PipelineTests
     }
 
     [Fact]
+    public async Task BEH_ORCH_12_a_fix_run_of_a_project_with_a_test_line_is_told_that_command_and_is_still_an_agent()
+    {
+        using var rig = ResolveRig(null, BuiltSeed("a", 1));
+        NameSuite(rig, "# kit:test bash scripts/test-suite.sh");
+        rig.Merges.Answer = NeedsTest(HeadA);
+        await rig.Pipeline!.MergeTickAsync(CancellationToken.None);
+        EndRunFailed(rig, Assert.IsType<PoolClaim>(rig.Claim()), Red);
+
+        await rig.Pipeline.MergeTickAsync(CancellationToken.None);
+
+        var fix = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.Equal("fix", fix.Stage);
+        Assert.Contains("run exactly `bash scripts/test-suite.sh`", fix.Task);
+        Assert.Null(fix.TestCommand); // a fix run is the model's: only a test run is the command alone
+    }
+
+    [Fact]
     public async Task BEH_ORCH_18_a_test_run_of_a_project_with_no_test_line_carries_no_command()
     {
         using var rig = ResolveRig(null, BuiltSeed("a", 1));
@@ -4660,7 +5037,7 @@ public class PipelineTests
         var ticket = Assert.Single(list.Tickets);
         Assert.Equal(("ready", "the design run failed"), (ticket.State, ticket.BlockedBecause));
         Assert.Equal(["Blocked: the design run failed"], ticket.Comments.Select(c => c.Body));
-        Assert.Equal(new[] { "Slug", "Title", "State", "Priority", "Cards", "PullRequest", "BlockedBecause", "Comments" }, typeof(ITicketView).GetProperties().Select(p => p.Name));
+        Assert.Equal(new[] { "Slug", "Title", "State", "Priority", "Cards", "PullRequest", "BlockedBecause", "DependsOn", "WaitingOn", "Comments" }, typeof(ITicketView).GetProperties().Select(p => p.Name));
         var json = JsonSerializer.Serialize(list);
         Assert.DoesNotContain("src/List.cs", json);
         Assert.DoesNotContain("sort by date", json);
@@ -4690,6 +5067,89 @@ public class PipelineTests
         Assert.Equal(["list-export", "list-sorting"], tickets.Select(t => t.Slug).OrderBy(s => s, StringComparer.Ordinal));
         Assert.Equal(2, tickets.Select(t => TriageStage.Branch(t.Slug)).Distinct().Count());
         Assert.Equal(["kit/work/list-export", "kit/work/list-sorting"], tickets.Select(t => TriageStage.Branch(t.Slug)).OrderBy(s => s, StringComparer.Ordinal));
+    }
+
+    // ---- a note triage has taken shows a triage tag (BEH-TICKET-12) ---------------------------------
+
+    // The Notes page's read of the project's notes, as the route serves it.
+    private static List<JsonElement> NotesOf(Rig rig) =>
+        JsonSerializer.SerializeToElement(rig.Router.Route("GET", "/api/projects/demo/notes").Body, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            .GetProperty("notes").EnumerateArray().ToList();
+
+    private static bool TriagedTag(JsonElement note) => note.TryGetProperty("triaged", out var t) && t.GetBoolean();
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_has_not_reached_shows_no_triage_tag_and_keeps_its_source_tag()
+    {
+        using var rig = new Rig();
+        rig.Router.Route("POST", "/api/projects/demo/notes", body: Json(new { text = "the list should sort by date", from = "chat" }));
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.False(TriagedTag(note));
+        Assert.Equal("chat", note.GetProperty("from").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_turned_into_a_bundle_shows_the_triage_tag_beside_its_source_tag()
+    {
+        using var rig = new Rig();
+        rig.Router.Route("POST", "/api/projects/demo/notes", body: Json(new { text = "the list should sort by date", from = "chat" }));
+
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.True(TriagedTag(note));
+        Assert.Equal("chat", note.GetProperty("from").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_set_aside_shows_the_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("test");
+
+        Assert.Null(rig.Claim());
+        Assert.True(TriagedTag(Assert.Single(NotesOf(rig))));
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_triage_put_in_the_backlog_shows_the_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("it would be nice to export the list as csv someday");
+
+        rig.FinishWith(Assert.IsType<PoolClaim>(rig.Claim()), new { slug = TriageStage.Backlog, text = BundleText(TriageStage.Backlog, "an idea for later") });
+
+        Assert.True(TriagedTag(Assert.Single(NotesOf(rig))));
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_the_triage_mark_is_stored_beside_the_note_and_the_note_text_is_byte_identical()
+    {
+        using var rig = new Rig();
+        rig.Note("the list should sort by date");
+        var bytesBefore = File.ReadAllBytes(rig.NotesFile);
+        var textBefore = NotesOf(rig)[0].GetProperty("text").GetString();
+
+        rig.Finish(Assert.IsType<PoolClaim>(rig.Claim()));
+
+        // The mark lives in the triaged-notes store, keyed by the note; the notes file is not edited.
+        Assert.Equal(bytesBefore, File.ReadAllBytes(rig.NotesFile));
+        Assert.Single(rig.Sorted.Read("demo"));
+        var note = Assert.Single(NotesOf(rig));
+        Assert.True(TriagedTag(note));
+        Assert.Equal(textBefore, note.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void BEH_TICKET_12_a_note_the_user_writes_with_the_word_Triaged_in_its_text_shows_no_triage_tag()
+    {
+        using var rig = new Rig();
+        rig.Note("Triaged: the list should sort by date");
+
+        var note = Assert.Single(NotesOf(rig));
+        Assert.False(TriagedTag(note));
+        Assert.Equal("Triaged: the list should sort by date", note.GetProperty("text").GetString());
     }
 
     [Fact]
@@ -5325,5 +5785,210 @@ public class PipelineTests
         Assert.Equal("kit", fix.Author);
         Assert.Contains("It was: its bundle is malformed: line 4 is not a \"- item\" in Cards", fix.Body);
         Assert.Null(Ticket(rig).BlockedBecause);
+    }
+
+    // ---- BEH-TICKET-2, BEH-TICKET-14, BEH-TICKET-13 and BEH-ROUTE-2: a backlog ticket can depend on other tickets ----------
+
+    // A ticket with a dependency mark. Its slug is the ticket id a dependency names.
+    private static PipelineTicket Dependent(string slug, TicketState state, string[] dependsOn, string? blocked = null) =>
+        new("demo", slug, slug, state, 2, ["BEH-A"], "bundle", null, null, false, blocked, dependsOn);
+
+    private static PipelineTicket Named(string slug, TicketState state, string? stopped = null, string? blocked = null) =>
+        new("demo", slug, slug, state, 2, [], null, null, stopped, false, blocked);
+
+    private static MemoryTicketStore Tickets(params PipelineTicket[] tickets)
+    {
+        var store = new MemoryTicketStore();
+        foreach (var ticket in tickets)
+        {
+            store.Save(ticket);
+        }
+
+        return store;
+    }
+
+    // Triage's bundle for a dependent ticket, as the pipeline reads it.
+    private static string DependentBundle(string slug, params string[] dependsOn) =>
+        new ContextBundle("Sort the list", slug, ["BEH-A"], [], [], "sort by date", DependsOn: dependsOn).Render();
+
+    [Fact]
+    public void BEH_TICKET_2_triage_adds_a_backlog_ticket_marked_as_depending_on_the_tickets_it_names()
+    {
+        using var rig = new Rig(tickets: Tickets(Named("ticket-x", TicketState.Ready)));
+        rig.Note("sort the list once the import is in");
+
+        rig.FinishWith(rig.Claim()!, new { slug = "dependent", text = DependentBundle("dependent", "ticket-x") });
+
+        var ticket = Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "dependent");
+        Assert.Equal(["ticket-x"], ticket.DependsOn);
+        Assert.Null(ticket.BlockedBecause);
+        Assert.DoesNotContain(rig.Pipeline!.Items(), i => i.Stage == PipelineStage.Design);
+    }
+
+    [Fact]
+    public void BEH_TICKET_2_a_dependency_naming_no_ticket_is_a_question_on_the_dependent_ticket_and_is_not_added_silently()
+    {
+        using var rig = new Rig();
+        rig.Note("sort the list once the import is in");
+
+        rig.FinishWith(rig.Claim()!, new { slug = "dependent", text = DependentBundle("dependent", "no-such-ticket") });
+
+        var ticket = Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "dependent");
+        Assert.Contains("no-such-ticket", ticket.BlockedBecause);
+        Assert.Equal(["no-such-ticket"], ticket.DependsOn);
+        Assert.Contains(rig.Tickets.Comments("demo", "dependent"), c => c.Author == "kit" && c.Body.Contains("no-such-ticket"));
+    }
+
+    [Fact]
+    public void BEH_TICKET_14_the_mark_is_kept_on_the_ticket_not_in_the_spec_and_the_board_shows_what_it_waits_on()
+    {
+        using var rig = new Rig(tickets: Tickets(Named("ticket-x", TicketState.Ready)));
+        rig.Note("sort the list once the import is in");
+
+        rig.FinishWith(rig.Claim()!, new { slug = "dependent", text = DependentBundle("dependent", "ticket-x") });
+
+        Assert.Equal(Corpus, File.ReadAllText(Path.Combine(rig.Root, "demo.beh")));
+        var list = Assert.IsType<TicketList>(rig.Router.Route("GET", "/api/projects/demo/tickets").Body);
+        var ticket = Assert.Single(list.Tickets, t => t.Slug == "dependent");
+        Assert.Equal(["ticket-x"], ticket.DependsOn);
+        Assert.Equal(["ticket-x"], ticket.WaitingOn);
+    }
+
+    [Theory]
+    [InlineData(TicketState.Merged, new string[] { })]
+    [InlineData(TicketState.Stopped, new[] { "ticket-x" })]
+    [InlineData(TicketState.Ready, new[] { "ticket-x" })]
+    public void BEH_TICKET_14_a_dependency_reaching_merged_is_met_and_a_denied_or_unfinished_one_stays_unmet(TicketState state, string[] waits)
+    {
+        using var rig = new Rig(tickets: Tickets(
+            Named("ticket-x", state, stopped: state == TicketState.Stopped ? "denied by him" : null),
+            Dependent("dependent", TicketState.Ready, ["ticket-x"])));
+
+        var list = Assert.IsType<TicketList>(rig.Router.Route("GET", "/api/projects/demo/tickets").Body);
+        Assert.Equal(waits, Assert.Single(list.Tickets, t => t.Slug == "dependent").WaitingOn);
+    }
+
+    [Fact]
+    public void BEH_ROUTE_2_a_backlog_item_with_an_unmet_dependency_does_not_wake_the_pipeline()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Ready),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+    }
+
+    [Fact]
+    public void BEH_ROUTE_2_the_same_item_with_every_dependency_met_wakes_the_pipeline()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Merged),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items());
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_a_dependent_ticket_is_skipped_by_the_wake_and_reported_as_waiting_not_as_blocked()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Ready),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+        Assert.Empty(rig.Pipeline.Items().Where(i => i.Status == WorkItemStatus.Stopped));
+        var list = Assert.IsType<TicketList>(rig.Router.Route("GET", "/api/projects/demo/tickets").Body);
+        var ticket = Assert.Single(list.Tickets, t => t.Slug == "beh-a");
+        Assert.Null(ticket.BlockedBecause);
+        Assert.Equal(["ticket-x"], ticket.WaitingOn);
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_once_the_last_dependency_is_met_the_dependent_ticket_is_eligible_and_wakes_under_BEH_ROUTE_2_with_no_note()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Merged),
+            Named("ticket-y", TicketState.Ready),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x", "ticket-y"])));
+        rig.Pipeline!.ScheduleChanged("demo");
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+
+        rig.Tickets.Save(Named("ticket-y", TicketState.Merged));
+        rig.Pipeline.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items());
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_a_ticket_triage_made_with_a_dependency_waits_as_triaged_and_goes_to_spec_once_the_dependency_is_met_and_it_is_scheduled()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(Named("ticket-x", TicketState.Ready)));
+        rig.Note("sort the list once the import is in");
+        rig.FinishWith(rig.Claim()!, new { slug = "beh-a", text = DependentBundle("beh-a", "ticket-x") });
+        Assert.DoesNotContain(rig.Pipeline!.Items(), i => i.Stage == PipelineStage.Design);
+
+        rig.Tickets.Save(Named("ticket-x", TicketState.Merged));
+        rig.Pipeline.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+        Assert.Equal(("beh-a", WorkItemStatus.Running), (item.Slug, item.Status));
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_the_driver_skips_a_waiting_ticket_and_takes_the_next_card_by_priority_with_no_unmet_dependency()
+    {
+        using var rig = new Rig(DriveCorpus, tickets: Tickets(
+            Named("ticket-x", TicketState.Ready),
+            Dependent("dependent", TicketState.Ready, ["ticket-x"])));
+
+        Assert.Equal([("demo", "BEH-B")], rig.Pipeline!.DriveTick());
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_a_dependency_on_a_blocked_ticket_is_unmet_so_the_dependent_keeps_waiting_and_the_blocked_ticket_keeps_its_own_block()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            Named("ticket-x", TicketState.Ready, blocked: "a question for him"),
+            Dependent("beh-a", TicketState.Ready, ["ticket-x"])));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        Assert.DoesNotContain(rig.Pipeline.Items(), i => i.Stage == PipelineStage.Design);
+        Assert.Equal("a question for him", Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "ticket-x").BlockedBecause);
+        Assert.Null(Assert.Single(rig.Tickets.Read("demo"), t => t.Slug == "beh-a").BlockedBecause);
+    }
+
+    [Fact]
+    public void BEH_TICKET_2_the_triage_task_tells_triage_how_to_name_the_tickets_a_new_one_depends_on()
+    {
+        using var rig = new Rig();
+        rig.Note("sort the list once the import is in");
+
+        var task = Assert.IsType<PoolClaim>(rig.Claim()).Task;
+
+        Assert.Contains("add \"Depends-on: <ticket-slug>, ...\" before Cards", task);
+        Assert.Contains("To wait for tickets to merge, add \"Depends-on: <ticket-slug>, ...\" before Cards", task);
+        Assert.Contains("a name that matches none stops the item with a question", task);
+    }
+
+    [Fact]
+    public void BEH_TICKET_13_regression_a_ticket_with_no_dependency_mark_is_woken_exactly_as_before()
+    {
+        using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(
+            new PipelineTicket("demo", "beh-a", "beh-a", TicketState.Ready, 2, ["BEH-A"], "bundle", null, null, false, null)));
+
+        rig.Pipeline!.ScheduleChanged("demo");
+
+        var item = Assert.Single(rig.Pipeline.Items());
+        Assert.Equal(("beh-a", PipelineStage.Design, WorkItemStatus.Running), (item.Slug, item.Stage, item.Status));
+        Assert.Empty(Assert.Single(rig.Tickets.Read("demo")).DependsOn ?? []);
     }
 }

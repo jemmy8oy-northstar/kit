@@ -124,6 +124,7 @@ public static class TriageStage
         sb.Append("Keep every bundle under ").Append(MaxBundleChars.ToString("N0", System.Globalization.CultureInfo.InvariantCulture))
             .Append(" characters: Kit cannot read a longer one and stops its ticket. When updating a bundle, shorten Context; never grow it.\n");
         sb.Append("If you are unsure of your assessment, add one line \"Flag: <one-line reason>\" straight after the Work-item line, so a stronger model reviews it. ").Append(FlagLevels.Guidance).Append(" Every note must appear in exactly one bundle.\n");
+        sb.Append("To wait for tickets to merge, add \"Depends-on: <ticket-slug>, ...\" before Cards, naming only listed tickets; a name that matches none stops the item with a question.\n");
         sb.Append("A note that asks for nothing (a test, an empty or accidental note) goes in the work item \"").Append(SetAside)
             .Append("\" with a Flag line saying why and the one card line \"new: nothing to build\". It is neither built nor specced: a person looks at it later.\n");
         sb.Append("A note that is an idea for later, not work to do now, goes in the work item \"").Append(Backlog)

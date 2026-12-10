@@ -9,6 +9,9 @@
 #   BEH-HEALTH-1: where this app's tests live. Hosted Kit reads them from there to count
 #   coverage; no line, no number — and the page says why.
 # kit:promote self
+# kit:test [ -f scripts/test-suite.sh ] || { mkdir -p scripts && git show origin/dev:scripts/test-suite.sh > scripts/test-suite.sh; } && bash scripts/test-suite.sh
+#   BEH-ORCH-18 slice 2: a test run of Kit runs this command at the branch's commit, no model call. Exit 0 passes.
+#   A branch cut before the script existed borrows dev's copy (the runner's checkout is a full clone).
 # kit:silence 24
 #   BEH-TICKET-10 (kit#932): a blocked ticket's default is acted on after 24h with no reply. Delete the line to turn it off.
 # kit:switch FEAT-PROJECTS testers on
@@ -40,6 +43,7 @@
 # kit:principle global Flexibility: the spec is easy to change — a new idea is one optional line, and nothing written before it moves
 # kit:principle global Function: the spec turns into tests — every line Kit reads is parsed, refused when wrong, and gated
 # kit:principle global Readability: a human can read the spec without Kit — a line says what it means in words
+# kit:wake 2026-11-30T23:38:15Z
 
 # James asked (claude-code-bot#89): "think about how kit looks as a kit managed
 # project". This corpus is the attempt, and the attempt is the measurement.
@@ -358,6 +362,23 @@ behaviour BEH-UI-6 "A ticket keeps its state column and sits by priority, blocke
   contract built (ui/src/tickets.ts ticketColumns, ui/src/components/Tickets.tsx): each state is a column of the Tickets section, ordered by priority 1 first and within one priority blocked first
   review requested conflict with BEH-ORCH-16 (built, slice 4), which lists every blocked ticket first across the whole Tickets section; this card builds priority first, blocked within one priority, per state column. Approve to keep this reading; deny to say which is true and I rebuild to it
 
+behaviour BEH-UI-11 "A project's home page shows what the pipeline is running, as dots coloured by stage on a timeline"
+  in FEAT-SERVER
+  priority 3
+  actor engineer
+  given pipeline:Running
+  when opens page:ProjectHome
+  then shows diagram:StageTimeline
+  contract my assumption: the diagram has one column per pipeline stage, in pipeline order, with time running left to right
+  contract my assumption: each work item actively being worked on is one dot, placed in the column of its current stage and coloured by that stage
+  contract my assumption: finished, merged and parked work is not shown; only work being worked on now
+  contract my assumption: it is shown on a project's home page, one project at a time
+  contract my assumption: the dots come from the same run and ticket data as BEH-UI-6, so the picture never disagrees with the board
+  contract my assumption: each stage is a labelled bubble on the timeline, so the reader sees which stage holds the work without reading the text beneath (kit.notes.md#2026-12-01-2306Z)
+  contract my assumption: a dot's size or shade may show pressure, how many tickets wait at that stage; this is his idea, not decided, so the colour-by-stage picture ships first and pressure is a later step (kit.notes.md#2026-12-01-2306Z)
+  contract my assumption: the nouns pipeline:Running and diagram:StageTimeline are not yet bound to a page or a locator; the builder binds them
+  review unreviewed
+
 # ── the corpus writer (writer.js) ───────────────────────────────────────────
 # Decision 2 in docs/design/ui.md lapsed 2026-09-08 and its default became the
 # decision: write the file, never touch git. These are the rules that decision
@@ -485,6 +506,7 @@ behaviour BEH-TICKET-2 "A loose item (a note, a chat message, a comment, an appr
   contract my assumption: triage makes every change on a new feature branch, and a card it removes is marked as to be deleted, with the reason written beside it
   contract my assumption: one note may produce several tickets; triage makes one ticket for each separate change the note asks for, so a note that asks for two things gives two tickets
   contract my assumption: triage runs in serial, one note at a time, so a later note is triaged against the tickets an earlier note has already made, and no two triage runs add a duplicate or an overlapping change in parallel
+  contract my assumption: triage may add a ticket to the backlog marked as depending on other tickets (BEH-TICKET-14), which then waits as BEH-TICKET-13 says (kit.notes.md#2026-12-02 08:01Z)
   contract my question: approving or rejecting a card does not reach triage today, because an approval only writes the card's review and starts no run. Are these to reach triage as a note? Default until you answer: no; a note or a comment on the card is how he reaches triage
 
 behaviour BEH-TICKET-3 "A ticket with a question for him is blocked, and triage discusses it with him until no question is left, then moves it to ready"
@@ -525,18 +547,6 @@ behaviour BEH-AUTH-1 "A new user must sign in with git before any project page o
 # A backlog item is not re-triaged, and a review goes to the model its flag
 # asks for. Both are cost decisions, so each is named here, not left to code.
 
-behaviour BEH-ROUTE-1 "A backlog item is found by a cheap check, and triage skips it"
-  priority 5
-  actor engineer
-  given item:Backlog
-  when runs command:KitTriage
-  then reports triage:Skipped
-  review unreviewed
-  pending
-  contract my assumption: the check reads the item's own card and its backlog state only, with no model call, so finding it costs nothing
-  contract my assumption: an item not yet in the backlog still goes through triage in full
-  contract my assumption: triage stays on the hook, a note or a chat message, as he asked (kit.notes.md#2026-11-08 22:06Z); the check only decides whether a backlog item skips it
-
 behaviour BEH-ROUTE-2 "The pipeline wakes for a backlog item that the opus agent marks ready to schedule"
   priority 5
   actor engineer
@@ -545,6 +555,8 @@ behaviour BEH-ROUTE-2 "The pipeline wakes for a backlog item that the opus agent
   then reports wake:Scheduled
   review unreviewed
   contract my assumption: the opus agent's mark is written into the corpus, so the wake reads the corpus and not chat
+  contract my assumption: a backlog item marked as depending on tickets that are not all met (BEH-TICKET-13) does not wake the pipeline; it wakes once they are met and the opus agent marks it ready to schedule
+  contract decided 2026-12-08 (kit#967, his question unanswered, so its default stands): BEH-ROUTE-1, "a backlog item is found by a cheap check, and triage skips it", is retired as covered by this card. A scheduled card starts at spec with no triage, and a ticket is never triaged again; shelving a note before any model reads it would be a guess from its words, so nothing is built for it
   contract his note (kit.notes.md#2026-11-08 22:06Z): "actioning will take place based off priority not based off a hook". My assumption: once the pipeline is woken for a scheduled backlog item, the stages after triage take the waiting ticket with the highest priority, not whichever note hooked in last, so existing tickets are actioned as well as new ones
 
 behaviour BEH-ROUTE-3 "A review goes to the model its uncertainty flag's level asks for, so a low flag never takes opus"
@@ -610,6 +622,7 @@ behaviour BEH-PR-2 "The pipeline completes a pull request only when the corpus s
   then reports pullRequest:Left
   review unreviewed
   contract my assumption: complete means merge, so a pull request is merged only where the corpus allows it, and otherwise is left open for the owner
+  contract my assumption: a dev -> main release is a merge of the integration branch into main, which the pipeline may perform only when the project setting for dev -> main release is on; that setting is off by default in every project and is switched on for kit, as he asked in his note (prototypes/behaviour-ast/behaviours/kit.notes.md#2026-11-24 23:08Z)
   contract my question (review request, conflicts with BEH-ORCH-10 in kit-ui.beh): BEH-ORCH-10 merges a built pull request once its Actions checks are green whenever KIT_PIPELINE_MERGE=on, with no corpus line, and this card says it never merges on green checks alone without one. Both cannot hold. Built reading: BEH-ORCH-10 as shipped, unchanged, so nothing merges unless the switch is turned on; no test for this card's merge-without-corpus-line reading is written. Deny it and say which reading is true, and it is rebuilt to that. Default if silent: the built reading stays
 
 behaviour BEH-TICKET-5 "A malformed bundle is named and can be resolved, not left stuck"
@@ -706,17 +719,105 @@ behaviour BEH-TICKET-11 "A project with nothing in flight starts the next card t
   contract my assumption: a ticket BEH-TICKET-9 migrated has no bundle, so the pipeline never resumed it; the driver is what moves those; a blocked ticket stays his
   contract my assumption: when the goal epic has nothing left the driver may take, it does nothing; asking him in Chat is the next slice of kit#932
 
-behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a row of tabs under each project for its own views"
-  source defined kit.notes.md#2026-11-25-1916
+behaviour BEH-TICKET-14 "Triage can add a backlog ticket that depends on other tickets, and the board shows what it waits on"
+  source defined kit.notes.md#2026-12-02-0801
   review unreviewed
   priority 2
   actor engineer
   when opens page:KitBoard
   then sees region:KitMain
-  contract my assumption: the top bar holds only global links (the epic board, the ticket board, the projects list and Settings), as GitHub's top bar holds only global places
+  contract my assumption: triage may add a ticket to the backlog and mark it as depending on one or more other tickets, each named by its id; the mark is written on the ticket, not in the spec
+  contract my assumption: a dependent ticket shows on the board with the tickets it waits on named beside it, so he can see why it is not moving
+  contract my assumption: a dependency is met once the ticket it names reaches done (merged); a denied dependency is never met, so the dependent ticket waits for him to decide
+  contract my assumption: triage names a dependency that matches no ticket as a question on the dependent ticket, and does not add the dependency silently
+
+behaviour BEH-TICKET-13 "A ticket that depends on tickets not yet met is not picked up until every one of them is met"
+  source defined kit.notes.md#2026-12-02-0801
+  review unreviewed
+  priority 2
+  actor engineer
+  given item:WaitingOnDependency
+  when runs command:KitPipeline
+  then reports wake:Waiting
+  contract my assumption: the pipeline wake (BEH-ROUTE-2) and the driver (BEH-TICKET-11) skip such a ticket and take the next ticket by priority that has no unmet dependency
+  contract my assumption: once the last dependency is met, the dependent ticket is eligible at its own priority with no note needed, and its wake follows BEH-ROUTE-2
+  contract my assumption: a dependency on a blocked ticket is unmet, so the dependent ticket waits behind it, and the blocked ticket's own default (BEH-TICKET-10) still applies to the blocked ticket only
+  contract my assumption: a dependent ticket is not blocked by its dependencies; it is shown as waiting, not as holding a question for him
+
+behaviour BEH-NAV-6 "A project's name sits on the same line as its tabs, and on a phone the tabs fold into a menu"
+  source defined kit.notes.md#2026-12-01-2304Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: when a project is open, its name is at the left of the tab row, on the same line as the tabs, so the page has one header line (kit.notes.md#2026-12-01-2304Z)
+  contract my assumption: on a phone the tabs fold into one menu button beside the project's name, opened to list the same tabs as BEH-NAV-4; the active tab stays marked in the menu
+  contract my assumption: this replaces the tab row placement in BEH-NAV-4 for a project only; the top bar is BEH-NAV-4's and is not changed here
+
+behaviour BEH-NAV-7 "A project has a Tickets tab that lists that project's tickets"
+  source defined kit.notes.md#2026-12-01-2308Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the project's tab row (BEH-NAV-6) has a Tickets tab, which lists only the tickets whose spec sits in that project (kit.notes.md#2026-12-01-2308Z)
+  contract my assumption: the list is ordered as the ticket board orders tickets, blocked first then by priority (BEH-UI-6), so the two views never disagree
+  contract my assumption: the all-projects Tickets page in the top menu (BEH-NAV-4) is unchanged
+  contract built (ui/src/components/ProjectNav.tsx, ui/src/components/Tickets.tsx, ui/src/tickets.ts, ui/src/App.tsx): the project's Tickets tab orders its tickets with ticketColumns, as the ticket board does, so it follows BEH-UI-6's review; this card's "blocked first then by priority" is not what is built, since BEH-UI-6 as built sorts by priority first and blocked first within one priority, and the tab takes whichever order his review of BEH-UI-6 approves
+
+behaviour BEH-NAV-8 "The projects list shows each project as a compact row, so one is found by name at a glance"
+  source defined kit.notes.md#2026-12-01-2307Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: each project on the projects list is one compact row, its name first, with its goal line (BEH-NARR-1) beside it, not a tall card (kit.notes.md#2026-12-01-2307Z)
+  contract my assumption: the list has a filter box that narrows the rows by project name as he types; he is not asked for this, it is the obvious way to find one project quickly
+  contract my assumption: the opening page's projects content (BEH-NAV-1, BEH-NARR-1 and the opening-page-working-towards ticket) keeps what it shows; this card changes only how each project is laid out
+
+behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a row of tabs under each project for its own views"
+  source defined kit.notes.md#2026-11-25-1916
+  review approved
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the top bar holds only the Inbox and a menu button, as GitHub's top bar holds few links; the menu lists every global page (the epic board, the ticket board, Projects, Settings and the rest), so the row of separate buttons goes (kit.notes.md#2026-11-28-0938Z)
+  contract my assumption: the title sits on the same line as the top bar's buttons, so the bar is one line tall (kit.notes.md#2026-11-28-0938Z)
+  contract my assumption: the Inbox and the menu button sit inline on the title's line, not on a row of their own, so the menu is one tap from every page (kit.notes.md#2026-12-01-2304Z)
+  contract my assumption: on a wide screen the menu opens as a dropdown from its button, as GitHub's does; on a phone it opens as a full panel; both list the same global pages (kit.notes.md#2026-12-01-2304Z)
   contract my assumption: opening a project shows its views as a tab row beneath the top bar, as GitHub shows a repository's tabs, and the active tab is marked
   contract my assumption: the tab row appears on every page under that project, so the project's views are reached without going back to the board
   contract my assumption: the tab row stays inside its strip when scrolled: a scroll that is not exactly horizontal moves the tabs along the row only, so no tab leaves the tab area and the row is locked to its vertical position (note kit.notes.md#2026-11-28 09:36Z)
   contract my assumption: this changes the layout only; no page's content or card changes, and BEH-NAV-1 to BEH-NAV-3 in kit-ui.beh are to be reconciled with this card by a builder after the owner confirms
-  contract built (ui/src/App.tsx, ui/src/components/ProjectNav.tsx, ui/src/components/BoardViews.tsx): the top bar holds Epics, Tickets, Projects and Settings; the project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) sits above each page under a project, and the health page shows that project alone
-  review requested conflict with BEH-IDEA-1, BEH-PRIN-1, BEH-ACTIVITY-1 and BEH-NOTIFY-1 in kit-ui.beh, which put their pages in the navbar: built this card as written, so those four pages keep their URLs and have no link in the top bar. Approve to keep this reading; deny to say which of them stay in the top bar, and I rebuild to that
+  contract built (ui/src/App.tsx, ui/src/components/TopMenu.tsx, ui/src/components/ProjectNav.tsx, ui/src/components/BoardViews.tsx; top-bar-inbox-and-menu): the top bar holds the Inbox and a menu button; the menu lists Epics, All Tickets, Projects, Settings, Ideas, Principles, Activity, Health and Chat, and Notifications for the operator alone (BEH-NAV-5); on a wide screen it is a dropdown from the button, and on a phone a full panel. This replaces the earlier top bar of Epics, Tickets, Projects and Settings. The project tab row (Overview, Chat, Inbox, Board, Runs, Health, Notes, Settings) sits above each page under a project, and the health page shows that project alone
+  review requested conflict with BEH-IDEA-1, BEH-PRIN-1, BEH-ACTIVITY-1 and BEH-NOTIFY-1 in kit-ui.beh, which put their pages in the navbar: built as the menu reading (kit.notes.md#2026-12-01-2304Z), so those four pages keep their URLs and are listed in the menu, not the top bar. Approve to keep this reading; deny to say which of them stay in the top bar, and I rebuild to that
+
+behaviour BEH-NAV-5 "Notifications is a menu entry for him alone, and no other user sees it"
+  source defined kit.notes.md#2026-12-01-2305Z
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitBoard
+  then sees region:KitMain
+  contract my assumption: the top bar's menu holds a Notifications entry that opens the notifications page (BEH-NOTIFY-1 in kit-ui.beh), listed with Epics, All Tickets, Projects and Settings (BEH-NAV-4); it is a menu entry, not a top-bar button
+  contract my assumption: the entry shows only for him, the operator; another signed-in user sees no Notifications entry and the page refuses them, under the existing sign-in gate (BEH-GATE-H1), with no new check
+  contract my assumption: the page BEH-NOTIFY-1 still lists the agent's messages as it does now; this card changes only where the page is reached from
+  contract built (ui/src/components/TopMenu.tsx, ui/src/App.tsx; top-bar-inbox-and-menu): Notifications is listed in the menu only when accounts are off or the signed-in person is the operator, the same test that hides the Runs tab (BEH-USERS-9); it is not a top-bar button for any user
+  review requested conflict with BEH-NOTIFY-1 (kit-ui.beh): this card says another signed-in user is refused the page, and BEH-NOTIFY-1 says their feed is empty (BEH-USERS-8). Built the empty feed with no new check: another signed-in user sees no entry and, at /notifications, the server's empty feed. Approve to keep this reading; deny to say the page refuses them, and I add the refusal under the existing sign-in gate
+
+behaviour BEH-TICKET-12 "A note shows a triage tag once triage has taken it"
+  source defined kit.notes.md#2026-11-24-2245Z
+  review unreviewed
+  priority 3
+  actor engineer
+  given note:Triaged
+  when opens page:KitNotes
+  then sees tag:Triaged
+  contract my assumption: a note carries a triage tag once triage has turned it into a bundle, set it aside or put it in the backlog; a note triage has not reached shows no triage tag
+  contract my assumption: the triage tag is shown on the Notes page beside the note's source tag, and it is set by triage, never typed by the user
+  contract my assumption: the triage mark is stored beside the note, not written into the note's own text, so the note is not edited to show it
+  contract my assumption: the mark is the triaged-notes record BEH-ORCH-8 already keeps, keyed by the note's date and text, so no line is written into the notes file; a bell or a resolution never shows the tag

@@ -67,6 +67,21 @@ export interface GitHubProject {
   corpus: string[]
 }
 
+/** BEH-LOVABLE-1: a repo in the user's own GitHub that Lovable's sync wrote to and that has no `.beh` file yet. */
+export interface LovableRepo {
+  fullName: string
+  /** The repo's page on GitHub. */
+  htmlUrl: string
+  pushedAt?: string
+}
+
+/** The body of `/api/github/lovable-repos`. */
+export interface LovableRepoList {
+  repos: LovableRepo[]
+  /** Present when GitHub could not be read: an empty list would read as "you have no Lovable app". */
+  gitHubError?: string
+}
+
 /** The body of `/api/projects`. */
 export interface ProjectListBody {
   projects: ProjectSummary[]
@@ -134,6 +149,8 @@ export interface ProjectSummary {
    * for the default, build anyway.
    */
   onConflict?: 'ask' | 'wait'
+  /** BEH-ORCH-13: how often a stronger model reviews this project's pipeline; absent when off. */
+  reviewCadence?: 'daily' | 'every-two-days' | 'weekly'
   /**
    * `"goals"` or `"architecture"` when the project says how involved its user is (BEH-ARCH-3): its
    * primary file carries `# kit:depth goals|architecture`. Absent, never null, for the default, behaviours.
@@ -143,6 +160,9 @@ export interface ProjectSummary {
 
 /** How involved the user chooses to be (BEH-ARCH-3). `behaviours` is the default and is no line. */
 export type DepthMode = 'goals' | 'behaviours' | 'architecture'
+
+/** How often a stronger model reviews a project's pipeline (BEH-ORCH-13); `off` is the default. */
+export type ReviewCadence = 'off' | 'daily' | 'every-two-days' | 'weekly'
 
 /** What the agent does when two specs conflict (BEH-CONFLICT-2). `build` is the default and is no line. */
 export type ConflictMode = 'build' | 'ask' | 'wait'
@@ -553,6 +573,8 @@ export type NoteOrigin = 'chat' | 'note-button' | 'agent'
 export interface Note {
   /** Where it came from (BEH-NOTE-15); absent or null when it did not say, which shows no tag. */
   from?: NoteOrigin | null
+  /** BEH-TICKET-12: triage has taken this note (a bundle, a set-aside or a backlog item); absent when it has not. */
+  triaged?: boolean
   /** UTC, to the minute: `2026-10-10 20:41Z`. */
   at: string
   /**
@@ -784,6 +806,10 @@ export interface Ticket {
   pullRequest?: string | null
   /** The blocked tag's reason; null when the ticket is not blocked. */
   blockedBecause?: string | null
+  /** The ticket ids this one depends on (BEH-TICKET-14); empty when none. */
+  dependsOn?: string[]
+  /** The dependencies not yet merged (BEH-TICKET-13): the ticket waits on these, and is not blocked by them. */
+  waitingOn?: string[]
   /** Oldest first. */
   comments: TicketComment[]
 }
@@ -976,4 +1002,30 @@ export interface ProposeResult {
   alreadyOpen: boolean
   number: number | null
   url: string | null
+}
+
+/** BEH-PROJCONF-1: one key of a secret, and when it was last written. There is no value field: Kit never reads one back. */
+export interface StoredKey {
+  name: string
+  lastWritten: string
+}
+
+/** BEH-PROJCONF-1: one named secret of a project, with its key names. */
+export interface StoredSecret {
+  name: string
+  keys: StoredKey[]
+}
+
+/** BEH-PROJCONF-1: a project's integrations page, read from GET /api/projects/:app/integrations. */
+export interface IntegrationsView {
+  app: string
+  secrets: StoredSecret[]
+}
+
+/** BEH-PROJCONF-1: the answer to a saved value. It names the secret and key, never the value. */
+export interface SecretWritten {
+  app: string
+  secret: string
+  key: string
+  written: true
 }

@@ -397,7 +397,7 @@ behaviour BEH-TITLE-1 "A behaviour is shown by its title, its id kept small"
 # file's schedule (BEH-SCHED, BEH-BOARD-3). Nor is when a behaviour was done:
 # BEH-BOARD-4 reads that from git, through GET /api/projects/<app>/history.
 
-behaviour BEH-NAV-1 "Every page carries a navbar with the board and the projects"
+behaviour BEH-NAV-1 "Every page carries a navbar with the Inbox and a menu, and the menu holds the board and the projects"
   in FEAT-NAV
   source defined kit#237
   priority 5
@@ -406,8 +406,10 @@ behaviour BEH-NAV-1 "Every page carries a navbar with the board and the projects
   then sees region:KitNav
   when activates link:KitNavBoard
   then sees heading:KitBoardTitle
-  contract the navbar marks the view you are on; the projects link is the existing project list
+  contract the navbar marks the view you are on, and the menu marks the view you are on too; the projects link is the existing project list, in the menu
+  contract my assumption: the board link sits in the menu, so the navbar's direct links are the Inbox and the menu button (kit.notes.md#2026-11-28-0938Z)
   contract my assumption: the navbar is on every page, feature and behaviour pages included, not only the board and the project list (kit.notes.md#2026-10-11-1239: "a docker or navbar with two views")
+  contract my assumption (kit.notes.md#2026-11-24-2246Z): once the UI is separated by project, the page Kit opens on is the current projects page (KitProjects), not the board
 
 behaviour BEH-BOARD-1 "The board shows every behaviour in a column for where it stands"
   contract to be deleted (BEH-TICKET-6): it draws the spec board, which goes with the ticket model (BEH-TICKET-6); BEH-BOARD-10 to 21 hang off its columns and stay untouched; not removed until the owner confirms the list
@@ -483,7 +485,7 @@ behaviour BEH-BOARD-6 "Review requested comes first: built work the agent wants 
   contract it is how built-and-merged work asks for his eyes without blocking on them
 
 behaviour BEH-IDEA-1 "App ideas have their own page in the navbar, and are never on the board"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-NAV
   in FEAT-BOARD
   source defined kit#284
@@ -497,7 +499,7 @@ behaviour BEH-IDEA-1 "App ideas have their own page in the navbar, and are never
   contract it is off the board and the project list even with trials shown: an idea is not work until it graduates to its own <app>.beh
 
 behaviour BEH-PRIN-1 "Principles have their own page in the navbar: global ones first, then each project's own"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-NAV
   source defined kit#284
   priority 2
@@ -508,6 +510,7 @@ behaviour BEH-PRIN-1 "Principles have their own page in the navbar: global ones 
   contract a principle lives in the corpus it governs, as a `# kit:principle [global] <Name>: <what it means>` line; `global` means it holds for every project
   contract the project page shows its own principles; the Principles page gathers every project's, global first, and names the line each lives on
   contract a note on the project is how he changes one; the agent edits the line
+  contract my assumption: principles stay visible in the UI, on the navbar page and on each project's own page, until he answers whether they are needed (kit.notes.md#2026-11-28-0940Z); nothing here removes them
   contract the Ideas file is never read for principles: an idea is not a project
 
 behaviour BEH-BOARD-7 "A long column shows its top ten, and more on request"
@@ -1280,7 +1283,7 @@ epic EPIC-ONBOARD "Onboard existing projects onto Kit"
 # His note (kit-ui.notes.md#2026-11-06-1804) brought EPIC-ONBOARD into scope, starting with Lovable.
 feature FEAT-ONBOARD-LOVABLE "An app built in Lovable can be brought onto Kit"
   in EPIC-ONBOARD
-  stage problem
+  stage development
 
 behaviour BEH-LOVABLE-1 "A user can onboard an existing app built in Lovable onto Kit"
   in FEAT-ONBOARD-LOVABLE
@@ -1288,15 +1291,31 @@ behaviour BEH-LOVABLE-1 "A user can onboard an existing app built in Lovable ont
   source defined kit-ui.notes.md#2026-11-06-1804
   review approved
   priority 4
-  pending
   actor engineer
   when opens page:KitProjects
   then sees region:KitMain
+  contract my assumption: this card is the entry and the picker of the user's own Lovable repos; writing the first spec from the chosen repo is BEH-LOVABLE-2, so this card is built while onboarding end to end is not
   contract his answer (kit-ui.notes.md#2026-11-15-1250): "Yes. The Lovable app is already in the user's own GitHub through Lovable's GitHub sync, and onboarding starts from that repo."
   contract his note (kit-ui.notes.md#2026-11-06-1804): "EPIC-ONBOARD: drop the 'backlog, out of scope for now' label and bring it into scope. Add a behaviour under it: a user can onboard an existing app built in Lovable onto Kit. Other tech stacks come after, once that works."
   contract my assumption: onboarding starts from the app's GitHub repo, which Lovable syncs to, and Kit writes a first spec of what the app already does as unreviewed cards for the user to approve or deny
   contract my assumption: other stacks wait until a Lovable app has been onboarded end to end
-  contract question, blocks the other five tests: where the onboarding entry leads, how a Lovable repo is told from other repos (no marker in the GitHub data Kit reads today), and whether the first spec is written by reading the repo's code. Default until he answers: the entry opens a picker of his own GitHub repos, a repo counts as Lovable once Lovable's GitHub sync has written to it, and the first spec is unreviewed cards written from the repo's code
+  contract my assumption: a repo is a Lovable repo when one of its 30 most recent commits is by Lovable's GitHub sync bot (GitHub login lovable-dev[bot], id 159125892, or git author name gpt-engineer-app[bot])
+  contract my assumption: a repo is the user's own when its owner is the GitHub account Kit's installation is on, compared without regard to case; a repo owned by anyone else, an organisation included, is refused and never read
+  contract my assumption: a repo that already carries a .beh file is a Kit project and is not offered for onboarding, so a repo is in the projects list or the onboarding list, never both
+  contract question, blocks the other five tests: where the onboarding entry leads, how a Lovable repo is told from other repos (no marker in the GitHub data Kit reads today), and whether the first spec is written by reading the repo's code. Default until he answers: the entry opens a picker of his own GitHub repos, a repo counts as Lovable once Lovable's GitHub sync has written to it, and the first spec is unreviewed cards written from the repo's code. Built on that default; the first-spec half is BEH-LOVABLE-2
+
+behaviour BEH-LOVABLE-2 "Onboarding a Lovable repo writes a first spec of what the app already does, as unreviewed cards"
+  in FEAT-ONBOARD-LOVABLE
+  layer ux
+  source inferred kit-ui.notes.md#2026-11-06-1804
+  review unreviewed
+  priority 4
+  pending
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract my assumption: split from BEH-LOVABLE-1 so its picker could ship; choosing a repo in that picker starts an agent run that reads the repo's code and writes a corpus into the repo's own .kit/ as unreviewed cards, none approved by default
+  contract my assumption: the corpus is written on a branch and offered to the user as a pull request in their repo, never pushed to its default branch
 
 # ═══ EPIC-KIT-USERS, drafted (BEH-EPIC-7) ═════════════════════════════════════
 # His 17:21Z list, split into features by the agent. Every behaviour here is
@@ -1508,6 +1527,8 @@ behaviour BEH-ORCH-1 "New notes and chat are triaged by a cheap model into a con
   contract his note (kit.notes.md#2026-11-14-1725): "I thought you were going to get the pipeline running Howcome u paused until 8". My answer: that was my mistake. The wake before his 13:44Z note had set a sleep to 19:00Z, and the wake his note started fixed this card but did not clear that sleep, so nothing watched the fix go live. The sleep is cleared, and I am watching the run through to build
   contract measured 2026-11-17 from git: his 2026-11-16 22:56Z note on BEH-USERS-12, "I think this is ready now", was set aside at 22:56:32Z as naming "no feature, card or change". The card was in the note's heading, but the triage task carried only the note's date and text
   contract my assumption: a note left on a card reaches triage with "(Left on card <id>.)" as its first line, so a note need not name the card it is about. A note on the project reads as before. Whether a note was sorted is still keyed on its date and text alone, so no note already sorted is triaged again
+  contract measured 2026-12-02: two work items stopped on the shape of their bundle, not its substance. ticket-depends-on-tickets' triage wrote cards as "BEH-TICKET-2 (changed: …)", and beh-users-7's implement run added a second Flag line under design's
+  contract my assumption: a card line "<id> (<note>)" reads as <id>, because the spec on the branch already says what changed. Several Flag lines read as one flag, their reasons joined by "; " at the highest level any of them asked for, so adding a doubt never lowers its review. Anything else off-shape is still refused, naming the line
 
 behaviour BEH-ORCH-2 "Any stage can flag its output for review, and a stronger model reviews it from the bundle without searching again"
   in FEAT-AGENT-PIPELINE
@@ -1524,6 +1545,7 @@ behaviour BEH-ORCH-2 "Any stage can flag its output for review, and a stronger m
   contract my assumption, slice 1 (built switched off): a review writes one line "Review: agreed|revised|escalated — <note>" straight after the bundle's Flag line, keeping the flag, so the merged bundles under .kit/bundles/ are the record of every flag and its outcome; ReviewStage builds the review task from the bundle alone and refuses one with no flag or already reviewed. Escalated stops the work item for a person (BEH-ORCH-3). Starting the review run waits on the orchestrator (BEH-ORCH-3)
   contract approved by him 2026-11-14. It is on main and live since kit#794. No flagged item has been reviewed live yet, because no triage has pushed a bundle since 2026-11-07 (BEH-ORCH-1)
   contract his note (kit.notes.md#2026-11-07-0210): "A kit pipeline uncertainty flag from haiku picks a model by complexity level can pick opus review or sonnet review - should cut costs"
+  contract my assumption (claude-code-bot#151): design, implement and review are told that a note the bundle cites may not be on their branch yet, since his notes reach dev only when he commits them, and that its absence is not a reason to flag, escalate or stop. Three tickets were flagged high or stopped on that alone between 2026-11-28 and 12-01
   contract my assumption: a Flag line may end with a level, "Flag: <reason> (level: low|high)"; low is reviewed on KIT_STAGE_MODEL_REVIEW_LOW (default Sonnet), high on KIT_STAGE_MODEL_REVIEW (Opus). A flag with no level, or one Kit cannot read, is high, so a doubt is never reviewed by a weaker model by accident
   contract my assumption: the stage is told what each level means: low when it is unsure of a wording or which card a note belongs to, high when it is unsure what he wants or the change touches how Kit stores or shows his work
   contract built: FlagLevels.Of reads a trailing "(level: low|high)" off the Flag line (case and spacing ignored; none, unreadable or mid-text is high); the review run is created on KIT_STAGE_MODEL_REVIEW_LOW (default claude-sonnet-5-5) for low and KIT_STAGE_MODEL_REVIEW for high; the triage, spec and build tasks say what each level means (kit#751)
@@ -1542,6 +1564,10 @@ behaviour BEH-ORCH-7 "The runner that takes Kit's runs is a C# program, as Kit i
   then sees region:KitMain
   contract his note (kit.notes.md#2026-11-07-0211): "Running kit pipeline with a node script. Surely this is perfect application for csharp async"
   contract my assumption: the loop that claims a run, starts the CLI, and reports usage, bundles and failure back to Kit moves into a small C# worker; the CLI run itself stays the same
+  contract my assumption, slice 1 (claude-code-bot#151): the claimer sidecar comes first, as backend/Balenthiran.Kit.Claimer, because its tests already talk to it over HTTP and so run unchanged against both programs. Slice 2 is pool.sh's loop, whose tests need a fake claimer first. Slice 3 switches the runner image to the C# programs and goes up as its own pull request for him (claude-code-bot#83). Until slice 3, the image still runs claimer.js, so this card stays pending
+  contract my assumption, slice 2 (claude-code-bot#151): pool.sh's loop is built as backend/Balenthiran.Kit.Pool, a C# console program that claims, starts kit-run with the same environment, cleans the scratch disks and reports (full, then without usage, then the status alone) exactly as pool.sh does. Every pool test now runs against both programs over HTTP, with a real fake claimer in place of the curl stub, and new tests hold the retry, exit-code, cleaning and could-not-report paths. pool.sh gained KIT_POOL_RETRY_SECONDS (default 10) so a test need not wait ten seconds. The image still runs pool.sh until slice 3, so this card stays pending
+  contract my assumption, slice 3 (claude-code-bot#151): kit#984 switches the runner image to the two C# programs. A .NET SDK stage builds them, the .NET runtime is copied into the node image, and kit-pool and kit-claimer link to them at the same paths, so the chart does not change. It is a workflow change, so it is his to merge, and this card stays pending until he does
+  needs-context "kit#984 switches the runner to the C# pool and claimer. It changes a workflow, so it is yours to merge (claude-code-bot#83). Until you do, the runner keeps running pool.sh and claimer.js, which work."
 
 behaviour BEH-ORCH-3 "An orchestrator starts each stage in turn: triage, spec, then tests and code, and stops at a flag"
   in FEAT-AGENT-PIPELINE
@@ -1619,6 +1645,7 @@ behaviour BEH-ORCH-6 "When the bot wakes, it reads how the pipeline did and fixe
   contract built: with KIT_BOT_READ_TOKEN set, a GET carrying "Authorization: Bearer <that token>" is read as the operator, so the bot reads Runs, the pipeline and the projects with no session; it never writes, a wrong token is the same 401 as none, unset changes nothing, and a session cookie wins over it. The token comes from a `kit-bot-read` secret he creates
   contract built, the wake loop (2026-12-01): the loop is the bot's, so it lives in the bot's repo, not in Kit. Each wake, claude-code-bot's tools/kit-pipeline.js reads Runs and the pipeline with the key and names the worst failure, grouped by work item, stage and reason; a work item failing the same way 3 times in the window, a run never reaped, two live runs on one item, and the stopped items by reason. The bot fixes the class it names in Kit's stages, checks or layout. Its first reading found tab-row-scroll-lock's build lost 12 times in 72 hours
   contract my assumption: Kit's own PipelineFeedback.Weakest (kit#948), which nothing in Kit called, is deleted. The implement stage is now told that code only its own test calls is not built, and to flag a card whose work is not code in its repo instead
+  contract my assumption: an implement run that built nothing still writes its "Built:" line, with "- nothing: <reason>" under it, so its flag goes to review. On 2026-12-02 beh-users-13's run rightly built nothing and flagged why, but wrote no Built line, and Kit stopped it as "left no list of what was built"
 
 behaviour BEH-ORCH-8 "A note is never lost when the pipeline cannot run, and a restart does not pay to triage it twice"
   in FEAT-AGENT-PIPELINE
@@ -1712,6 +1739,8 @@ behaviour BEH-ORCH-11 "A note goes on the backlog as a ticket, and a job per sta
   contract my assumption: .kit/memory.md is merged with git's union driver (.gitattributes), so a local merge keeps both sides' notes without an agent. Measured on kit#895: with it, only App.tsx still conflicts. GitHub's own mergeability check ignores the attribute, so the pull request still reads as conflicting and the resolve run still starts, but that file is settled by the time the run sees it
   contract my assumption: the resolve task says how to settle each shared kind of file: a .beh keeps both sides' blocks and lines, renumbers the branch's behaviour when both took the same new id, and fails the run naming the behaviour when both changed the same line (no side picked silently, as BEH-TICKET-6 asks); a .tests.json keeps every key and still parses; code is settled by the suite; and no conflict marker may be left
   contract my assumption: the context stage's model and turn limit default to triage's (claude-haiku-5-5, 30 turns): it reads and gathers as triage does and writes nothing but the bundle, so the cheapest model should do. Whether it needs more is decided from what Runs shows a context run costs and whether the planner is helped
+  contract my assumption (kit#1005, 2026-12-07): a build whose cards were all built on the base by another change while it ran is superseded. Measured: Kit built BEH-CHATV2-5 while the same card was built by hand and merged to dev, and its run then kept both versions, sending two flags "so either reading is honoured". So a ticket stops before it is tested, resolved, fixed or merged, rather than duplicating a behaviour
+  contract built: kit#1005: when a ticket's build run starts, Kit notes which of its cards are still pending in the spec, and a later build keeps the first note. At a merge look that does not merge (waiting, a conflict, or a test needed), if every one of those cards has lost its pending line in the spec, the ticket stops with "superseded: another change built <cards> while this ran", which is not retried, and no test, resolve or fix run starts. A ticket that started with none of its cards pending (a refinement of a built card) is never superseded; a merged pull request is never stopped; a card gone from the spec does not count as built; the note is in memory only, so after a restart a built ticket merges or conflicts as before. The resolve task also tells its run that when the base already built what the branch builds, it should push nothing and fail, naming what already does it, rather than keep both
 
 behaviour BEH-ORCH-12 "Kit runs a private project's test suite itself, so merging into dev spends no Actions minutes"
   in FEAT-AGENT-PIPELINE
@@ -1739,15 +1768,15 @@ behaviour BEH-ORCH-12 "Kit runs a private project's test suite itself, so mergin
   contract my assumption: "private" was standing in for "has no Actions run", and kit went public (his 2026-11-14 note) with CI still only for main, so its pull requests into dev waited for a run that never starts. On the merge job's path, a pull request with no Actions run at its head is tested by Kit whatever the repo's visibility. One that has a run is unchanged: a failed run refuses, a running one waits, a passed one merges with no Kit test. This supersedes "it applies only to a project whose repo is private" above. The cost is his subscription, not free Actions minutes; CI on pull requests into dev while kit is public would be cheaper, but that is a workflow change and his
   contract his comment (claude-code-bot#151, 2026-11-24 16:00Z): "It is still experiencing issues"
   contract my assumption: one definition of "the whole suite" for every stage that runs it (build, resolve, fix and test): every test project and every step the CI workflows run, spec gates included. On 2026-11-24 five pull requests (kit#825, kit#832, kit#865, kit#868, kit#881) passed their build, because it ran only the test projects, then failed the spec gate in their merge-time test run, which ran every CI step, and stopped
-  contract my assumption: a failed test run no longer stops the ticket. It stays built and the next merge look starts a fix run on the pull request's own branch (stage merge, as a resolve run is), told to make the whole suite pass without deleting or weakening a test. This supersedes "a failed test stops the ticket rather than retrying" above: a fix run is not a retry that hides a flaky suite, because the head must change and be tested again. A fix that leaves the head where it was stops the ticket ("its tests still fail at <sha7> after a fix run changed nothing"), and a ticket gets at most 2 fix runs ("… after 2 fix runs"). Both, and "the fix run failed", are blocks a run made, so a restart gives the ticket one more go
+  contract my assumption: a failed test run no longer stops the ticket. It stays built and the next merge look starts a fix run on the pull request's own branch (stage merge, as a resolve run is), told to make the whole suite pass without deleting or weakening a test. This supersedes "a failed test stops the ticket rather than retrying" above: a fix run is not a retry that hides a flaky suite, because the head must change and be tested again. A fix that leaves the head where it was earns that head one retest, and a second red there stops the ticket ("its tests still fail at <sha7> after a fix run changed nothing and a retest"), and a ticket gets at most 2 fix runs ("… after 2 fix runs"). Both, and "the fix run failed", are blocks a run made, so a restart gives the ticket one more go
   contract my assumption: only a test run that reached its verdict and did not pass (the runner reports "verdict exit 1") starts a fix run. One that ran out of time or crashed says nothing about the code, so it stops the ticket with "the project's tests failed at <sha7>" as before
+  contract my assumption: a fix run of a project with a "# kit:test" line is told to run exactly that command, since its exit code alone was the verdict and no output reaches Kit; if it passes, to run it twice more and make any test that fails only sometimes wait for what it checks; and if it passes every time, to change nothing. Kit then tests that head once more, and a green retest is its verdict. Why (claude-code-bot#151, 2026-12-02): four kit tickets went red on the runner and stopped on "a fix run changed nothing", and one of their heads (06dbdd7) passed the same command in a runner-like PATH, then went red on a second try under load on a ClaimerSidecarTests race (the C# claimer freed itself only after answering, now fixed)
 
 behaviour BEH-ORCH-13 "A stronger model reviews the pipeline on a timer the user chooses: neglected tickets, a sample of finished work, and the architecture"
   in FEAT-AGENT-PIPELINE
   source defined kit-ui.notes.md#2026-11-07-0132
   review approved
   priority 4
-  pending
   actor engineer
   when opens page:KitSettings
   then sees region:KitMain
@@ -1757,6 +1786,12 @@ behaviour BEH-ORCH-13 "A stronger model reviews the pipeline on a timer the user
   contract my assumption: it has its own switch, off until he turns it on, because it spends his subscription, as each BEH-ORCH-11 job does
   contract his answer (kit-ui.notes.md#2026-11-15-1251): "Yes, on Settings as its own row, next to the pipeline. The cadence can be set per project."
   contract my assumption: the row lists each project with its own cadence (off, daily, every two days, weekly), and every project starts off
+  contract my assumption (built): the cadence is a "# kit:review off|daily|every-two-days|weekly" line in the project's primary file, like kit:depth; no line is off. Settings → the project's Scheduled review row writes it (POST /api/projects/<app>/review, operator only) and each project's own Settings page shows its own row, as the Pipeline row does
+  contract my assumption (built): the review needs the project's pipeline on as well as a cadence, because it is part of the pipeline
+  contract my assumption (built): the timer is the pipeline's existing 10-minute look (PipelineSilence), the one timed job BEH-ORCH-3 allows. A project is due when no review run (stage review, work item "scheduled-review") has started within its period, read from the run store so a restart does not start one early
+  contract my assumption (built): a review run that fails still counts as that period's run, so a broken runner cannot loop a review every ten minutes
+  contract my assumption (built): the review runs on the review model (opus), is given the project's open tickets in its task, and writes each finding as a note (from: agent) appended to the project's notes file and committed straight to the base branch; it changes no code, spec or test and opens no pull request. Ticket age is not stored, so "neglected" is judged from state: blocked, stopped, or still new, ready or planned
+  contract known cost (claude-code-bot#151): notes pushed by a run do not wake triage, as a note left through Kit does. The review's findings are triaged at the next restart or with the next note he leaves, so they wait rather than being lost
 
 behaviour BEH-ORCH-14 "A run that outlives its time limit fails and frees its runner, so one hung run cannot hold the pipeline"
   in FEAT-AGENT-PIPELINE
@@ -1796,8 +1831,6 @@ behaviour BEH-ORCH-16 "A ticket is not a spec card: the first agent turns new in
   source defined kit.notes.md#2026-11-15-1520
   review approved
   priority 1
-  pending
-  needs-context "Last step of the ticket board: Kit's open cards were most likely never turned into tickets, because it already had some. Shall I turn every open card without a ticket into one, then hide the spec columns? New tickets may start pipeline runs. If you're silent by 2026-12-08, I leave the spec columns up and call this card built."
   actor engineer
   when opens page:KitBoard
   then sees region:KitMain
@@ -1830,6 +1863,8 @@ behaviour BEH-ORCH-16 "A ticket is not a spec card: the first agent turns new in
   contract built: the jobs carry his names. The spec stage is design and the build stage is implement, in the pipeline, the task each agent is given, Runs, and their switches (KIT_PIPELINE_JOB_DESIGN, KIT_PIPELINE_JOB_IMPLEMENT, KIT_STAGE_MODEL_DESIGN, KIT_STAGE_MODEL_IMPLEMENT, KIT_STAGE_TURNS_DESIGN, KIT_STAGE_TURNS_IMPLEMENT). Runs from before the rename show under the new names
   contract built (last slice, first half): the board leads with the tickets of every project it shows, in their state columns, not only a project's own board. On the all-projects board each ticket names its project and takes its project's colour, and its card links and reply go to that project. A project's own board shows only its tickets, unnamed. The spec columns stay below them
   contract my assumption: the spec columns do not go yet. BEH-TICKET-9 writes a project's open cards as tickets only when it has no tickets, so kit, which already had pipeline tickets before that migration was built, most likely had none of its open cards written (read from the code; the ticket store is not readable to me). Hiding kit's spec columns now would take its Queue off every page. The second half is: write each open card that has no ticket as one, then draw no spec columns for a project whose open cards all have tickets
+  contract decided 2026-12-08 (kit#951, his question unanswered, so its default stands): the spec columns stay up and this card is built as it stands. The second half above, writing every open card without a ticket as one and then hiding the spec columns, is not built; it comes back as its own card if he asks for it
+  contract built (kit#986's slip, 2026-12-08): the build that delivered BEH-NAV-6, 7 and 8 named them in 14 test titles, linked none and left each pending, so the gate passed and the Queue offered all three again. The gate now fails a pending card that any test title names, unless the card says why it is still pending: a needs-context question, or a "contract left: <what is not built>" line. The implement task says the same: link each test under its card and delete the card's pending line, or write the left line for a card only partly built
 
 behaviour BEH-ORCH-17 "Runs shows what each stage is working on now, how long it has run, and when it is given up as hung"
   in FEAT-AGENT-PIPELINE
@@ -1873,7 +1908,7 @@ behaviour BEH-ORCH-18 "The merge job merges a private repo's built tickets as a 
   contract my assumption: slice 1 guards, from a blind review. A passed train is merged only if every rider is still a built ticket, because a train missing one was not the tested tree. A base that cannot be read keeps the train waiting, not rebuilt, so no test run is paid for twice. A train whose lead is no longer in its test run is dropped. While a train is out, every project on its repo holds its single merges. Known limits: the base is checked once before the riders are merged, not between them, and a rider that will not merge leaves the ones before it merged, a prefix of the train that was tested only as part of the whole
   contract my assumption: Runs → Now shows a train's test run as stage test with its work item "train: <slug>, <slug>, …", so he can see what is riding on it
   contract built, slice 2 (TestDirective, runner/entrypoint.sh): the "# kit:test <command>" line is read from the project's primary file, as kit:pipeline is. A test run of that project (single or train) carries the command, branch and commit in its claim, and the runner runs the command at that commit with no model call and no token or git credential. Exit 0 passes; any other exit is "verdict exit 1", the same red a fix run answers; a SIGKILL or SIGTERM (out of memory, eviction) or the time limit is not a verdict. A runner image older than this ignores the fields and runs the agent's test task, which is unchanged
-  contract my assumption: Kit's own corpus gets no kit:test line yet, because the runner image has no .NET SDK, so the command would have to install one in every test run. Adding the line (or the SDK to the image) is the next step, and the image is his (packaging, #83)
+  contract my assumption: Kit's suite is scripts/test-suite.sh, for a "# kit:test" line in kit.beh. A branch cut before the script existed borrows dev's copy. Its first two live runs (2026-12-02 13:37Z, 14:01Z) were red because two tests ran the kill binary, which the runner image lacks (no procps). The tests now call kill(2) directly, and a rehearsal with only the image's binaries on PATH is green. The runner keeps no log of a command's output, so a red here can only be explained by rehearsing it that way The script runs every step of ci.yml and, because the runner image has no .NET SDK, installs one into the run's scratch first: about 5 minutes and 0.9 GB of scratch per run (SDK 660 MB, NuGet 95 MB, npm 100 MB, measured 2026-12-02). The image has no ICU either, so there the script runs with globalisation invariant and leaves out, by name, the two ReportConformanceTests that are about ICU collation (2,484 of 2,486 backend tests still decide the verdict, and CI on the promotion to main runs all of them). The haiku agent it replaces judged two passing commits red on 2026-12-02 (9d213915, 7386d0a), and a fix that then changed nothing stopped the item. Putting ICU or the SDK in the image is his call (packaging, claude-code-bot#83)
   contract my assumption: slices 1 and 2 are the card, so it is no longer pending. Slice 3 (halving a failed train) waits until failures prove common, as above, and is not owed. Kit's pipeline had opened a ticket for this card (and for BEH-ORCH-15, built but left pending) because a pending card is unbuilt to the Queue (claude-code-bot#151)
 
 behaviour BEH-ORCH-19 "A run that failed, was lost or changed nothing is tried again before its ticket is blocked"
@@ -1888,13 +1923,16 @@ behaviour BEH-ORCH-19 "A run that failed, was lost or changed nothing is tried a
   contract measured 2026-11-20: a ticket was blocked by the first run of its stage that failed, was lost or left its bundle unchanged, and only a reply from him unblocked it. Several were blocked within four minutes of each other on 2026-11-16 and had stayed blocked since
   contract my assumption: a context, spec, build or review run that fails, is lost, reports no bundle or leaves the bundle unchanged is queued at the same stage again, up to 2 more times. After the third the ticket is blocked, and the block says where the last run stopped and how many ran: "the build run failed (claude exit 1), 3 runs in a row"
   contract my assumption: a lost test run says nothing about the tests, so its ticket goes back to built and the merge job tests it again, rather than being blocked as "tests failed". After 3 lost in a row it is blocked, "the test run was lost, 3 runs in a row". A train whose test run was lost is built again; its riders are not sent the single way
-  contract my assumption: when Kit starts, a ticket blocked by a context, spec or build run (it failed, changed nothing or reported no bundle) or by a test run (failed or lost) gets one more go, with a comment saying so. A ticket blocked for a person to decide stays blocked until he replies. A review run's block is not retried, as the ticket comes back at the state it reached and its review would not be what ran
+  contract my assumption: when Kit starts, a ticket blocked by a context, spec or build run (it failed, changed nothing or reported no bundle) or by a test run (failed or lost) gets one more go, with a comment saying so. A ticket blocked for a person to decide stays blocked until he replies
+  contract my assumption (claude-code-bot#151, 2026-12-01): a review RUN that failed, was lost or left the bundle unchanged is retried at a restart too (unchanged several times in a row is not, see 2026-12-08 below); a review's verdict is never worded that way. The ticket comes back at the state it reached, so its stage runs again and is reviewed again: one more run, where before it stayed blocked for good. Measured: four tickets blocked on 2026-11-25 13:31Z, when every run failed within seconds, had no way back
   contract known cost: a pull request whose tests really fail is tested once more at each restart, and each release is a restart. A built ticket has no other way out of a block, as a reply wakes only new, ready and planned tickets
   contract my assumption: when Kit starts, a run that has been going since more than a lease before the start is counted lost at once, instead of getting a fresh lease from each restart. Each release restarts Kit, so runs days old stayed "running since before Kit last started" on Runs → Now
   contract built (Pipeline.TryAgain, Pipeline.Retryable, RunnerPool.Forgotten): retries are counted in memory per ticket and reset when a run moves it on
   contract my assumption (claude-code-bot#151): a conflict block is a run's, not a decision, so it is retried at a restart like a failed test: "the conflict-resolution run failed", and a pull request not merged because it has a conflict, still conflicts after a resolve run, or conflicted again after 3. The ticket comes back built, and the merge job gives it a resolve run (BEH-ORCH-11). A red Actions check is still not retried. Kit#868, #878, #881, #889 and #895 were stopped for good before this, as a built ticket has no reply path
   contract measured 2026-12-01 (claude-code-bot#151): tab-row-scroll-lock's build was lost 10 times from 11-28 to 11-30, in threes. Each restart and each usage-limit reset re-armed its block, and each loss held the project's only live-run slot for a whole 150-minute lease, so every other kit run queued behind it, about 25 hours in all
   contract my assumption (claude-code-bot#151): a context, spec or build run lost 3 times in a row ("the build run failed (lost), 3 runs in a row") is not tried again at a restart or when the usage limit resets. Its runner died every time, so the ticket's own work is what kills it. It is still planned, so his reply wakes its triage, which is its way out. A test run lost 3 times is still retried, as it is capped at 30 minutes and a built ticket has no reply path
+  contract my assumption (claude-code-bot#151, 2026-12-02): a resolve run that left the branch as it was is counted across restarts in the stop itself ("…after an agent tried to resolve it, 2 times"), and the third is not tried again: it waits for him. Measured: kit#889 had 23 resolve runs from 11-26 to 12-02, about $1 each, one per restart or usage-limit reset, and its head never moved
+  contract my assumption (claude-code-bot#151, 2026-12-08): a context, spec, build, design, implement or review run that left the bundle unchanged several times in a row ("the design run left the bundle unchanged, 3 runs in a row") is not tried again at a restart, as a lost one is not: a run that changes nothing three times has nothing to do without an answer, and his reply is its way out. A single unchanged run is still retried. Measured: epic-work-left, its flag escalated to him, was re-armed by every restart from 12-07 21:08Z and ran design 9 times, unchanged
 
 behaviour BEH-ORCH-20 "A runner takes a test or merge run before any other"
   in FEAT-AGENT-PIPELINE
@@ -1945,7 +1983,7 @@ behaviour BEH-SETTINGS-7 "He can wake the agent from Settings at its next look"
 
 feature FEAT-KIT-DEBT "Kit's backend carries less code: interfaces only at its boundaries"
   in EPIC-KIT-USERS
-  stage logic
+  stage development
 
 behaviour BEH-DEBT-1 "Kit's backend has interfaces only at its boundaries, and its tests run through the host against a test database"
   in FEAT-KIT-DEBT
@@ -1953,7 +1991,7 @@ behaviour BEH-DEBT-1 "Kit's backend has interfaces only at its boundaries, and i
   review approved
   priority 4
   pending
-  paused until 2026-11-25
+  paused until 2026-12-24
   actor engineer
   when opens page:KitProjects
   then sees region:KitMain
@@ -1963,6 +2001,20 @@ behaviour BEH-DEBT-1 "Kit's backend has interfaces only at its boundaries, and i
   contract my assumption, the migration plan: three PRs, data-model interfaces first, then internal services, keeping the boundaries; tests that mocked a deleted interface move to the in-memory host
   contract his answer (kit#671, 2026-11-11 22:32Z): "Deleting all our interface create a backlog item and we can action this when we have addressed the cost issues". So the deletion is approved, and it waits on the cost work
   contract my assumption: it starts only once the cost work (FEAT-AGENT-PIPELINE) frees capacity, as he said; it is paused, and on 2026-11-25 I check whether the cost work has landed and either start it or pause it again
+  contract my assumption (2026-12-10, a check owed since 2026-11-25): the cost work has not landed in the sense he meant. Bot spend fell (about $192 a week, down from $484), but what a merged Kit ticket costs is still unmeasured (kit#751), so nothing shows capacity was freed. Paused again to 2026-12-24; it starts when kit#751 gives a cost per ticket, or that day I check again
+
+behaviour BEH-DEBT-2 "No hand-written backend file grows past 1,500 lines, and the ones already past it only shrink"
+  in FEAT-KIT-DEBT
+  source defined claude-code-bot#35
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitProjects
+  then sees region:KitMain
+  contract my assumption (Northstar Review 2026-12-10): Pipeline.cs went from 2,247 to 2,912 lines in 14 days and PipelineTests.cs from 4,978 to 5,994, while the split waited on the spec move. The size rule does not depend on where the spec lives, so it does not wait for it
+  contract my assumption: the backend test suite (SourceSizeTests) fails a non-generated .cs file over 1,500 lines, unless the file is on a list of files already over that size. Each listed file records its line count, and the test fails if the file grows past it. A test, not kit check, because kit check reads a project's spec and this is a rule about Kit's own code. So the rule lands today without a big refactor, and Kit's agents, who write these files most, meet it on their next run
+  contract my assumption: when a listed file shrinks, its recorded count goes down in the same PR, and a file under 1,500 lines comes off the list
+  contract my assumption: splitting Pipeline.cs is not a separate slice. The ratchet makes the split due the next time the file needs to grow: the run that needs room splits it by stage into partial-class files first, with no behaviour change. Kit's own run of this card (kit#1027, superseded) had already split it that way, a pure move, so that split was kept and Pipeline.cs left the list on 2026-12-10
 
 feature FEAT-USER-PROCESS "One shared dev process, with memory per user"
   in EPIC-KIT-USERS
@@ -2027,6 +2079,7 @@ behaviour BEH-USERS-9 "A user's work is done by an agent Kit runs, not by James'
   contract found 2026-11-06 (kit#714): his first live run failed after one second with no tokens, and neither Kit nor any page said why; he had to paste /api/runs
   contract my assumption: a Runs page, linked for the operator only, lists every run newest first with its project, model, status, time taken, tokens and cost, and a failed run's reason in plain words
   contract my assumption: a failed run's report may carry a reason, only as "<step> exit <code>" (setup, clone, checkout, process, claude, bundles, push, or run when the runner knows nothing more), so no text a run wrote is ever stored; anything else is refused 400. The runner side is a platform change and goes to him as its own pull request
+  contract left: a user's own project worked end to end by a run Kit starts for them. The tests that name this card (Runs.test.tsx, ProjectNav.test.tsx) cover only its Runs page, which the operator alone sees
 
 feature FEAT-USER-SECRETS "Production secrets per user"
   in EPIC-KIT-USERS
@@ -2263,7 +2316,7 @@ feature FEAT-ACTIVITY "Recent activity"
   stage ui
 
 behaviour BEH-ACTIVITY-1 "An activity page lists what changed recently, newest first"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-ACTIVITY
   in FEAT-NAV
   source defined kit.notes.md#2026-10-20-1221
@@ -2274,7 +2327,7 @@ behaviour BEH-ACTIVITY-1 "An activity page lists what changed recently, newest f
   then sees region:KitMain
   contract "a chronological feed which shows recent actions so i can easily [see] what has happened recently"
   contract my assumption: an action is a commit that touched a corpus or its notes, since every Kit edit, approval, note and build already lands as one, so nothing new is stored
-  contract my assumption: each entry shows when, which project, and the commit's own summary, and the page is reached from the navbar as Activity
+  contract my assumption: each entry shows when, which project, and the commit's own summary, and the page is reached from the menu as Activity
   contract my assumption: a pull request's merge reads as its title, and a branch sync (kit/hosted taking dev) reads as the pull requests it brought in, not as one "up to date with dev" line
   contract a project this server reads from GitHub without a local clone has no history here, and the page says so rather than showing it as quiet
 
@@ -2285,7 +2338,7 @@ feature FEAT-NOTIFICATIONS "Kit tells him what the agent is doing, and wakes it 
   stage ui
 
 behaviour BEH-NOTIFY-1 "A notifications page lists the agent's messages, newest first"
-  review requested conflict with BEH-NAV-4 (kit.beh): built as written, so the top bar holds only the epic board, the ticket board, Projects and Settings and this page keeps its URL with no link. Approve to keep this reading; deny to say the navbar keeps it, and I rebuild to that
+  review requested conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that
   in FEAT-NOTIFICATIONS
   in FEAT-NAV
   source defined kit.notes.md#2026-10-24-1400
@@ -2298,7 +2351,7 @@ behaviour BEH-NOTIFY-1 "A notifications page lists the agent's messages, newest 
   contract his call on claude-code-bot#118: Telegram goes, so this feed carries everything Telegram carried: wakes, sleeps, pull requests raised, blockers and session summaries
   contract my assumption: the agent appends each message as one line of notifications.jsonl on the agent/notifications branch of its own repo, claude-code-bot, which is private, so the feed is not published the way a branch of this public repo would be
   contract my assumption: Kit reads that file with its own GitHub App, so it needs no new secret, account or write route; the agent never writes to Kit
-  contract my assumption: each entry shows when, a kind (wake, sleep, pr, blocker, done or note) and the message, the newest 50, and the page is reached from the navbar as Notifications
+  contract my assumption: each entry shows when, a kind (wake, sleep, pr, blocker, done or note) and the message, the newest 50, and the page is reached from the menu as Notifications, listed for the operator only (BEH-NAV-5, kit.beh)
   contract a feed Kit cannot read is shown as unreadable with GitHub's reason, never as an empty feed
   contract my assumption: like his private projects (BEH-GATE-H1), the feed is served only to a signed-in session, because it comes from a private repo; another user's feed is empty (BEH-USERS-8)
   contract my assumption: KIT_AGENT_FEED names the file as owner/repo@branch:path, and Kit reads it again when the page asks and the last read is older than KIT_PROJECTS_POLL
@@ -2385,7 +2438,7 @@ behaviour BEH-NOTIFY-5 "The notifications page says when the agent next wakes"
 
 # His notes of 2026-10-25 12:32-12:34Z, left from his phone while using the board.
 # The iPhone push note is answered on BEH-NOTIFY-3; the other three are below.
-behaviour BEH-NAV-2 "On a phone the header is one tidy line, with the links in a row that scrolls"
+behaviour BEH-NAV-2 "On a phone the header is one tidy line, with the Inbox and the menu button on it"
   in FEAT-NAV
   source defined kit.notes.md#2026-10-25-1232
   priority 2
@@ -2394,10 +2447,10 @@ behaviour BEH-NAV-2 "On a phone the header is one tidy line, with the links in a
   then sees region:KitNav
   contract "can you take a look at the kit header on mobile it is really cluttered"
   contract my assumption: on a narrow screen the brand and the account sit on one line, the links sit on a single line under them that scrolls sideways rather than wrapping to three, and the "writes the corpus file" tagline is hidden
-  contract my assumption: the wide-screen header is unchanged, and every link stays one tap away on a phone; nothing moves into a menu
+  contract my assumption: the wide-screen header is unchanged; on a phone the Inbox and the menu button sit on the header line, and the menu holds the other links one tap away (kit.notes.md#2026-11-28-0938Z), so no link is lost off-screen
   contract built 2026-10-25: on a 390px phone the header went from 119px to 93px tall
 
-behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views sit under that project, and only the two boards, Projects and Settings are global"
+behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views sit under that project, and the top bar holds only the Inbox and a menu of the global pages"
   in FEAT-NAV
   layer ux
   source defined kit.notes.md#2026-11-15-1247
@@ -2408,7 +2461,7 @@ behaviour BEH-NAV-3 "Projects are separate, like GitHub repos: a project's views
   then sees region:KitNav
   contract his note (kit.notes.md#2026-11-15-1247): "Kit projects are separated just like GitHub repos. You have to navigate to the project to see the views for a r project. There is also a global board and a global settings."
   contract his note (kit.notes.md#2026-11-15-1300): splitting out the projects is his top priority, together with BEH-USERS-12
-  contract my assumption: the global header keeps the epic board, the ticket board, Projects and Settings (BEH-NAV-4, kit.beh). Opening a project shows that project's own row of views (its spec, notes, chat, runs, health and its own settings), and every link in that row stays inside the project
+  contract my assumption: the global top bar holds only the Inbox and a menu button, and the menu lists the epic board, the ticket board, Projects, Settings and the rest (BEH-NAV-4, kit.beh). Opening a project shows that project's own row of views (its spec, notes, chat, runs, health and its own settings), and every link in that row stays inside the project
   contract my assumption: the global board still shows every project's cards, each labelled with its project, and a project's own board view is the same board filtered to it
   contract built (by BEH-NAV-4 in kit.beh and BEH-SPACE-5/6, no new code): the top bar holds Epics, Tickets, Projects and Settings only; every page under a project carries its "This project" tab row, and each tab stays inside the project; the all-projects board lists every project's cards, each naming its project, and ?project=<app> is that board filtered to one project and named for it. This card is mapped to the tests that already pin those, in kit-ui.tests.json. Whether to merge this card into BEH-NAV-4 is his call (BEH-NAV-4's reconcile line), so it is kept
 
@@ -2964,6 +3017,7 @@ behaviour BEH-NARR-1 "Each project says what it is working towards, taken from i
   contract my assumption: the top of a project's page names its current goal (its highest-priority open epic) and how far along it is, and the agent picks work that moves that goal before anything else
   contract built 2026-10-31: the project page leads with "Working towards" and its goal epic, linked, with how many of its behaviours are built; an epic is open while any behaviour under it is pending, and the goal is the first open epic in the corpus (epics carry no priority yet), never one its title parks "out of scope"
   contract my assumption: the agent ranking its own work by that goal is not built here; its Queue order still comes from card priorities
+  contract my assumption (kit.notes.md#2026-11-24-2246Z): on the projects page the opening page shows, "Working towards: {epic}" is the first thing shown for each project, before its other content; the epic is the same goal epic as above
 
 behaviour BEH-NARR-2 "A project with no goal gets asked what it is working towards, or whether it is being maintained"
   in FEAT-NARRATIVE
@@ -3466,6 +3520,121 @@ behaviour BEH-CONFLICT-4 "The spec is indexed, so a behaviour like a new one is 
   contract "With smaller scale this is easier right the agent can identify compared to the top level readme or soemthing or a kit overview or something. But with scale this is harder, have to think of some way to index the spec well so that we can identify similar features quickly. Or maybe verb matching or semantic meaning checks. Maybe some vectorisation of the spec happens for each dev snapshot and it is stored in the repo so the agent can easily identify similar behaviour. Idk needs more design but you see the direction I am heading with this"
   contract my assumption: this needs design before it is built; verb matching on the existing parse comes before any vector index, since it costs nothing to run
 
+# His kit#1003 (2026-12-07 16:20Z): Chat v2. Kit leads the conversation from an agenda it keeps,
+# like a product-aware teammate, and discussion turns into background work. v1 stays as it is,
+# and v2 sits beside it. Every behaviour below is my unreviewed proposal; none is built yet.
+
+feature FEAT-CHAT-V2 "Chat v2: Kit opens the conversation from its own agenda and turns discussion into background work"
+  in EPIC-KIT-USERS
+  stage development
+
+behaviour BEH-CHATV2-1 "Chat v2 is a page of its own beside the Chat, with its own switch, and the Chat is unchanged"
+  in FEAT-CHAT-V2
+  layer ux
+  source defined kit#1003
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Can you engineer this? Get us to a v2.0.0? Let's keep v1 about for now and have v2 enabled alongside it."
+  contract my assumption: v2 is a second page in the navigation behind its own feature switch (BEH-FLAGS-2), on the same spec agent, key and daily allowance as the Chat; nothing on the Chat page changes
+  contract my assumption: "v2.0.0" names the chat's version, not Kit's; Kit's own major version is a release call and stays his
+  contract built: Chat v2 is at /chat2, "Chat v2" in the menu, behind FEAT-CHAT-V2 (off for testers by default). It is the Chat page with a different opening, so every Chat behaviour holds on it; moving between the two starts each afresh
+
+behaviour BEH-CHATV2-2 "Kit keeps an agenda for each project: what it has worked on since he last talked, its questions, and what it suggests next"
+  in FEAT-CHAT-V2
+  layer technical
+  source defined kit#1003
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "What if we take a different approach and kit has some automated pipeline where it maintains an agenda for upcoming discussions."
+  contract "And it has knowledge filed on pending, open and maybe even closed items which can be brought into contact so that discussion can be detailed and fruitful."
+  contract my assumption: the agenda is built from what Kit already records: runs finished or stopped since his last chat in that project, items waiting on him, notes still being worked, and background work that has come back (BEH-CHATV2-4). Building it calls no model, so keeping it costs nothing
+  contract my assumption: each agenda entry carries an id and one line; the detail is read on demand (BEH-CHAT-8), so the agenda stays small however much Kit did
+  contract built (slice 1): the agenda is built in the page when he opens Chat v2. It lists each work item Kit ran a stage for in the project since he last opened v2 there, with its newest stage and outcome, and then the items waiting on him in the Inbox's order. At most 5 of each are listed and the rest are counted. Notes in progress and returned background work come with BEH-CHATV2-4
+  contract my assumption: "since he last talked" is kept per project in his browser and counts once Kit's opening line is shown, which needs no server; a session that may not read runs gets an agenda of waiting items alone
+
+behaviour BEH-CHATV2-3 "The chat speaks first: what Kit has been working on, what it wants to ask, and what it suggests next, or whatever he has in mind"
+  in FEAT-CHAT-V2
+  layer ux
+  source defined kit#1003
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Then when we open the chat instead of the user initiating the chat begins with something like. “I have been working on xyz, I had some questions on an and was thinking we can then move on to discuss b otherwise we can get on with whatever topic you had in mind.”"
+  contract "But yh starting to act like a real team member rather than just an assistant. Almost like a technical product manager. Or even a product aware engineer."
+  contract "I don't see a first message from kit I feel like this should be preloaded instead of a ticket. Maybe we can still link tickets" (kit#1003, 2026-12-08)
+  contract my assumption: "preloaded" means Kit writes the opening itself from the agenda, with no model call, so it is on the page as soon as the chat opens and has nothing to fail on (his screenshot showed the old model-written opening failing to reach the server, leaving only the ticket). The agent first hears of it with his first message
+  contract "Not sure about “I have 43 questions for you” haha. Quite a lot to confront the user with. They don't really need to know the size of the agenda." (kit#1003, 2026-12-08 19:35Z)
+  contract "Also the current format confronts a lot of text, maybe the links and the quoted names aren't important. Maybe just the direct question." (kit#1003, 2026-12-08 19:35Z)
+  contract "Also I liked it before where the proposed answers were given as options." (kit#1003, 2026-12-08 19:35Z)
+  contract "Maybe two different modes where we can run through quick easy to address items or have more of a discussion then for both of these there can be an option I have time to discuss some more detailed points or I have less time let's run through some stuff quickly. Or still the suggestion to talk about whatever the user wants to get in with" (kit#1003, 2026-12-08 19:35Z)
+  contract my assumption: his two modes and his "time" option are one choice, offered on the opening line: "Run through quick ones" (less time: Kit asks each item that needs no context from him in its own words, with Approve, Skip for now and Talk it through to tap, no model call), "Talk some through" (more time: each item, those needing context first, is put to the agent, which asks it in a line or two and offers its suggested answers as options, one reply per item), and "Something else" (what is on his mind; no item in hand). The same two modes stay at the foot of the chat until he picks one
+  contract my assumption: "just the direct question" means a quick item's line is only what it asks (a review's note, or "Keep this: “<title>”?" for a proposal), with no id, link or quoted title; the bar under the chat still names the item's id
+  contract my assumption: the opening names no count at all: the items Kit worked on are named (three at most, then "and more"), and the agent alone is told the agenda in full
+  contract built: on open, Kit's first line is short: what it worked on ("Since we last talked I've been working on a, b and more."), "Some background work came back too." when it did, then "Shall we run through a few quick ones, talk some through, or is there something you want to get into?" with those three as choices, or "Nothing is waiting on you. What's on your mind?" No item is in hand until he picks a mode. In a quick run-through each item comes in Kit's line with its choices, and when only items needing context are left Kit says "That's the quick ones done. The rest need a word from you." and offers to talk them through. Talking an item through sends the agent a turn of Kit's (not shown as his words) asking it to put the question and offer_options. The card shows only on Show again. His first message carries the opening line and the agenda to the agent. With nothing on the agenda Kit says "Nothing new on <project> since we last talked…"
+  contract "After 1 item kit is just showing me rather than guiding me again the chatv2 experience should be largely chart driven unless the user decides to start driving" (kit#1003, 2026-12-08 13:40Z)
+  contract my assumption: "chart driven" means chat driven: every item after the first is brought up by Kit in a chat line written from the item, with no model call, the same way as the opening, and the card is kept only for Show again. The Approve and Skip bar stays, which is how he takes over
+  contract my assumption: it takes the agenda one entry at a time, and he can jump to any other topic at any point; the agenda entry in hand is marked done only by what he decides, never by the agent moving on
+
+behaviour BEH-CHATV2-4 "A topic with nothing prepared is explored in the chat, and Kit says when it starts research or design on it in the background"
+  in FEAT-CHAT-V2
+  layer ux
+  source defined kit#1003
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "When there is a topic which there is not prepared material it can be discussed in an explorational manner and research and design can begin in the background. The chat can be transparent about this process. Thinking we can begin asynchronous work and don't have to block discussion."
+  contract my assumption: background work is a note Kit's pipeline already takes up, tagged as research or design (BEH-NOTE-15); the chat shows Kit's line saying what was started, with an Undo, and the result comes back as an agenda entry
+  contract my assumption: research runs only within the spend cap Kit already has; a topic that would need more says so instead of starting
+  contract my assumption: as built, the background ask is ask_coding_agent's question note (BEH-SPECAGENT-3), shown with an Undo; the agenda lists each note answered since he last opened v2, by its time, so show_note can read it
+
+behaviour BEH-CHATV2-5 "What a discussion decides goes back into the spec by itself, as notes he can see and undo"
+  in FEAT-CHAT-V2
+  layer ux
+  source defined kit#1003
+  review unreviewed
+  priority 2
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Not trying to navigate the codebase whilst discussion happens with the chat but can talk about design, concepts, user experience etc in realtime and have these discussions get folded back into doscumentatuon/ spec and turn into background work"
+  contract my assumption: when a topic closes, the agent saves what was agreed as a note on the project (save_note, BEH-CHAT-6) without being asked, and Kit's line shows it with an Undo; v1's "Ask Kit to note this chat" button is not needed on v2
+
+behaviour BEH-CHATV2-6 "A long discussion never outgrows the model: older turns are folded into a summary, and detail is read only when needed"
+  in FEAT-CHAT-V2
+  layer technical
+  source defined kit#1003
+  review unreviewed
+  priority 3
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Any challenges foresee? Any difficulties with context length?"
+  contract my assumption: each turn sends the agenda, a running summary of closed topics and only the turns of the topic in hand; what was agreed is already in notes (BEH-CHATV2-5), so the summary can stay short
+  contract my assumption: as built, with no extra model call: until the 40-turn window fills nothing changes; past it, the turns that do not fit become one turn holding the opening agenda and every note saved or question started in the chat (newest kept when cut), and the agent reads detail with show_note or read_spec
+
+behaviour BEH-CHATV2-7 "The discussion can later be a quick voice call, not only a chat"
+  in FEAT-CHAT-V2
+  layer ux
+  source defined kit#1003
+  review unreviewed
+  priority 5
+  pending
+  needs-context "Voice is a new paid dependency (speech in and out), so it waits on your call on spend."
+  actor engineer
+  when opens page:KitChat
+  then sees region:KitMain
+  contract "Thinking in the future these could even become quick call discussions not just chat"
+
 # His 2026-11-02 18:54Z to 20:27Z notes, filed as backlog. Every behaviour below is an
 # unreviewed suggestion in Proposed; none is built, and none is a priority over getting
 # ready for users.
@@ -3681,7 +3850,7 @@ behaviour BEH-SPLASH-1 "Production Kit has a splash page with a register-interes
 
 feature FEAT-PROJECT-CONFIG "A project's integrations and secrets are configured in Kit"
   in EPIC-KIT-USERS
-  stage problem
+  stage development
 
 behaviour BEH-PROJCONF-1 "Each project has an integrations page where its user configures secrets and integrations such as a database or API keys"
   in FEAT-PROJECT-CONFIG
@@ -3689,7 +3858,6 @@ behaviour BEH-PROJCONF-1 "Each project has an integrations page where its user c
   source defined kit.notes.md#2026-11-02-2022
   review approved
   priority 4
-  pending
   needs-context "It builds on a user's stored secrets (BEH-USERS-5), which wait on your vault choice."
   actor engineer
   when opens page:KitProject
@@ -3794,6 +3962,7 @@ behaviour BEH-SPACE-3 "Each project has its own board, and a button takes the us
   contract built: a project's page links to "Its board" (/board?project=x); a board filtered to one project is headed "Board · x" and has "See every project", which clears the filter
 
 behaviour BEH-SPACE-5 "Each project has its own inbox, runs and settings, and only the entry page, global notifications and global settings are kept above projects"
+  review requested conflict with BEH-NAV-4 (kit.beh): this card keeps the Inbox out of the global navigation, and BEH-NAV-4 (2026-12-01 23:04Z note) puts the Inbox in the top bar. Built as BEH-NAV-4: the top bar holds the Inbox and a menu, and the all-projects Inbox stays at its URL too. Approve to keep this reading; deny to say the Inbox leaves the top bar, and I rebuild to that
   in FEAT-PROJECT-SPACES
   layer ux
   source defined kit.notes.md#2026-11-23-2257

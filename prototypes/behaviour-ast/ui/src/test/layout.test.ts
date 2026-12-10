@@ -18,15 +18,29 @@ function rule(source: string, selector: string, from = 0): string {
 }
 
 describe('layout', () => {
-  it('puts the links on their own scrolling line on a phone, and hides the tagline (BEH-NAV-2)', () => {
+  it('keeps the Inbox and the menu button on the header line on a phone, and hides the tagline (BEH-NAV-2)', () => {
     const phone = css.indexOf('@media (max-width: 40rem)')
     expect(phone).toBeGreaterThanOrEqual(0)
-    expect(rule(css, '.app > header', phone)).toMatch(/flex-wrap:\s*wrap/)
     expect(rule(css, '.app > header > .muted', phone)).toMatch(/display:\s*none/)
     const nav = rule(css, '.app > header > .nav', phone)
-    expect(nav).toMatch(/flex:\s*1 0 100%/)
-    expect(nav).toMatch(/flex-wrap:\s*nowrap/)
-    expect(nav).toMatch(/overflow-x:\s*auto/)
+    expect(nav).toMatch(/flex:\s*0 0 auto/)
+    expect(nav).toMatch(/margin-left:\s*auto/)
+    expect(nav).not.toMatch(/flex:\s*1 0 100%/)
+  })
+
+  it('at 390px the header holds the title, the Inbox and the menu button on one line (BEH-NAV-4)', () => {
+    const phone = css.indexOf('@media (max-width: 40rem)')
+    expect(phone).toBeGreaterThanOrEqual(0)
+    expect(rule(css, '.app > header', phone)).toMatch(/flex-wrap:\s*nowrap/)
+    expect(rule(css, '.app > header > .nav', phone)).toMatch(/flex-wrap:\s*nowrap/)
+  })
+
+  it('opens the menu as a dropdown from its button on a wide screen, and as a full panel on a phone at 390px (BEH-NAV-4)', () => {
+    expect(rule(css, '.top-menu')).toMatch(/position:\s*absolute/)
+    const phone = css.indexOf('@media (max-width: 40rem)', css.indexOf('.top-menu {'))
+    expect(phone).toBeGreaterThanOrEqual(0)
+    expect(rule(css, '.top-menu', phone)).toMatch(/position:\s*fixed/)
+    expect(rule(css, '.top-menu', phone)).toMatch(/inset:\s*0/)
   })
 
   it('scrolls the project tab row sideways only, with no transform that could move it (BEH-NAV-4)', () => {
@@ -46,5 +60,20 @@ describe('layout', () => {
     const wide = css.indexOf('@media (min-width: 60rem)', css.indexOf('.board {'))
     expect(rule(css, '.board', wide)).toMatch(/grid-auto-columns:\s*minmax\(15rem,\s*1fr\)/)
     expect(rule(css, '.board')).toMatch(/overflow-x:\s*auto/)
+  })
+})
+
+describe('the project header line (BEH-NAV-6)', () => {
+  it('holds the project name and its tab row on one line, the name first and not wrapping (BEH-NAV-6)', () => {
+    const head = rule(css, '.project-head')
+    expect(head).toMatch(/display:\s*flex/)
+    expect(head).toMatch(/align-items:\s*center/)
+    expect(head).toMatch(/flex-wrap:\s*nowrap/)
+    expect(rule(css, '.project-head > .project-name')).toMatch(/flex:\s*none/)
+    expect(rule(css, '.project-head > .project-nav')).toMatch(/flex:\s*1 1 auto/)
+  })
+
+  it('opens the phone menu over the page, not inside the header line (BEH-NAV-6)', () => {
+    expect(rule(css, '.project-menu > .project-nav')).toMatch(/position:\s*absolute/)
   })
 })
