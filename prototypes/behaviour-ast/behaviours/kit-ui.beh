@@ -3440,6 +3440,7 @@ behaviour BEH-CHAT-18 "Kit keeps a rough sense of how technical each user is, an
   then sees region:KitMain
   contract "Kit keeps a rough profile of each user's technical level, tracking signs such as whether they hand-edit the repo and how technical their prompts are. The profile is meant to set the tone of Kit's replies."
   contract my assumption: the profile only changes how replies are worded (jargon, how much is explained), never what Kit will do for the user or what it shows them
+  contract my assumption (default on ticket beh-chat-18, no reply from him): built invisible and wording-only, as the bundle plans. The needs-context question stays open on the card, and the visibility test is revisited once he answers
 
 behaviour BEH-CHAT-19 "The chat shows the state of the item it is showing him"
   in FEAT-CHAT
