@@ -1,12 +1,12 @@
 # Parallel stages, and a per-user cap on concurrent runs
 Work-item: parallel-stages-run-cap
-Flag: the cap is read as per user across all that user's projects, though the note says "global"; KIT_MAX_CONCURRENT_RUNS is my name for the setting; and the parallel rule is read as one live run per stage kind per project (level: high)
+Flag: the cap is per user across all projects of that user, though the note says "global"; KIT_MAX_CONCURRENT_RUNS is my name for the setting; the parallel rule is one live run per stage kind per project; the note cites BEH-SCHED-1 but the kit-ui card of that id is the project schedule list, so the stage-schedule card in kit.beh (not editable here) is the one the note means (level: high)
 Cards:
 - BEH-SCHED-1
 - BEH-ORCH-3
 - BEH-ORCH-14
 Notes:
-- prototypes/behaviour-ast/behaviours/kit-ui.notes.md#2026-12-10 19:00Z
+- prototypes/behaviour-ast/behaviours/kit-ui.notes.md#2026-12-10 19:01Z
 Files:
 - prototypes/behaviour-ast/behaviours/kit-ui.beh
 - backend: the pipeline and runner queue (grep for Pipeline, RunnerPool, KIT_PIPELINE)
