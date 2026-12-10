@@ -242,3 +242,9 @@ Thread limit and parallel stages (from Chat v2 on kit, 2026-12-10). Changes BEH-
 - Stages run in parallel. Building can run while triage is taking place on the same project; a triage does not wait for a build.
 - Add a global cap on concurrent runs per user, starting at about three, set as a setting the operator can change.
 - Owner sees nothing new on the page beyond the setting; runs simply start beside each other up to the cap.
+
+## 2026-12-10 19:01Z
+
+<!-- from: chat -->
+
+Scheduling of pipeline stages (BEH-SCHED-1, BEH-ORCH-3, BEH-ORCH-14): he does not want a project's stages held to one live run at a time. Building can run while triage runs on the same project, so stages run in parallel. To keep load in check, there is a global cap on concurrent runs per user, set at three to start, and the cap is a setting he can change later.
