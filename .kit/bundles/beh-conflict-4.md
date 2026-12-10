@@ -2,6 +2,7 @@
 Work-item: beh-conflict-4
 Flag: no card is added or changed; the blocked default parks BEH-CONFLICT-4 out of Cards, as the spec-conflict-handling bundle left it (level: low)
 Cards:
+- BEH-CONFLICT-4
 Notes:
 - kit.notes.md#2026-11-02-1747
 Files:
