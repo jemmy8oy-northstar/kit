@@ -1,6 +1,7 @@
 # The pipeline is switched on and off per project, and starts off for every project except kit
 Work-item: beh-orch-15
 Flag: the 400 refusal is already named by BEH_ORCH_15_the_body_must_say_true_or_false (kit-ui.tests.json), so only the 403 has no named test; the per-project PipelineTests exist but are not mapped (level: low)
+Review: agreed — the bundle is consistent: the 400 is named, the 403 has no named test yet and the PipelineTests are unmapped, so a later triage may add or map them; nothing needs a person's decision.
 Cards:
 - BEH-ORCH-15
 Notes:
