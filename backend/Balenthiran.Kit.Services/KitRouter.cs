@@ -84,7 +84,8 @@ public sealed partial class KitRouter(
     RunnerPool? runnerPool = null,
     Pipeline? pipeline = null,
     string? botReadToken = null,
-    IRepoCollaborators? collaborators = null) : IKitRouter
+    IRepoCollaborators? collaborators = null,
+    ISecretStore? secrets = null) : IKitRouter
 {
     private const string Cookie = "kit_session";
 
@@ -110,6 +111,8 @@ public sealed partial class KitRouter(
     private readonly INotificationReader notifications = notifications ?? new NotificationReader(null, null);
 
     private readonly IUserMemoryStore userMemory = userMemory ?? new MemoryUserMemoryStore();
+
+    private readonly ISecretStore secrets = secrets ?? new UnconfiguredSecretStore();
 
     private readonly IAgentRunStore agentRuns = runStore ?? new MemoryAgentRunStore();
 
@@ -343,6 +346,13 @@ public sealed partial class KitRouter(
             }
         }
 
+        // BEH-PROJCONF-1: a project's secrets and integrations, with no value in them; gated as the project is.
+        var integrations = IntegrationsRoute.Match(pathname);
+        if (integrations.Success)
+        {
+            return IntegrationsRead(integrations.Groups[1].Value);
+        }
+
         // kit#118: the open notes, apart from the project view so its shape (and its goldens) stay put.
         var notes = NotesRoute.Match(pathname);
         if (notes.Success)
@@ -426,7 +436,7 @@ public sealed partial class KitRouter(
 
     /// <summary>A per-project GET, whatever app it names, even one that does not decode.</summary>
     private static bool IsProjectRead(string pathname) =>
-        new[] { OneProject, NotesRoute, PendingRoute, ScheduleRoute, HistoryRoute }.Any(route => route.IsMatch(pathname));
+        new[] { OneProject, NotesRoute, PendingRoute, ScheduleRoute, HistoryRoute, IntegrationsRoute }.Any(route => route.IsMatch(pathname));
 
     /// <summary>
     /// The edits branch's commits for <paramref name="app"/> only, newest first, with the pull
@@ -592,11 +602,12 @@ public sealed partial class KitRouter(
         var gm = GoalRoute.Match(pathname);
         var tm = TriageRoute.Match(pathname);
         var cm = ChatRoute.Match(pathname);
+        var sec = SecretsRoute.Match(pathname);
         var km = ConflictsRoute.Match(pathname);
         var xm = DepthRoute.Match(pathname);
         var wm = PipelineRoute.Match(pathname);
         var rm = ReviewRoute.Match(pathname);
-        var m = rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : Behaviours.Match(pathname);
+        var m = rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : sec.Success ? sec : Behaviours.Match(pathname);
         if (!m.Success)
         {
             return Json(404, new ApiError { Error = "no-such-route", Reason = $"nothing accepts a POST at {pathname}" });
@@ -621,6 +632,12 @@ public sealed partial class KitRouter(
         }
 
         var b = body.Value;
+
+        // BEH-PROJCONF-1: a secret goes to the vault seam, not the corpus, so it takes no edit lock and writes no commit.
+        if (sec.Success)
+        {
+            return SecretWrite(app, b);
+        }
 
         // BEH-SPECAGENT-4: a chat turn writes nothing, so it does not hold the edit lock while the model thinks.
         if (tm.Success)

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
+import { openMenu } from '../test/menu'
 import Settings from '../pages/Settings'
 import SignIn from './SignIn'
 import { FlagsProvider } from './FeatureGate'
@@ -145,9 +146,3 @@ describe('A switched-off feature is gone for that group (BEH-FLAGS-2)', () => {
     expect(await within(await openMenu()).findByRole('link', { name: 'All Tickets' })).toBeInTheDocument()
   })
 })
-
-/** BEH-NAV-4: opens the top bar's menu and returns its list of pages. */
-async function openMenu(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }))
-  return screen.getByRole('list', { name: 'Global pages' })
-}
