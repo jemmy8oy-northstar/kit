@@ -1432,7 +1432,9 @@ describe('BEH-CHATV2-3: Chat v2 asks in short, keeps leading, and asks one decis
     mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: '', remaining: 8, action: { kind: 'note', text: 'Stages run in parallel.' } } }))
     runsNow = []
     refuse = /\/notes$/
-    notesNow = [{ at: '2026-12-10 19:00Z', kind: 'note', behaviour: null, resolves: null, text: 'Stages run in parallel.' }]
+    // Stamped as the server stamps a note: to the minute, with a space.
+    const minute = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + 'Z'
+    notesNow = [{ at: minute(Date.now()), kind: 'note', behaviour: null, resolves: null, text: 'Stages run in parallel.' }]
     await open(true)
     await kitLine(OPENS)
     fireEvent.change(box(), { target: { value: 'save that' } })
@@ -1443,6 +1445,48 @@ describe('BEH-CHATV2-3: Chat v2 asks in short, keeps leading, and asks one decis
     fireEvent.change(box(), { target: { value: 'save it again' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     await kitLine(/^That did not go through, so nothing was done/)
+  })
+
+  // Blind review of kit#1041: the same words saved earlier stood in for a write that never landed.
+  it('a note with the same words saved before this write does not count as this write landing', async () => {
+    mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: '', remaining: 8, action: { kind: 'note', text: 'Stages run in parallel.' } } }))
+    runsNow = []
+    refuse = /\/notes$/
+    notesNow = [{ at: '2026-12-10 19:00Z', kind: 'note', behaviour: null, resolves: null, text: 'Stages run in parallel.' }]
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.change(box(), { target: { value: 'save that' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await kitLine(/^That did not go through, so nothing was done/)
+  })
+
+  // Blind review of kit#1041: Skip tapped while Keep it was still writing answered the item twice.
+  it('another choice tapped while Keep it is still writing does nothing', async () => {
+    mockApi(undefined, undefined, project())
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    const ask = await kitLine(/Keep it that way\?/)
+    const buttons = within(ask.closest('li')!)
+    fireEvent.click(buttons.getByRole('button', { name: 'Keep it' }))
+    fireEvent.click(buttons.getByRole('button', { name: 'Skip for now' }))
+    await kitLine(/^Approved “title of A-1”\.$/)
+    expect(screen.queryByText(/^Skipped for now:/)).toBeNull()
+  })
+
+  // Blind review of kit#1041: after "Change it", his answer used the word "quick" and was taken as picking a mode.
+  it('after "Change it" his answer goes to the agent even when it uses a mode word', async () => {
+    mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: '', remaining: 8, action: { kind: 'deny', text: 'Keep the quick add button.' } } }), project())
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    await kitLine(/Keep it that way\?/)
+    fireEvent.click(choice('Change it'))
+    await kitLine(/^Say which pages the top bar keeps\.$/)
+    fireEvent.change(box(), { target: { value: 'quick ones' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await kitLine(/^Denied, with your correction/)
+    expect(chats()[0][1].messages!.at(-1)!.text).toMatch(/\[He chose to change A-1: .*\] quick ones$/)
   })
 
   // 19:01Z: "also it stopped driving".

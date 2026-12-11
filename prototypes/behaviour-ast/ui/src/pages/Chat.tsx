@@ -300,7 +300,8 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
 
   /** Skips an item for now, with the cards asking the same, so the next question is a new one. */
   function skip(card: InboxCard) {
-    if (handledNow.current.has(keyOf(card))) return
+    // While Keep it is still writing, another choice would answer the same item twice (blind review of kit#1041).
+    if (handledNow.current.has(keyOf(card)) || approving.current.has(keyOf(card))) return
     const others = markSame(card)
     done(card, 'skipped', async () => {
       for (const c of others) mark(c, false)
@@ -312,7 +313,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
    * next message goes to the agent with the item in hand, told to deny it with his words.
    */
   function change(card: InboxCard, what: string | null) {
-    if (handledNow.current.has(keyOf(card))) return
+    if (handledNow.current.has(keyOf(card)) || approving.current.has(keyOf(card))) return
     const ask = what ? `${what.charAt(0).toUpperCase()}${what.slice(1)}.` : 'What should it be instead?'
     setLines((ls) => [
       ...ls,
@@ -326,6 +327,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
    * fails is not retried by itself, which could spend his allowance in a loop; Kit offers to try again.
    */
   async function talkThrough(card: InboxCard) {
+    if (approving.current.has(keyOf(card))) return
     talked.current.add(keyOf(card))
     const ok = await send(
       `${inViewTell(card)} [He wants to talk this item through. In a sentence or two, ask him what it needs him to decide, without its id or title, and offer the answers you would suggest with offer_options.]`,
@@ -449,9 +451,10 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     if (action.kind === 'note') {
       // On the project the turn was about, not tied to the item, so it works with none in hand (his 19:04Z note).
       const text = action.text
+      const since = Date.now()
       try {
         await leaveNote(about, text, undefined, 'chat').catch(async (e) => {
-          if (!(await landed(about, text))) throw e
+          if (!(await landed(about, text, since))) throw e
         })
         const shown = text.length > 200 ? `${text.slice(0, 200)}…` : text
         setLines((ls) => [
@@ -467,9 +470,10 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       // BEH-SPECAGENT-3: on the project's notes, marked for the coding agent, which answers it on the card
       // the question is about when it next works. Undone the way a note is.
       const text = `Question for the coding agent: ${action.text}`
+      const since = Date.now()
       try {
         await leaveNote(about, text, undefined, 'chat').catch(async (e) => {
-          if (!(await landed(about, text))) throw e
+          if (!(await landed(about, text, since))) throw e
         })
         setLines((ls) => [
           ...ls,
@@ -589,7 +593,10 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       return true
     }
     // His kit#1003 19:00Z screenshot: typing how to go through the items picks it, as the button does.
-    const typedMode = v2 && !hidden && said === undefined ? modeSaid(text) : null
+    // After "Change it" his next message is his answer, whatever words it uses.
+    const last = lines.at(-1)
+    const changing = last !== undefined && 'tell' in last && last.tell.startsWith('[He chose to change')
+    const typedMode = v2 && !hidden && said === undefined && !changing ? modeSaid(text) : null
     if (typedMode && waiting.some((c) => projectOfApp(c.app) === project)) {
       setDraft('')
       if (typedMode === mode) {
@@ -905,17 +912,22 @@ async function dismissAnswer(app: string, id: string | null, text: string): Prom
   return dismissNote(app, index, notes[index].at)
 }
 
+/** How long before the write a found note may be stamped: its time is cut to the minute, and the clocks may differ. */
+const LANDED_SKEW_MS = 120_000
+
 /**
  * His kit#1003 19:01Z screenshot: saving a note said "Could not reach Kit", yet the note was saved, and his "Try
  * again" saved it a second time (kit-ui.notes.md, 2026-12-10 19:00Z and 19:01Z). A write whose answer was lost
  * may still have landed, so before it is called failed, the project's notes are read for a note with no item
  * and exactly those words. A note the read cannot find, or a read that fails, leaves the failure standing.
  */
-async function landed(app: string, text: string): Promise<boolean> {
+async function landed(app: string, text: string, since: number): Promise<boolean> {
   try {
     const { notes } = await fetchNotes(app)
     const flat = (s: string) => s.replace(/\s+/g, ' ').trim()
-    return notes.some((n) => !n.behaviour && flat(n.text) === flat(text))
+    // Only a note saved by this write counts: the same words saved earlier must not stand in for it (blind review of
+    // kit#1041). A note's time is to the minute ("2026-12-10 19:00Z"), which Safari will not parse with the space.
+    return notes.some((n) => !n.behaviour && flat(n.text) === flat(text) && Date.parse(n.at.replace(' ', 'T')) >= since - LANDED_SKEW_MS)
   } catch {
     return false
   }
