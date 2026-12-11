@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@jemmy8oy-northstar/design-system'
 import { chatTurn, dismissNote, fetchNotes, fetchRuns, fetchTriage, leaveNote, setReview } from '../api/client'
-import { agendaOf, agendaText, isEmpty, markAgendaSeen, openingLine, openingTell, quickLine, readAgendaSeen } from '../agenda'
+import { agendaOf, agendaText, isEmpty, markAgendaSeen, modeSaid, openingLine, openingTell, quickAsk, quickLine, readAgendaSeen, sameAsks, type QuickAsk } from '../agenda'
 import type { ReviewState, TriageAction, TriageStatus } from '../api/types'
 import { MAX_TEXT, named, splitIds, toMessages, untold, type Choice, type Line } from '../chat'
 import { useResource } from '../hooks/useResource'
@@ -134,8 +134,12 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   const approving = useRef(new Set<string>())
   // A choice is tapped renders after its line was written, so it acts through this render's functions, which
   // see the thread as it is now rather than as it was when the line was added.
-  const latest = useRef({ approve, done, take, talkThrough })
-  latest.current = { approve, done, take, talkThrough }
+  const latest = useRef({ approve, change, skip, take, talkThrough })
+  latest.current = { approve, change, skip, take, talkThrough }
+  // His kit#1003 18:54Z note: cards asking one decision in the same words are one question (sameAsks).
+  const asks = sameAsks(queue.map((c) => ({ key: keyOf(c), note: c.b.review.state === 'requested' ? c.b.review.note : null, card: c })))
+  /** The waiting cards asking what `card` asks, `card` first; just `card` when it asks nothing others do. */
+  const sameAs = (card: InboxCard) => [card, ...(asks.get(keyOf(card)) ?? []).map((a) => a.card).filter((c) => keyOf(c) !== keyOf(card) && !handledNow.current.has(keyOf(c)))]
   useEffect(() => {
     if (busy || !focus) return
     if (openedOn.current !== null) {
@@ -155,7 +159,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       setLines((ls) => {
         const last = [...ls].reverse().find((l) => (l.from === 'kit' && l.brings) || l.from === 'item')
         const same = last?.from === 'kit' ? last.brings === key : last?.from === 'item' && `${last.app}/${last.id}` === key
-        return same ? ls : [...ls, { from: 'kit', text: quickLine(focus.b, focus.b.review.state === 'requested' ? focus.b.review.note : null), tell: inViewTell(focus), brings: key, choices: quickChoices(focus) }]
+        return same ? ls : [...ls, askLine(focus)]
       })
       return
     }
@@ -235,12 +239,32 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
    * a quick item's answers, one tap each, done by the page with no model call. Talking it through hands it to
    * the agent, whose reply offers the answers it would suggest.
    */
-  function quickChoices(card: InboxCard): Choice[] {
-    return [
-      { label: 'Approve', pick: () => void latest.current.approve(card) },
-      { label: 'Skip for now', pick: () => !handledNow.current.has(keyOf(card)) && latest.current.done(card, 'skipped') },
-      { label: 'Talk it through', pick: () => void latest.current.talkThrough(card) },
-    ]
+  function quickChoices(card: InboxCard, ask: QuickAsk | null): Choice[] {
+    const skipIt = { label: 'Skip for now', pick: () => latest.current.skip(card) }
+    const talkIt = { label: 'Talk it through', pick: () => void latest.current.talkThrough(card) }
+    // His 2026-12-10 18:53Z note: the note's own two choices are buttons, not prose in the line.
+    return ask?.keep
+      ? [{ label: 'Keep it', pick: () => void latest.current.approve(card) }, { label: 'Change it', pick: () => latest.current.change(card, ask.change) }, skipIt, talkIt]
+      : [{ label: 'Approve', pick: () => void latest.current.approve(card) }, skipIt, talkIt]
+  }
+
+  /**
+   * BEH-CHATV2-3: Kit asking an item in a quick run-through, in its own short words with its choices
+   * (quickAsk), saying when the same question is on other cards, as his answer goes to them too.
+   */
+  function askLine(card: InboxCard, lead = ''): Line {
+    const note = card.b.review.state === 'requested' ? card.b.review.note : null
+    const ask = note ? quickAsk(note) : null
+    const others = sameAs(card).length - 1
+    const also = others > 0 ? ` The same question is on ${others} other card${others === 1 ? '' : 's'}, and your answer goes to ${others === 1 ? 'both' : 'all of them'}.` : ''
+    return { from: 'kit', text: `${lead}${ask ? ask.text : quickLine(card.b, null)}${also}`, tell: inViewTell(card), brings: keyOf(card), choices: quickChoices(card, ask) }
+  }
+
+  /** Marks off the other waiting cards asking what `card` asks, and returns them, so they are not asked again. */
+  function markSame(card: InboxCard): InboxCard[] {
+    const others = sameAs(card).slice(1)
+    for (const c of others) mark(c, true)
+    return others
   }
 
   async function approve(card: InboxCard) {
@@ -248,15 +272,51 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     // A second tap while the first write is on its way would write twice.
     if (handledNow.current.has(key) || approving.current.has(key)) return
     approving.current.add(key)
-    const { app: on, b } = card
+    const all = sameAs(card)
+    const written: InboxCard[] = []
+    const restore = async () => {
+      for (const { app: a, b } of written) await setReview(a, b.id, b.review.state as ReviewState, b.review.note)
+    }
     try {
-      await setReview(on, b.id, 'approved')
-      done(card, 'approved', () => setReview(on, b.id, b.review.state as ReviewState, b.review.note))
+      for (const c of all) {
+        await setReview(c.app, c.b.id, 'approved')
+        written.push(c)
+      }
+      const others = markSame(card)
+      done(card, 'approved', async () => {
+        await restore()
+        for (const c of others) mark(c, false)
+      })
     } catch (e) {
+      // What was written is put back, so a question never ends half answered.
+      await restore().catch(() => undefined)
       setError(`Could not approve it: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       approving.current.delete(key)
     }
+  }
+
+  /** Skips an item for now, with the cards asking the same, so the next question is a new one. */
+  function skip(card: InboxCard) {
+    if (handledNow.current.has(keyOf(card))) return
+    const others = markSame(card)
+    done(card, 'skipped', async () => {
+      for (const c of others) mark(c, false)
+    })
+  }
+
+  /**
+   * His 18:53Z note: "Change it" asks for what is true instead, in the note's own words where it has them. His
+   * next message goes to the agent with the item in hand, told to deny it with his words.
+   */
+  function change(card: InboxCard, what: string | null) {
+    if (handledNow.current.has(keyOf(card))) return
+    const ask = what ? `${what.charAt(0).toUpperCase()}${what.slice(1)}.` : 'What should it be instead?'
+    setLines((ls) => [
+      ...ls,
+      picked('Change it'),
+      { from: 'kit', text: ask, tell: `[He chose to change ${card.b.id}: his next message says what is true instead, so call deny_item with his words, unless he asks you something first]` },
+    ])
   }
 
   /**
@@ -461,13 +521,35 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     }
     const { app: on, b } = card
     const restore = () => setReview(on, b.id, b.review.state as ReviewState, b.review.note)
+    // His kit#1003 18:54Z note: a verdict goes to every card asking the same question (sameAsks); the undo puts
+    // each back. A card that refuses the write is left as it was and the rest still go.
+    const toSame = async (state: ReviewState, note?: string) => {
+      const others = v2 ? sameAs(card).slice(1) : []
+      const written: InboxCard[] = []
+      for (const c of others) {
+        try {
+          await setReview(c.app, c.b.id, state, note)
+          written.push(c)
+          mark(c, true)
+        } catch {
+          // Said nowhere but here: the card stays waiting, so it comes up again.
+        }
+      }
+      return async () => {
+        await restore()
+        for (const c of written) {
+          await setReview(c.app, c.b.id, c.b.review.state as ReviewState, c.b.review.note)
+          mark(c, false)
+        }
+      }
+    }
     try {
       if (action.kind === 'approve') {
         await setReview(on, b.id, 'approved')
-        done(card, 'approved', restore)
+        done(card, 'approved', await toSame('approved'))
       } else if (action.kind === 'deny') {
         await setReview(on, b.id, 'denied', action.text)
-        done(card, 'denied', restore)
+        done(card, 'denied', await toSame('denied', action.text))
       } else {
         const text = action.text
         await leaveNote(on, text, b.id, 'chat')
@@ -498,6 +580,19 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
     if (asksHelp(text)) {
       setLines((ls) => [...ls, { from: 'user', text, sent: text, app, item: null, local: true }, helpLine()])
       if (said === undefined) setDraft('')
+      return true
+    }
+    // His kit#1003 19:00Z screenshot: typing how to go through the items picks it, as the button does.
+    const typedMode = v2 && !hidden && said === undefined ? modeSaid(text) : null
+    if (typedMode && waiting.some((c) => projectOfApp(c.app) === project)) {
+      setDraft('')
+      if (typedMode === mode) {
+        // Already going that way: Kit asks the item in hand again rather than nothing happening.
+        setLines((ls) => [...ls, picked(text), ...(focus ? [askLine(focus)] : [])])
+      } else {
+        setLines((ls) => [...ls, picked(text)])
+        setMode(typedMode)
+      }
       return true
     }
     // Naming another project moves the chat there before the message goes, so it goes with that project.
@@ -533,13 +628,23 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       // anything Kit said while the reply was on its way stays.
       setLines((ls) => [
         ...ls,
-        { from: 'agent', text: answer.reply || 'Done.', app: about, item: item?.b.id ?? null, options: answer.options },
+        // His 19:01Z screenshot: a reply of no words read "Done." above "That did not go through". Kit's own line
+        // says what was done, so in Chat v2 a wordless reply is kept for the agent's history and not shown (the
+        // Chat itself is unchanged, BEH-CHATV2-1).
+        { from: 'agent', text: answer.reply || 'Done.', app: about, item: item?.b.id ?? null, options: answer.options, ...(v2 && !answer.reply ? { quiet: true } : {}) },
         // BEH-CHAT-16: a reply the model stopped for length is never shown as if it were whole.
         ...(answer.truncated ? [{ from: 'kit', text: CUT_SHORT, tell: '' } satisfies Line] : []),
       ])
       setAnnounce(false)
       setRemaining(answer.remaining)
       if (answer.action) await act(answer.action, item, about)
+      // His 19:01Z note ("also it stopped driving"): in Chat v2, a reply that leaves the item in hand open and
+      // offers him nothing to tap ends with Kit asking it again, so the chat keeps leading. Not when the item
+      // was acted on (the next one comes in by itself), not after a talk-through turn, whose reply asks it, and not
+      // when the reply asks him something, which is his to answer first.
+      if (v2 && item && !hidden && !answer.options?.length && !/\?\s*$/.test(answer.reply ?? '') && !handledNow.current.has(keyOf(item))) {
+        setLines((ls) => [...ls, askLine(item, 'Back to it: ')])
+      }
       return true
     } catch (e) {
       // His message goes back in the box, so a failed turn costs him nothing to retry. A switch he made by
@@ -638,7 +743,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
                 </div>
               )}
             </li>
-          ) : l.from === 'user' && l.hidden ? null : (
+          ) : (l.from === 'user' && l.hidden) || (l.from === 'agent' && l.quiet) ? null : (
             <li key={i} className="chat-msg" data-from={l.from}>
               <span className="sr-only">{l.from === 'user' ? 'You: ' : 'Spec agent: '}</span>
               <div className="chat-bubble">{linked(l.text)}</div>
