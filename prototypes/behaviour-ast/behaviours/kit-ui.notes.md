@@ -233,3 +233,18 @@ I think this is ready now
 epic view should show features under it - the features that relate to the epic. I am guessing that there are features that releate to an epic not just behaviours?
 
 If features are currently unable to tag epics we need to enable that.
+
+## 2026-12-10 19:00Z
+
+<!-- from: chat -->
+
+Thread limit and parallel stages (from Chat v2 on kit, 2026-12-10). Changes BEH-SCHED-1 and the one-live-run-per-project reading in BEH-ORCH-3 and BEH-ORCH-14.
+- Stages run in parallel. Building can run while triage is taking place on the same project; a triage does not wait for a build.
+- Add a global cap on concurrent runs per user, starting at about three, set as a setting the operator can change.
+- Owner sees nothing new on the page beyond the setting; runs simply start beside each other up to the cap.
+
+## 2026-12-10 19:01Z
+
+<!-- from: chat -->
+
+Scheduling of pipeline stages (BEH-SCHED-1, BEH-ORCH-3, BEH-ORCH-14): he does not want a project's stages held to one live run at a time. Building can run while triage runs on the same project, so stages run in parallel. To keep load in check, there is a global cap on concurrent runs per user, set at three to start, and the cap is a setting he can change later.

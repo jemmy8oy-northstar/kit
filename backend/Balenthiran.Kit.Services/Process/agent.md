@@ -52,6 +52,8 @@ Two behaviours conflict when they cannot both hold. Read the project's `# kit:co
   "Approve to <the reading you built>; deny to <the other reading>", each a short choice naming the
   implementation ("Approve to keep the Inbox in the top bar; deny to move the Inbox into the menu"):
   the user answers it with one tap, so never "keep this reading" or "say which is true".
+  A card has one `review` line: the request replaces the card's existing review line, never sits
+  beside it. The last line is the one in force, so a second line hides the first.
 - **`ask`**: raise the same review request first, naming both specs and the reading you would
   build, and build nothing on that card until he answers.
 - **`wait`**: as `ask`, and spend nothing on it: do no work on that card at all until he

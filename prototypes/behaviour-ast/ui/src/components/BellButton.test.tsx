@@ -1,7 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import BellButton from './BellButton'
 import type { Note } from '../api/types'
+
+/**
+ * The button reads "Ring the bell" while the notes are still loading, disabled until they arrive, so a
+ * find by its name can resolve before it is enabled (kit#1051's CI went red on it). Wait for enabled.
+ */
+async function ready(): Promise<HTMLElement> {
+  const b = await screen.findByRole('button', { name: /Ring the bell/ })
+  await waitFor(() => expect(b).toBeEnabled())
+  return b
+}
 
 const bell = (item: string): Note => ({ at: '2026-10-21 06:50Z', kind: 'bell', behaviour: item, resolves: null, text: '', thread: [], questions: [] })
 
@@ -35,7 +45,7 @@ describe('BellButton (BEH-BELL-1)', () => {
     const posts = server()
     render(<BellButton app="demo" item="FEAT-BELL" />)
 
-    fireEvent.click(await screen.findByRole('button', { name: /Ring the bell/ }))
+    fireEvent.click(await ready())
 
     expect(await screen.findByRole('button', { name: /Rung, waiting for Kit/ })).toBeDisabled()
     expect(posts).toEqual([{ kind: 'bell', behaviour: 'FEAT-BELL' }])
@@ -48,6 +58,6 @@ describe('BellButton (BEH-BELL-1)', () => {
     unmount()
 
     render(<BellButton app="demo" item="BEH-1" />)
-    expect(await screen.findByRole('button', { name: /Ring the bell/ })).toBeEnabled()
+    expect(await ready()).toBeEnabled()
   })
 })
