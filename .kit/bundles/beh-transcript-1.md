@@ -1,16 +1,21 @@
 # His Chat transcripts are saved to a dedicated volume, outside the repo
 Work-item: beh-transcript-1
 Flag: the 42 failing suite cases are csharp-impl runner/claimer tests whose child dotnet cannot load ICU here (same 42 on the base commit), the volume is unprovisioned so the card stays pending with a contract-left line, and the conversation file is named by a hash of its first message since Chat sends no id (level: high).
+Review: revised — the 42 failures and the pending card stand, but the hash-of-first-message file name is a guess buried in TranscriptWriter.cs with no contract line; Context now asks for one, and Files names the real files.
 Cards:
 - BEH-TRANSCRIPT-1
 Notes:
 - kit.notes.md#2026-11-02-1854
 Files:
 - prototypes/behaviour-ast/behaviours/kit-ui.beh
-- backend: the chat session code that writes conversations (grep for Chat)
+- backend/Balenthiran.Kit.Services/TranscriptWriter.cs
+- backend/Balenthiran.Kit.Services/TranscriptRouter.cs
+- backend/Balenthiran.Kit.WebApi/KitSettings.cs
+- backend/Balenthiran.Kit.WebApi/ServiceRegistration.cs
+- backend/Balenthiran.Kit.Tests/TranscriptTests.cs
 Context:
 Blocked ticket beh-transcript-1 had no reply from him, so its default applies. Build the transcript writer against a configured volume path, which no-ops when the path is unset or not mounted. Provision no volume: the PVC is his to add (claude-code-bot#58). Save nothing for other users or testers.
-The spec change adds one contract line to BEH-TRANSCRIPT-1.
+The spec change adds two contract lines to BEH-TRANSCRIPT-1: the no-op default above, and "contract my assumption: Chat sends no conversation id, so each file is named by the project and a hash of the conversation's first message; two conversations that open with the same message share one file". The second is missing from kit-ui.beh on this branch and must be added before the PR.
 Built:
 - BEH_TRANSCRIPT_1_with_no_volume_path_a_chat_turn_still_replies_200_and_writes_nothing
 - BEH_TRANSCRIPT_1_a_path_that_is_set_but_missing_writes_nothing_and_still_replies_200
