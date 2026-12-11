@@ -326,6 +326,19 @@ public sealed class KitCheck(
             errors.Add($"{b.Id}: a test names this behaviour, but it is still marked pending — delete the `pending` line");
         }
 
+        // kit#986: a build wrote tests whose titles carry its cards' ids but never linked them or deleted `pending`, so
+        // three built cards were exempt from every check above and went back on the Queue as unbuilt. A card built in
+        // part is pending with tests too, and is fine when it says why it is still pending: a needs-context question,
+        // or a `contract left:` line naming what is not built. Silence is the slip.
+        foreach (var b in notBuilt.Where(b => b.NeedsContext is null && !b.Steps.Any(IsLeftLine)))
+        {
+            var id = new Regex($@"(?<![A-Za-z0-9-]){Regex.Escape(b.Id)}(?![A-Za-z0-9-])", RegexOptions.CultureInvariant);
+            if (titles.FirstOrDefault(t => id.IsMatch(t.Raw)) is { } named)
+            {
+                errors.Add($"{b.Id}: a test names this behaviour in its title ({named.File}:{named.Line}) but it is still marked pending and does not say why — if it is built, link its tests and delete the `pending` line; if only part is, add a `contract left: <what is not built>` line");
+            }
+        }
+
         var built = behaviours.Count - notBuilt.Count;
 
         // kit#89: the layer decides whose evidence counts. A technical behaviour needs a unit
@@ -396,6 +409,11 @@ public sealed class KitCheck(
         Out($"\n   {errors.Count + untested.Count} problem(s). This is what \"fails the build\" means.");
         return 1;
     }
+
+    /// <summary>A <c>contract left: …</c> line: what a pending card that tests already name has still to build.</summary>
+    public const string LeftPrefix = "left:";
+
+    private static bool IsLeftLine(IStep s) => s.Kind == "contract" && s.Text.TrimStart().StartsWith(LeftPrefix, StringComparison.Ordinal);
 
     // `readTests`: every test file under the repo, its titles, and its text. A reader whose two
     // counts disagree is losing or inventing tests, so that is a refusal, never a number.

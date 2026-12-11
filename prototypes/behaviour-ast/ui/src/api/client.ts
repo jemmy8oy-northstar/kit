@@ -1,6 +1,6 @@
 import type {
   ActivityFeed, AgentRunList, Binding, BindResult, CompletionList, ConflictMode, DepthMode, FeatureSwitches, IdleItem, IdleSetting, NewBehaviour, NoteList, NoteOrigin, NoteResult, NotificationFeed, PipelineItemList, ProjectDetail, ReviewCadence, TicketList, ProjectListBody, WakeSetting,
-  LovableRepoList, PendingView, ProposeResult, PushStatus, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
+  IntegrationsView, LovableRepoList, PendingView, ProposeResult, PushStatus, SecretWritten, TriageAnswer, TriageMessage, TriageStatus, ReviewState, RunVisibility, ScheduleList, SessionState, SummaryCoverage, SwitchGroup, WriteResult,
 } from './types'
 
 // One fetcher, one rule: a failed request must produce a message, never an
@@ -38,6 +38,17 @@ function url(path: string): string {
   return import.meta.env.BASE_URL.replace(/\/$/, '') + path
 }
 
+/**
+ * What a request that never got an answer says. Locally the server is most likely not running, so a dev
+ * build says how to start it. A deployed Kit has no repo root to run anything from (his kit#1003 screenshot,
+ * 2026-12-08, showed the dotnet hint on his phone), so there it says what he can do: try again.
+ */
+function unreachable(kind: 'read' | 'write', path: string): string {
+  return import.meta.env.DEV
+    ? `Could not reach the Kit ${kind} API at ${path}. Start it with \`dotnet run --project backend/Balenthiran.Kit.WebApi\` from the repo root.`
+    : `Could not reach Kit at ${path}. Check your connection and try again.`
+}
+
 async function get<T>(requested: string): Promise<T> {
   const path = url(requested)
   let res: Response
@@ -47,10 +58,7 @@ async function get<T>(requested: string): Promise<T> {
     // The server is not running, or the proxy has nothing behind it. This is
     // the most likely failure by far when the UI is a local tool, so it gets
     // the sentence that tells you what to do about it.
-    throw new ApiError(
-      `Could not reach the Kit read API at ${path}. Start it with \`dotnet run --project backend/Balenthiran.Kit.WebApi\` from the repo root.`,
-      null,
-    )
+    throw new ApiError(unreachable('read', path), null)
   }
 
   if (!res.ok) {
@@ -87,10 +95,7 @@ async function post<T>(requested: string, body: unknown): Promise<T> {
       body: JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(
-      `Could not reach the Kit write API at ${path}. Start it with \`dotnet run --project backend/Balenthiran.Kit.WebApi\` from the repo root.`,
-      null,
-    )
+    throw new ApiError(unreachable('write', path), null)
   }
 
   if (!res.ok) {
@@ -175,10 +180,12 @@ export function triageTurn(app: string, behaviour: string, messages: TriageMessa
  * The Chat page's next reply (BEH-CHAT-1): about `app`, and the item in hand when there is one. It writes nothing.
  * With `design` the agent leads the project's first design (BEH-SPECAGENT-1).
  */
-export function chatTurn(app: string, behaviour: string | null, messages: TriageMessage[], design = false): Promise<TriageAnswer> {
+export function chatTurn(app: string, behaviour: string | null, messages: TriageMessage[], design = false, v2 = false): Promise<TriageAnswer> {
   return post<TriageAnswer>(`/api/projects/${encodeURIComponent(app)}/chat`, {
     ...(behaviour ? { behaviour } : {}),
     ...(design ? { design: true } : {}),
+    // BEH-CHATV2-5: on Chat v2 the agent saves what a topic settled without being asked.
+    ...(v2 ? { v2: true } : {}),
     messages,
   })
 }
@@ -349,6 +356,14 @@ export function setPipeline(project: string, pipeline: boolean): Promise<WriteRe
  */
 export function setReviewCadence(project: string, cadence: ReviewCadence): Promise<WriteResult> {
   return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/review`, { cadence })
+}
+
+/**
+ * Switch the security agent on or off for this project (BEH-SECAGENT-1): `on` writes the `# kit:security on`
+ * line in the project's own corpus; off, the default, removes it. Operator only.
+ */
+export function setSecurityAgent(project: string, on: boolean): Promise<WriteResult> {
+  return post<WriteResult>(`/api/projects/${encodeURIComponent(project)}/security`, { on })
 }
 
 /**
@@ -537,4 +552,20 @@ export function fetchProject(app: string): Promise<ProjectDetail> {
   // found, so it is never joined into a filesystem path — but it still has to
   // survive the URL, e.g. an app named with a `#`.
   return get<ProjectDetail>(`/api/projects/${encodeURIComponent(app)}`)
+}
+
+/**
+ * BEH-PROJCONF-1: a project's secrets and their key names, with no value in them. A Kit with no
+ * vault configured answers 503, which reaches the page as the reason rather than an empty list.
+ */
+export function fetchIntegrations(app: string): Promise<IntegrationsView> {
+  return get<IntegrationsView>(`/api/projects/${encodeURIComponent(app)}/integrations`)
+}
+
+/**
+ * BEH-PROJCONF-1: save one value of a project's secret. The value goes to the vault and is not
+ * kept by the page: the caller clears its box once this resolves.
+ */
+export function saveSecret(app: string, secret: string, key: string, value: string): Promise<SecretWritten> {
+  return post<SecretWritten>(`/api/projects/${encodeURIComponent(app)}/secrets`, { secret, key, value })
 }

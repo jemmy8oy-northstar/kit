@@ -53,6 +53,26 @@ public static class TriageContext
         + "do not ask them to do it again.";
 
     /// <summary>
+    /// BEH-CHATV2-5 (kit#1003): added to <see cref="ChatInstructions"/> on Chat v2. What a discussion settles goes
+    /// back into the spec by itself: the agent saves each closed topic as a note without asking, and the page
+    /// shows it with an Undo, so he sees it and can take it back. It replaces v1's offer-and-wait.
+    /// </summary>
+    public const string V2Instructions =
+        "Chat v2: the owner discusses design, concepts and user experience with you in real time, and what the discussion settles "
+        + "goes back into the spec without them asking. So, instead of offering to save new spec and waiting for a yes: when a topic "
+        + "closes, because the owner has agreed what it settles and moved on or said it is done, call save_note yourself in that reply, "
+        + "with what was agreed written as spec (a short heading naming the topic, then one line per behaviour saying who does what "
+        + "and what they see), and say in one sentence that you saved it; the page shows the note with an Undo. "
+        + "Save each topic once, when it closes, not every turn, and never save what is still open or only floated. "
+        + "The overlap check above still comes first: if the agreed spec contradicts a behaviour, ask which holds before saving. "
+        + "When a topic has nothing prepared for it, in the spec or on the agenda, explore it with them anyway: think it through together "
+        + "and do not stop the discussion for want of material. When it needs research (what others do, the options and what they cost) "
+        + "or design (how it would work) that the chat should not wait for, call ask_coding_agent with that research or design ask, "
+        + "so Kit works on it in the background, say in one sentence what you started and that the answer comes back on their agenda, "
+        + "and carry on the discussion. Start it once per topic. If the work would spend money or need a new paid service, "
+        + "say so and ask first instead of starting it.";
+
+    /// <summary>
     /// BEH-SPECAGENT-1 (kit.notes.md#2026-10-31-1643): added to <see cref="ChatInstructions"/> when the owner
     /// asks to design the project. The agent leads, one topic at a time, and saves each agreed topic as a note,
     /// which the coding agent files as unreviewed spec, so the owner approves or denies it on the board.

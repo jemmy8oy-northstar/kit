@@ -82,5 +82,10 @@ public sealed class ProjectSummary : IProjectSummary
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ReviewCadence { get; init; }
 
+    // BEH-SECAGENT-1: true when this project's primary file carries `# kit:security on`; absent when off (the default).
+    [JsonPropertyOrder(17)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SecurityAudit { get; init; }
+
     ICoverageSummary IProjectSummary.Coverage => Coverage;
 }

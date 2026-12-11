@@ -151,6 +151,8 @@ export interface ProjectSummary {
   onConflict?: 'ask' | 'wait'
   /** BEH-ORCH-13: how often a stronger model reviews this project's pipeline; absent when off. */
   reviewCadence?: 'daily' | 'every-two-days' | 'weekly'
+  /** BEH-SECAGENT-1: true when its primary file carries `# kit:security on`; absent when off (the default). */
+  securityAudit?: boolean
   /**
    * `"goals"` or `"architecture"` when the project says how involved its user is (BEH-ARCH-3): its
    * primary file carries `# kit:depth goals|architecture`. Absent, never null, for the default, behaviours.
@@ -1002,4 +1004,30 @@ export interface ProposeResult {
   alreadyOpen: boolean
   number: number | null
   url: string | null
+}
+
+/** BEH-PROJCONF-1: one key of a secret, and when it was last written. There is no value field: Kit never reads one back. */
+export interface StoredKey {
+  name: string
+  lastWritten: string
+}
+
+/** BEH-PROJCONF-1: one named secret of a project, with its key names. */
+export interface StoredSecret {
+  name: string
+  keys: StoredKey[]
+}
+
+/** BEH-PROJCONF-1: a project's integrations page, read from GET /api/projects/:app/integrations. */
+export interface IntegrationsView {
+  app: string
+  secrets: StoredSecret[]
+}
+
+/** BEH-PROJCONF-1: the answer to a saved value. It names the secret and key, never the value. */
+export interface SecretWritten {
+  app: string
+  secret: string
+  key: string
+  written: true
 }

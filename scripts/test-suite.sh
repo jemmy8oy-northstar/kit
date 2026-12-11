@@ -58,8 +58,19 @@ dotnet restore ./backend
 # No build servers: they would outlive the build and hold memory through the tests (the runner has 2Gi).
 dotnet build ./backend --no-restore --configuration Release --disable-build-servers
 dotnet test ./backend --no-build --configuration Release --verbosity normal "${test_filter[@]}"
-dotnet run --project backend/Balenthiran.Kit.Cli --no-build --configuration Release -- check kit --repo . --dir prototypes/behaviour-ast/behaviours
-dotnet run --project backend/Balenthiran.Kit.Cli --no-build --configuration Release -- check kit-ui --repo . --dir prototypes/behaviour-ast/behaviours
+# ci.yml's gate step, as it is (kit#919): one check on the .kit/features tree once it exists, else the flat two.
+kit_check() {
+  dotnet run --project backend/Balenthiran.Kit.Cli \
+    --no-build --configuration Release -- check "$@"
+}
+# No pipe: Actions runs bash with pipefail, and `find | grep -q` can
+# fail on SIGPIPE even when a file is found.
+if [ -n "$(find .kit/features -name '*.kit' -print -quit 2>/dev/null)" ]; then
+  kit_check kit --repo . --dir .kit
+else
+  kit_check kit --repo . --dir prototypes/behaviour-ast/behaviours
+  kit_check kit-ui --repo . --dir prototypes/behaviour-ast/behaviours
+fi
 
 echo "test-suite: ui"
 cd "$root/prototypes/behaviour-ast/ui"
