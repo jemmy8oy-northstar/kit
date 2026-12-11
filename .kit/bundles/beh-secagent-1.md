@@ -1,6 +1,7 @@
 # A security agent is switched on or off in Settings, audits code and files tickets
 Work-item: beh-secagent-1
 Flag: The spec change "adds one contract line to BEH-SECAGENT-1" is already on this branch (commit 9be82515 added the default line), so I added no duplicate; I am unsure whether the bundle meant that line or a new one (level: low)
+Review: agreed — the bundle meant the default line already in kit-ui.beh (BEH-SECAGENT-1, "default on ticket beh-secagent-1"); no second line is needed
 Cards:
 - BEH-SECAGENT-1
 Notes:
