@@ -201,6 +201,12 @@ public sealed partial class KitRouter
             instructions += " " + depth;
         }
 
+        // BEH-CHAT-18: how technical he sounds, from his own turns here, sets only the wording of the reply.
+        if (TechnicalProfile.Instruction(TechnicalProfile.Of(turns.Where(t => t.FromUser).Select(t => t.Text))) is { Length: > 0 } tone)
+        {
+            instructions += " " + tone;
+        }
+
         return Ask(context, turns, instructions, chat: true, item: id, read: ids => TriageContext.Read(spec, ids));
     }
 

@@ -3441,6 +3441,9 @@ behaviour BEH-CHAT-18 "Kit keeps a rough sense of how technical each user is, an
   contract "Kit keeps a rough profile of each user's technical level, tracking signs such as whether they hand-edit the repo and how technical their prompts are. The profile is meant to set the tone of Kit's replies."
   contract my assumption: the profile only changes how replies are worded (jargon, how much is explained), never what Kit will do for the user or what it shows them
   contract my assumption (default on ticket beh-chat-18, no reply from him): built invisible and wording-only, as the bundle plans. The needs-context question stays open on the card, and the visibility test is revisited once he answers
+  contract built: each Chat reply reads the owner's own messages in that chat: a message with a term of the trade, a path, a code token or a command counts as technical, and a chat where half or more of his messages do is technical, otherwise plain; the chat's instructions get one line of wording (a plain owner's terms are explained the first time, a technical owner's are left as they are); nothing is stored, shown or offered to him, and no action, button or panel changes
+  contract my assumption: a term of the trade is judged by a short list of words (such as branch, pull request, endpoint, build, schema) and by shapes (a file path with an extension, a backtick, a code token such as () or =>), and a chat is technical when half or more of his messages in it carry one; a chat with no words from him yet gets no wording line
+  contract left: the profile is not kept from one chat to the next (no per-user store), the sign of whether he hand-edits the repo is not read, and the Inbox's card turn gets no wording line
 
 behaviour BEH-CHAT-19 "The chat shows the state of the item it is showing him"
   in FEAT-CHAT

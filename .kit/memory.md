@@ -140,3 +140,12 @@
 ## Spec structure and the .kit extension (BEH-SPACE-4, bundle beh-space-4)
 - BEH-SPACE-4 is a design job parked on his answer (`needs-context`, "I build nothing" until he says). Its bundle's test plan renames every `.beh` to `.kit`, which is a build. Do not build the rename until he answers.
 - The bundle says BEH-USERS-12 lands first, but it is not finished: holiday-planning's spec is already in its own repo's `.kit/` (2026-11-13), and Kit's own move waits on kit#919. Re-check BEH-USERS-12's state before sequencing any rename.
+
+## Sandbox: child-process tests and ICU (beh-chat-18, 2026-12-11)
+- `RunnerScriptTests` and `ClaimerSidecarTests` start children with a cleared environment (only PATH, HOME, DOTNET_ROOT and the invariant flag pass through). The ICU in `/tmp/localpkgs` is not in the ld cache, so a child that is a native apphost or a `dotnet` started without `LD_LIBRARY_PATH` aborts with "Couldn't find a valid ICU package". On the untouched base commit 43 of these fail the same way, so it is the sandbox, not the code.
+- What works here: `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` for the whole run. Then only the two `ReportConformanceTests` fail, and they pass when rerun with ICU (no invariant flag, `LD_LIBRARY_PATH` set).
+- A `dotnet` shim on PATH (`/tmp/icushim/dotnet`, exec `/tmp/dotnet/dotnet` after exporting `LD_LIBRARY_PATH`) fixes the claimer's `dotnet` start but not the apphost runner. Recreate it if it is gone.
+
+## Pending cards and their tests (beh-chat-18)
+- `kit check` refuses a `pending` card that a mapping names ("delete the pending line"). A partly built card keeps `pending`, its tests stay out of `kit-ui.tests.json`, and it gets a `contract left:` line.
+- Chat instructions now carry a plain-owner wording clause whenever the owner's messages in the chat use no term of the trade (`TechnicalProfile.cs`). Tests that assert exact instruction text must expect it: `TriageTests.PlainOwner`, and `DepthModeTests` inline.

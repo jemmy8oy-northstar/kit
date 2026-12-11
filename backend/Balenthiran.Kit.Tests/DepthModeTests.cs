@@ -179,13 +179,15 @@ public class DepthModeTests
             Assert.Equal(200, router.Route("POST", $"/api/projects/{app}/chat", body: Chat()).Status);
         }
 
-        Assert.Equal(TriageContext.ChatInstructions, model.Instructions[0]);
+        // The owner writes "hello", a plain message, so each chat is also given the plain-owner wording (BEH-CHAT-18).
+        var plain = " " + TechnicalProfile.Instruction(TechnicalProfile.Level.Plain);
+        Assert.Equal(TriageContext.ChatInstructions + plain, model.Instructions[0]);
         Assert.Equal(
             TriageContext.ChatInstructions + " This user works at the level of goals: do not ask them to decide individual behaviours; propose them yourself, "
-            + "saved as notes for the coding agent to file as unreviewed suggestions, and only ask about goals and priorities.",
+            + "saved as notes for the coding agent to file as unreviewed suggestions, and only ask about goals and priorities." + plain,
             model.Instructions[1]);
         Assert.Equal(
-            TriageContext.ChatInstructions + " This user also wants to decide architecture: raise stack and design choices with them rather than deciding them.",
+            TriageContext.ChatInstructions + " This user also wants to decide architecture: raise stack and design choices with them rather than deciding them." + plain,
             model.Instructions[2]);
     }
 

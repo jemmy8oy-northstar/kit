@@ -189,7 +189,7 @@ public class TriageTests
         Assert.Contains("behaviour BEH-GATE-2 ", context, StringComparison.Ordinal);
         Assert.DoesNotContain("item in hand", context, StringComparison.Ordinal);
         Assert.Equal([new TriageTurn(true, "[Now talking about kit] what is left?")], turns);
-        Assert.Equal(TriageContext.ChatInstructions, Assert.Single(model.Instructions));
+        Assert.Equal(TriageContext.ChatInstructions + PlainOwner, Assert.Single(model.Instructions));
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public class TriageTests
         Assert.Equal(200, router.Route("POST", "/api/projects/kit/chat", body: design).Status);
         Assert.Equal(200, router.Route("POST", "/api/projects/kit/chat", body: plain).Status);
 
-        Assert.Equal([TriageContext.ChatInstructions + " " + TriageContext.DesignInstructions, TriageContext.ChatInstructions], model.Instructions);
+        Assert.Equal([TriageContext.ChatInstructions + " " + TriageContext.DesignInstructions + PlainOwner, TriageContext.ChatInstructions + PlainOwner], model.Instructions);
         Assert.All(model.Offered, Assert.True);
     }
 
@@ -266,9 +266,9 @@ public class TriageTests
 
         Assert.Equal(
             [
-                TriageContext.ChatInstructions + " " + TriageContext.V2Instructions,
-                TriageContext.ChatInstructions,
-                TriageContext.ChatInstructions + " " + TriageContext.V2Instructions + " " + TriageContext.DesignInstructions,
+                TriageContext.ChatInstructions + " " + TriageContext.V2Instructions + PlainOwner,
+                TriageContext.ChatInstructions + PlainOwner,
+                TriageContext.ChatInstructions + " " + TriageContext.V2Instructions + " " + TriageContext.DesignInstructions + PlainOwner,
             ],
             model.Instructions);
     }
@@ -350,7 +350,7 @@ public class TriageTests
         Assert.Equal(200, router.Route("POST", "/api/projects/kit/chat", body: Chat(null, ("user", "b"))).Status);
         Assert.Equal(429, router.Route("POST", "/api/projects/kit/chat", body: Chat(null, ("user", "c"))).Status);
         Assert.Equal(429, router.Route("POST", "/api/projects/kit/triage", body: Turn("BEH-GATE-2", ("user", "d"))).Status);
-        Assert.Equal([null, TriageContext.ChatInstructions], model.Instructions);
+        Assert.Equal([null, TriageContext.ChatInstructions + PlainOwner], model.Instructions);
     }
 
     [Fact]
@@ -716,6 +716,61 @@ public class TriageTests
         Assert.Single(both.Sent);
     }
 
+    // ---- how technical the owner sounds (BEH-CHAT-18) --------------------------------------------
+
+    [Fact]
+    public void BEH_CHAT_18_two_owners_whose_profiles_differ_get_the_same_actions_and_offers_for_the_same_item()
+    {
+        var model = new FakeModel("Approve it?", new TriageAction("approve"));
+        var router = Router(model);
+
+        var plain = router.Route("POST", "/api/projects/kit/chat", body: Chat("BEH-GATE-2", ("user", "is this one ok? I do not know what any of it means")));
+        var technical = router.Route("POST", "/api/projects/kit/chat", body: Chat("BEH-GATE-2", ("user", "does the dotnet test in ci.yml hit the endpoint in Balenthiran.Kit.Services/KitRouter.cs?")));
+
+        var a = Assert.IsType<TriageAnswer>(plain.Body);
+        var b = Assert.IsType<TriageAnswer>(technical.Body);
+        Assert.NotNull(a.Action);
+        Assert.Equal(a.Action, b.Action);
+        Assert.Equal(a.Reply, b.Reply);
+        Assert.Equal(a.Options, b.Options);
+        Assert.Equal([true, true], model.Offered);
+        Assert.Equal(model.Calls[0].Context, model.Calls[1].Context);
+    }
+
+    [Fact]
+    public void BEH_CHAT_18_a_reply_to_a_plain_owner_explains_terms_a_technical_one_leaves_them_and_the_rest_of_the_reply_is_unchanged()
+    {
+        const string written = "The branch is rebased on main, so the pull request is ready.";
+        var model = new FakeModel(written);
+        var router = Router(model);
+
+        var plain = Assert.IsType<TriageAnswer>(router.Route("POST", "/api/projects/kit/chat", body: Chat(null, ("user", "I do not know what any of this means, is it done?"))).Body);
+        var technical = Assert.IsType<TriageAnswer>(router.Route("POST", "/api/projects/kit/chat", body: Chat(null, ("user", "is the branch rebased on main, and does the pull request build?"))).Body);
+
+        var (plainInstructions, technicalInstructions) = (model.Instructions[0]!, model.Instructions[1]!);
+        Assert.Contains("say in a few plain words what it means the first time it appears", plainInstructions, StringComparison.Ordinal);
+        Assert.Contains("without explaining them", technicalInstructions, StringComparison.Ordinal);
+        Assert.DoesNotContain("say in a few plain words", technicalInstructions, StringComparison.Ordinal);
+
+        // Only the wording clause differs: both start with the chat's own instructions, word for word.
+        Assert.StartsWith(TriageContext.ChatInstructions, plainInstructions, StringComparison.Ordinal);
+        Assert.StartsWith(TriageContext.ChatInstructions, technicalInstructions, StringComparison.Ordinal);
+
+        // The reply is the model's words, whichever clause it was given.
+        Assert.Equal(written, plain.Reply);
+        Assert.Equal(written, technical.Reply);
+    }
+
+    [Fact]
+    public void BEH_CHAT_18_no_owner_words_adds_no_clause_and_the_inbox_turn_is_unchanged()
+    {
+        Assert.Null(TechnicalProfile.Instruction(TechnicalProfile.Level.Unknown));
+
+        var model = new FakeModel("ok");
+        Assert.Equal(200, Router(model).Route("POST", "/api/projects/kit/triage", body: Turn("BEH-GATE-2", ("user", "does the endpoint build?"))).Status);
+        Assert.Null(Assert.Single(model.Instructions));
+    }
+
     // ---- the real client, against a scripted API -------------------------------------------------
 
     [Fact]
@@ -806,6 +861,9 @@ public class TriageTests
         behaviour is null
             ? JsonSerializer.SerializeToElement(new { messages = messages.Select(m => new { from = m.From, text = m.Text }) })
             : JsonSerializer.SerializeToElement(new { behaviour, messages = messages.Select(m => new { from = m.From, text = m.Text }) });
+
+    /// <summary>What a chat whose owner writes no term of the trade gets added to its instructions (BEH-CHAT-18).</summary>
+    private static string PlainOwner => " " + TechnicalProfile.Instruction(TechnicalProfile.Level.Plain);
 
     private static Func<string, string?> Env(params (string Key, string Value)[] pairs)
     {

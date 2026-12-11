@@ -1345,3 +1345,15 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     expect(chats()).toEqual([])
   })
 })
+
+describe('BEH-CHAT-18: how technical the owner is is not shown in the chat', () => {
+  it('BEH-CHAT-18: opening KitChat shows no profile, technical-level label or correction control anywhere in KitMain', async () => {
+    mockApi()
+    await open()
+    await say('hello', 'reply 1')
+
+    const page = document.body.textContent ?? ''
+    expect(page).not.toMatch(/technical level|technical profile|how technical|your profile|technical-level/i)
+    expect(screen.queryByRole('button', { name: /profile|technical|correct/i })).toBeNull()
+  })
+})
