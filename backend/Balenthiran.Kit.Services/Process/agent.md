@@ -48,7 +48,10 @@ Two behaviours conflict when they cannot both hold. Read the project's `# kit:co
 
 - **`build`**: build one reading anyway, so the work is not held up. Then raise a review request
   on the card naming both specs by id and the reading you built. Approving it settles the
-  conflict; denying it says which reading is true, and you rebuild to that.
+  conflict; denying it says which reading is true, and you rebuild to that. End the request
+  "Approve to <the reading you built>; deny to <the other reading>", each a short choice naming the
+  implementation ("Approve to keep the Inbox in the top bar; deny to move the Inbox into the menu"):
+  the user answers it with one tap, so never "keep this reading" or "say which is true".
 - **`ask`**: raise the same review request first, naming both specs and the reading you would
   build, and build nothing on that card until he answers.
 - **`wait`**: as `ask`, and spend nothing on it: do no work on that card at all until he
