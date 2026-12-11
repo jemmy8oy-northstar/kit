@@ -175,6 +175,16 @@ describe('BEH-CHATV2-3: cards asking one decision in the same words are one ques
     expect(g.get('c')!.map((c) => c.key)).toEqual(['c'])
     expect(g.get('d')!.map((c) => c.key)).toEqual(['d'])
   })
+
+  it('never groups the same words across projects, so an answer in one never writes to another', () => {
+    const g = sameAsks([
+      { key: 'a', note: 'same', scope: 'kit' },
+      { key: 'b', note: 'same', scope: 'tracks' },
+      { key: 'c', note: 'same', scope: 'kit' },
+    ])
+    expect(g.get('a')!.map((c) => c.key)).toEqual(['a', 'c'])
+    expect(g.get('b')!.map((c) => c.key)).toEqual(['b'])
+  })
 })
 
 // His kit#1003 19:00Z screenshot: "Got time for some longer ones" was typed, and the agent asked what was on his mind.
