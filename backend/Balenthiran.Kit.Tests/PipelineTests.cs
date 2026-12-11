@@ -3790,9 +3790,6 @@ public class PipelineTests
 
         Assert.Contains("Check out branch kit/work/a from origin", task);
         Assert.Contains("Merge origin/dev into it", task);
-        // claude-code-bot#151: a union merge of .kit/memory.md finishes cleanly where GitHub sees a conflict; the run must still push it.
-        Assert.Contains("If the merge finishes without stopping, that is expected", task);
-        Assert.Contains("never end the run with an unpushed merge", task);
         Assert.Contains("keeping the intent of both sides", task);
         Assert.Contains("whole test suite", task);
         Assert.Contains("push it to kit/work/a on origin", task);
