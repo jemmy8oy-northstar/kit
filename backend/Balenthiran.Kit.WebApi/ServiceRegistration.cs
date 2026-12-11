@@ -192,6 +192,7 @@ public static class ServiceRegistration
         if (settings.Triage)
         {
             services.TryAddSingleton<ITriageChat>(sp => new AnthropicTriageChat(ModelClient(sp), settings.AnthropicKey()!));
+            services.TryAddSingleton<IMarketResearch>(sp => new AnthropicMarketResearch(ModelClient(sp), settings.AnthropicKey()!));
         }
 
         services.AddSingleton<IGitStore>(sp => new GitStore(settings.Git, settings.GitRemote, settings.GitBranch, baseBranch: settings.GitBase, tokens: sp.GetRequiredService<IGitHubTokenSource>()));
@@ -247,6 +248,7 @@ public static class ServiceRegistration
             collaborators: sp.GetService<IRepoCollaborators>(),
             userMemory: sp.GetRequiredService<IUserMemoryStore>(),
             triage: sp.GetService<ITriageChat>(),
+            research: sp.GetService<IMarketResearch>(),
             triageLimit: settings.TriageLimit,
             runStore: sp.GetRequiredService<IAgentRunStore>(),
             runLauncher: sp.GetRequiredService<IAgentRunLauncher>(),

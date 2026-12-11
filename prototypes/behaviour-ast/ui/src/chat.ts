@@ -13,7 +13,9 @@ export type Line =
   // `hidden` (BEH-CHATV2-3): a turn Kit sends for him when he asks to talk an item through; the agent reads it,
   // and the page does not show it as his words.
   | { from: 'user'; text: string; sent: string; app: string; item: string | null; local?: boolean; hidden?: boolean }
-  | { from: 'agent'; text: string; app: string; item: string | null; options?: string[] }
+  // `quiet` (his kit#1003 19:01Z screenshot): the reply had no words, only an action, so Kit's own line says it
+  // and this one is kept for the agent's history but not shown.
+  | { from: 'agent'; text: string; app: string; item: string | null; options?: string[]; quiet?: boolean }
   | { from: 'switch'; app: string; named?: boolean }
   | { from: 'item'; app: string; id: string; title: string; ask: string | null; tell: string }
   // `opens` (BEH-CHATV2-3): Chat v2's opening line, written from Kit's agenda; a long chat's fold keeps it.

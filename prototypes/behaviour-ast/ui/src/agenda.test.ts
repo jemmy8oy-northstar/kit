@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENDA_MAX, AGENDA_NOTE_CHARS, agendaOf, agendaText, isEmpty, openingLine, openingTell, quickLine } from './agenda'
+import { AGENDA_MAX, AGENDA_NOTE_CHARS, agendaOf, agendaText, isEmpty, modeSaid, openingLine, openingTell, QUICK_CHARS, quickAsk, quickLine, sameAsks } from './agenda'
 import type { AgentRun } from './api/types'
 
 const run = (over: Partial<AgentRun>): AgentRun => ({
@@ -120,5 +120,74 @@ describe('quickLine', () => {
 
   it('asks whether to keep a proposal that asks nothing in words', () => {
     expect(quickLine({ title: 'Runs show as dots' }, null)).toBe('Keep this: “Runs show as dots”?')
+  })
+})
+
+// His kit#1003 2026-12-10 18:53Z note: "atm it is very verbose context and choice all mashed together. A succinct
+// context followed by multiple choice buttons would be incredible". The notes below are Kit's own, from kit dev.
+describe('BEH-CHATV2-3: a review note is put to him as a short context and its choices', () => {
+  const NAV = 'conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that'
+  const ORCH = 'conflict between this card\'s second assumption and BEH-ORCH-3 and BEH-ORCH-14 in kit-ui.beh: those keep one live run per project, so a triage waits while a build on its project runs. Built the one-run-per-project reading, which is what runs live; the slow-stage clause is not built and not tested. Approve to keep that; deny to say this card is right and I will rebuild triage to start beside a running build'
+  const UI6 = 'conflict with BEH-ORCH-16 (built, slice 4), which lists every blocked ticket first across the whole Tickets section; this card builds priority first, blocked within one priority, per state column. Approve to keep this reading; deny to say which is true and I rebuild to it'
+
+  it('leads with what was built, without the conflict ahead of it or the asides in brackets, and asks to keep it', () => {
+    expect(quickAsk(NAV)).toEqual({
+      text: 'Built as the menu reading: the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Keep it that way?',
+      keep: 'keep this reading',
+      change: 'say which pages the top bar keeps',
+    })
+    expect(quickAsk(ORCH).text).toBe('Built the one-run-per-project reading, which is what runs live; the slow-stage clause is not built and not tested. Keep it that way?')
+    expect(quickAsk(ORCH).change).toBe('say this card is right')
+  })
+
+  it('keeps the whole context when nothing says what was built, and never the "Approve to" prose', () => {
+    const { text, keep, change } = quickAsk(UI6)
+    expect(text).toBe('Conflict with BEH-ORCH-16, which lists every blocked ticket first across the whole Tickets section; this card builds priority first, blocked within one priority, per state column. Keep it that way?')
+    expect(text).not.toMatch(/Approve to|deny to|\(/)
+    expect([keep, change]).toEqual(['keep this reading', 'say which is true'])
+  })
+
+  it('a note of another shape is its own words, with no choices of its own', () => {
+    expect(quickAsk('Which colour?')).toEqual({ text: 'Which colour?', keep: null, change: null })
+    expect(quickAsk('restate this card (kit-ui.beh) when/then')).toEqual({ text: 'Restate this card when/then.', keep: null, change: null })
+  })
+
+  it('a long context is cut at a clause, under the limit', () => {
+    const long = `Built ${'a very long reading of it, '.repeat(12)}end. Approve to keep it; deny to say not`
+    const { text } = quickAsk(long)
+    expect(text.length).toBeLessThanOrEqual(QUICK_CHARS + ' Keep it that way?'.length + 1)
+    expect(text).toMatch(/ Keep it that way\?$/)
+  })
+})
+
+describe('BEH-CHATV2-3: cards asking one decision in the same words are one question', () => {
+  it('groups word-for-word notes, and leaves apart notes that only differ or have none', () => {
+    const cards = [
+      { key: 'a', note: 'same' },
+      { key: 'b', note: 'same' },
+      { key: 'c', note: 'other, naming a' },
+      { key: 'd', note: null },
+      { key: 'e', note: null },
+    ]
+    const g = sameAsks(cards)
+    expect(g.get('a')!.map((c) => c.key)).toEqual(['a', 'b'])
+    expect(g.get('b')!.map((c) => c.key)).toEqual(['a', 'b'])
+    expect(g.get('c')!.map((c) => c.key)).toEqual(['c'])
+    expect(g.get('d')!.map((c) => c.key)).toEqual(['d'])
+  })
+})
+
+// His kit#1003 19:00Z screenshot: "Got time for some longer ones" was typed, and the agent asked what was on his mind.
+describe('BEH-CHATV2-3: a short message that picks how to go through the items picks it', () => {
+  it.each([
+    ['Got time for some longer ones', 'talk'],
+    ['talk some through', 'talk'],
+    ['run through quick ones', 'quick'],
+    ['just the quick ones please', 'quick'],
+  ])('%s', (said, mode) => expect(modeSaid(said)).toBe(mode))
+
+  it('anything else goes to the agent', () => {
+    expect(modeSaid('Thought?')).toBeNull()
+    expect(modeSaid('No I kind of feel like building can happen whilst triaging is taking place, longer runs are fine')).toBeNull()
   })
 })

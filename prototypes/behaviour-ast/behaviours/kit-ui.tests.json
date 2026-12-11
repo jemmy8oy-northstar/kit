@@ -898,7 +898,17 @@
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "is what the item asks, and nothing else" },
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "asks whether to keep a proposal that asks nothing in words" },
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "opens in a line with no model call and no count, asking how he wants to take what is waiting" },
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a quick item is a short context and the note's own choices as buttons" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "cards with the same question are asked once, and keeping it approves them all, with one Undo for all" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "\"Change it\" asks in the note's own words, and his answer goes to the agent to deny the item" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "typing how to go through the items picks it, with no turn spent on the words" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a reply that leaves the item open with nothing to tap ends with Kit asking it again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a note whose write answered with an error but is among the notes is said as saved; one that is not stays failed" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "leads with what was built, without the conflict ahead of it or the asides in brackets, and asks to keep it" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "keeps the whole context when nothing says what was built, and never the \"Approve to\" prose" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "groups word-for-word notes, and leaves apart notes that only differ or have none" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "anything else goes to the agent" }
   ],
   "BEH-CHATV2-4": [
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists notes whose newest answer came since he last talked, newest first, and leaves the rest out" },
@@ -1446,5 +1456,21 @@
     { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_signed_in_non_operator_is_refused_every_write_with_403_and_a_signed_out_request_gets_401" },
     { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_bad_name_an_empty_or_oversized_value_is_refused_and_stores_nothing" },
     { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_with_no_vault_configured_a_secret_is_neither_saved_nor_listed" }
+  ],
+  "BEH-SPECAGENT-5": [
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_new_projects_first_analysis_runs_market_research_once_and_writes_one_note_naming_the_products" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_Opening_a_project_that_has_already_been_analysed_does_not_start_research" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_project_with_behaviours_already_in_it_is_not_new_and_is_not_researched_on_open" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_Without_the_anthropic_key_research_does_not_run_and_no_note_is_written" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_Research_runs_again_only_when_he_asks_and_each_run_counts_as_one_reply_against_the_daily_limit" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_KIT_TRIAGE_DAILY_LIMIT_set_to_0_switches_the_daily_cap_off_so_research_runs_are_not_refused" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_research_run_refused_by_the_daily_cap_does_not_run_the_model" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_research_run_that_fails_costs_nothing_from_the_allowance_and_reports_that_it_failed" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_research_model_that_throws_is_a_failed_run_that_costs_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_research_run_makes_at_most_5_web_searches_and_stops_at_the_5th_even_when_the_model_asks_for_more" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_single_answer_that_asks_for_seven_searches_is_cut_at_the_cap_and_sends_no_further_request" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_run_that_is_still_searching_at_the_cap_with_no_words_is_a_failure_not_an_empty_note" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_An_API_refusal_is_a_failure_with_its_status_and_never_echoes_the_spec" },
+    { "file": "backend/Balenthiran.Kit.Tests/CommittedArtefactTests.cs", "title": "BEH_SPECAGENT_5_card_carries_the_unreviewed_contract_for_the_cap_the_triggers_and_the_allowance" }
   ]
 }

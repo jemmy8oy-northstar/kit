@@ -126,6 +126,14 @@
 ## C# child processes and the invariant flag
 - `test-suite.sh` sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` on an ICU-less host, but the C# Claimer and Pool tests start their children with a cleared environment. The flag must be on their whitelist (`ClaimerSidecarTests.StartClaimer`, `RunnerScriptTests.PoolCommand`), or 42 csharp cases abort with "Couldn't find a valid ICU package". Each whitelist passes a variable only when it is set, so ICU hosts are unaffected.
 
+## Partly built cards and the Stage-0 gate (BEH-SECAGENT-1, 2026-12-03)
+- `check kit-ui` fails a mapped test on a `pending` card ("delete the pending line"). A card whose switch is built but whose audit is not stays pending, so its tests stay unmapped in `kit-ui.tests.json` until the card is built.
+- Both ICU-locale tests (`Report_reproduces_Node_on_the_branches_the_goldens_miss`, `Globalization_is_ICU_so_locale_order_is_reachable`) pass with ICU loaded and no invariant flag; run them with `--filter` if the sandbox has ICU.
+
+## Backend child processes and ICU in this sandbox (2026-12-11, beh-secagent-1)
+- ICU deb: `libicu72_72.1-3+deb12u1_arm64.deb` from `deb.debian.org/debian/pool/main/i/icu/`, unpacked with `dpkg -x` into `/tmp/localpkgs/root`. `kill` still needs the shim in `/tmp/killshim`.
+- The parent test process loads ICU fine with `LD_LIBRARY_PATH` set. The claimer and pool tests start children with a cleared environment (only PATH, HOME, DOTNET_ROOT), and those children still abort with "Couldn't find a valid ICU package" (about 40 tests in `ClaimerSidecarTests` and `RunnerScriptTests`) even with a `dotnet` wrapper on PATH. Not root-caused.
+- With `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` exported, those children pass. Only the two `ReportConformanceTests` (locale order) fail, which is the expected environmental result here. Full run: 2523 of 2525 pass.
 ## Integrations page and the secrets seam (BEH-PROJCONF-1, bundle beh-projconf-1)
 - `ISecretStore` (Abstractions/Services) is write-only: it has `Write` and `List`, and no read. The default is `UnconfiguredSecretStore`, which refuses both with 503 `no-vault`, so no value is ever kept in memory by accident. No OCI Vault adapter is written; it needs his vault and access rules (BEH-USERS-5).
 - Runner and claimer tests (`RunnerScriptTests`, `ClaimerSidecarTests`) start a child `dotnet` with a scrubbed environment (only HOME, DOTNET_ROOT, PATH and the invariant flag). `LD_LIBRARY_PATH` never reaches them, so in this sandbox they fail with "Couldn't find a valid ICU package" unless `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` is set. With that flag all 151 pass. Do not chase this as a code failure.
@@ -140,3 +148,10 @@
 ## Spec structure and the .kit extension (BEH-SPACE-4, bundle beh-space-4)
 - BEH-SPACE-4 is a design job parked on his answer (`needs-context`, "I build nothing" until he says). Its bundle's test plan renames every `.beh` to `.kit`, which is a build. Do not build the rename until he answers.
 - The bundle says BEH-USERS-12 lands first, but it is not finished: holiday-planning's spec is already in its own repo's `.kit/` (2026-11-13), and Kit's own move waits on kit#919. Re-check BEH-USERS-12's state before sequencing any rename.
+
+## ICU in the runner tests' child processes (2026-12-10, BEH-SPECAGENT-5 build)
+- `ClaimerSidecarTests` and `RunnerScriptTests` start the C# claimer/pool with a cleared environment that passes only PATH, HOME, DOTNET_ROOT and the invariant flag. A host ICU put on `LD_LIBRARY_PATH` does not reach the child, so the `csharp` cases die with "Couldn't find a valid ICU package" (42 cases, 37 methods). The same 42 fail on the base commit: pre-existing, not a code fault. The `bash` cases pass.
+- The parent test run needs ICU (see the Running-the-tests section); the child does not inherit it. Fixing this means changing the harness, not the sandbox.
+
+## KitRouter.cs size cap (BEH-DEBT-2)
+- `SourceSizeTests` grandfathers `KitRouter.cs` at its measured size (1857 after BEH-SPECAGENT-5). Growing it fails the suite. New routes go in a partial file: `KitRouter.Research.cs` (research, its GET trigger), `KitRouter.Notes.cs` (TriagedNotes). Lower the cap in the same change when the file shrinks.

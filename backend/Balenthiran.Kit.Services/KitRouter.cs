@@ -47,6 +47,7 @@ namespace Balenthiran.Kit.Services;
 /// <param name="runnerPool">The runner pool (BEH-USERS-9), when <c>KIT_RUNNER_POOL_TOKEN</c> is set: a run started with a repo and a task is queued here for a pod to claim. None means the launcher alone starts runs.</param>
 /// <param name="pipeline">The agent pipeline (BEH-ORCH-3), when <c>KIT_PIPELINE</c> is on: a note or a behaviour request queues a triage run. None means a note starts nothing.</param>
 /// <param name="collaborators">Who works on each of the operator's repos (BEH-USERS-15). None means no project of his is shared, as before.</param>
+/// <param name="research">The market research a new project gets at its start, and a run when he asks (BEH-SPECAGENT-5). None means the kit-anthropic key is not set.</param>
 public sealed partial class KitRouter(
     ICorpusDirectory corpora,
     IProjectViewer viewer,
@@ -85,7 +86,7 @@ public sealed partial class KitRouter(
     Pipeline? pipeline = null,
     string? botReadToken = null,
     IRepoCollaborators? collaborators = null,
-    ISecretStore? secrets = null) : IKitRouter
+    ISecretStore? secrets = null, IMarketResearch? research = null) : IKitRouter
 {
     private const string Cookie = "kit_session";
 
@@ -337,7 +338,7 @@ public sealed partial class KitRouter(
 
             try
             {
-                return Json(200, viewer.View(app));
+                return Json(200, ViewOf(app, cookie));
             }
             catch (ProjectionFailedException e)
             {
@@ -602,12 +603,14 @@ public sealed partial class KitRouter(
         var gm = GoalRoute.Match(pathname);
         var tm = TriageRoute.Match(pathname);
         var cm = ChatRoute.Match(pathname);
+        var rs = ResearchAskRoute.Match(pathname);
         var sec = SecretsRoute.Match(pathname);
         var km = ConflictsRoute.Match(pathname);
         var xm = DepthRoute.Match(pathname);
         var wm = PipelineRoute.Match(pathname);
         var rm = ReviewRoute.Match(pathname);
-        var m = rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : sec.Success ? sec : Behaviours.Match(pathname);
+        var secm = SecurityRoute.Match(pathname);
+        var m = secm.Success ? secm : rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : rs.Success ? rs : sec.Success ? sec : Behaviours.Match(pathname);
         if (!m.Success)
         {
             return Json(404, new ApiError { Error = "no-such-route", Reason = $"nothing accepts a POST at {pathname}" });
@@ -651,6 +654,8 @@ public sealed partial class KitRouter(
             return ChatTurn(app, b);
         }
 
+        if (rs.Success) return ResearchAsked(app); // BEH-SPECAGENT-5: his ask for research again, past the same gates.
+
         // ONE edit at a time: read the file, write it, commit, push. Kestrel serves requests in
         // parallel, where ui.js never could (one thread, synchronous git), so two edits at once
         // would race on the same corpus text and on git's index lock (kit#165).
@@ -665,6 +670,7 @@ public sealed partial class KitRouter(
                 : gm.Success ? SetGoal(app, b)
                 : km.Success ? SetConflictMode(app, b)
                 : xm.Success ? SetDepth(app, b)
+                : secm.Success ? SetSecurity(app, b)
                 : rm.Success ? SetReviewCadence(app, b)
                 : dm.Success ? ReviewDecision(app, dm.Groups[2].Value, b)
                 : Edit(app, m, b);
@@ -1286,44 +1292,6 @@ public sealed partial class KitRouter(
     }
 
     /// <summary>
-    /// BEH-ARCH-3: choose how involved the user is in this project — the <c># kit:depth</c> line in the
-    /// project's primary file, committed like any edit; behaviours, the default, is no line. Same shape and
-    /// refusals as <see cref="SetConflictMode"/>.
-    /// </summary>
-    private KitResponse SetDepth(string app, JsonElement body)
-    {
-        if (Field(body, "mode") is not { ValueKind: JsonValueKind.String } mode || !DepthDirective.Modes.Contains(mode.GetString()!))
-        {
-            return Json(400, new ApiError { Error = "bad-request", Reason = $"mode must be one of {string.Join(", ", DepthDirective.Modes)}" });
-        }
-
-        string project;
-        try
-        {
-            project = viewer.View(app).Project;
-        }
-        catch (ProjectionFailedException e)
-        {
-            return Json(500, new ApiError { Error = "projection-failed", Reason = e.Message });
-        }
-
-        if (project != app)
-        {
-            return Json(409, new ApiError { Error = "not-primary", Reason = $"{app} is part of project {project}; the choice lives in {project}'s own file, so set it there" });
-        }
-
-        var chosen = mode.GetString()!;
-        var result = writer.SetDepth(corpora.ReadText(app), chosen);
-        if (!result.Ok)
-        {
-            return Json(409, new ApiError { Error = result.Error!, Reason = result.Reason! });
-        }
-
-        corpora.WriteText(app, result.Text!);
-        return Json(200, GitOutcome(corpora.FullPath(app), $"set how involved the user is in {app} to {chosen}", app, new WriteOutcome { App = app, File = corpora.RelativePath(app), Note = NotCommitted }));
-    }
-
-    /// <summary>
     /// BEH-SETTINGS-5: choose how busy the agent is when nothing is asked of it — the
     /// <c># kit:idle</c> line in Kit's own primary file, committed like any edit. Operator-only, by the
     /// gate every write sits behind. Named, not toggled, so a double press is a no-op.
@@ -1848,18 +1816,6 @@ public sealed partial class KitRouter(
         at + 2 < s.Length && Uri.IsHexDigit(s[at + 1]) && Uri.IsHexDigit(s[at + 2])
             ? Convert.ToByte(s.Substring(at + 1, 2), 16)
             : null;
-
-    /// <summary>BEH-TICKET-12: <paramref name="app"/>'s notes, each marked triaged when the pipeline's record says a triage took it.</summary>
-    private List<Note> TriagedNotes(string app)
-    {
-        var notes = Notes.Parse(corpora.ReadNotesText(app));
-        foreach (var note in notes)
-        {
-            note.Triaged = pipeline?.IsTriaged(app, note) == true;
-        }
-
-        return notes;
-    }
 
     private static KitResponse Json(int status, object body) => new() { Status = status, ContentType = "application/json", Body = body };
 }
