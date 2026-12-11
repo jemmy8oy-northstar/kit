@@ -190,4 +190,20 @@ describe('BEH-CHATV2-3: a short message that picks how to go through the items p
     expect(modeSaid('Thought?')).toBeNull()
     expect(modeSaid('No I kind of feel like building can happen whilst triaging is taking place, longer runs are fine')).toBeNull()
   })
+
+  // A blind review of kit#1041: a word anywhere in a short answer hijacked it, so "Change it" lost his reply.
+  it.each([
+    'keep the quick add button',
+    'I need more time to think',
+    'make it a quick action',
+    'talk it through',
+    'longer runs are fine',
+  ])('an answer that only uses the word is not a mode: %s', (said) => expect(modeSaid(said)).toBeNull())
+
+  it.each([
+    ['quick', 'quick'],
+    ['Longer.', 'talk'],
+    ["I've got more time today", 'talk'],
+    ['easy ones first', 'quick'],
+  ])('a mode said alone or about the items still is: %s', (said, mode) => expect(modeSaid(said)).toBe(mode))
 })

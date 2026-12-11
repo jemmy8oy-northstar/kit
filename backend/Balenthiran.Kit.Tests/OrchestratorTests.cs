@@ -165,26 +165,61 @@ public class OrchestratorTests
     // ---- BEH-ORCH-3: one orchestrator per project ------------------------------------------------
 
     [Fact]
-    public void BEH_ORCH_3_Startable_gives_one_queued_item_per_project_in_queue_order()
+    public void BEH_ORCH_3_Startable_gives_one_queued_item_per_project_and_stage_in_queue_order()
     {
         var a1 = Item(PipelineStage.Triage, WorkItemStatus.Queued, "alpha", "a-one");
         var b1 = Item(PipelineStage.Design, WorkItemStatus.Queued, "beta", "b-one");
         var a2 = Item(PipelineStage.Triage, WorkItemStatus.Queued, "alpha", "a-two");
         var b2 = Item(PipelineStage.Implement, WorkItemStatus.Queued, "beta", "b-two");
 
-        Assert.Equal([a1, b1], Orchestrator.Startable([a1, b1, a2, b2]));
-        Assert.Equal([b2, a2], Orchestrator.Startable([b2, a2, b1, a1]));
+        // a2 is a second triage of alpha, so it waits behind a1; b2 is a build, a different stage kind from b1's design.
+        Assert.Equal([a1, b1, b2], Orchestrator.Startable([a1, b1, a2, b2]));
+        Assert.Equal([b2, a2, b1], Orchestrator.Startable([b2, a2, b1, a1]));
     }
 
     [Fact]
-    public void BEH_ORCH_3_A_project_with_a_running_item_waits_and_other_projects_are_not_held_up()
+    public void BEH_ORCH_3_A_triage_and_a_build_of_one_project_are_both_startable_at_once()
+    {
+        var triage = Item(PipelineStage.Triage, WorkItemStatus.Queued, "alpha", "a-one");
+        var build = Item(PipelineStage.Implement, WorkItemStatus.Queued, "alpha", "a-two");
+
+        Assert.Equal([triage, build], Orchestrator.Startable([triage, build]));
+    }
+
+    [Fact]
+    public void BEH_ORCH_3_A_second_triage_waits_while_one_is_live_and_a_second_build_waits_while_one_is_live()
+    {
+        var liveTriage = Item(PipelineStage.Triage, WorkItemStatus.Running, "alpha", "a-one");
+        var secondTriage = Item(PipelineStage.Triage, WorkItemStatus.Queued, "alpha", "a-two");
+        var build = Item(PipelineStage.Implement, WorkItemStatus.Queued, "alpha", "a-three");
+
+        // The build is another stage kind, so it starts beside the live triage; the second triage does not.
+        Assert.Equal([build], Orchestrator.Startable([liveTriage, secondTriage, build]));
+
+        var liveBuild = Item(PipelineStage.Implement, WorkItemStatus.Running, "alpha", "a-three");
+        var secondBuild = Item(PipelineStage.Implement, WorkItemStatus.Queued, "alpha", "a-four");
+        Assert.Empty(Orchestrator.Startable([liveBuild, secondBuild]));
+        Assert.Equal([secondTriage], Orchestrator.Startable([liveBuild, secondTriage]));
+    }
+
+    [Fact]
+    public void BEH_ORCH_3_A_queued_item_of_a_stage_with_a_live_run_waits_and_other_projects_are_not_held_up()
     {
         var running = Item(PipelineStage.Design, WorkItemStatus.Running, "alpha", "a-one");
-        var waiting = Item(PipelineStage.Triage, WorkItemStatus.Queued, "alpha", "a-two");
+        var waiting = Item(PipelineStage.Design, WorkItemStatus.Queued, "alpha", "a-two");
         var other = Item(PipelineStage.Triage, WorkItemStatus.Queued, "beta", "b-one");
 
         Assert.Equal([other], Orchestrator.Startable([waiting, running, other]));
         Assert.Empty(Orchestrator.Startable([running, waiting]));
+    }
+
+    [Fact]
+    public void BEH_SCHED_1_a_build_on_the_schedule_does_not_hold_back_a_triage_of_its_project()
+    {
+        var build = Item(PipelineStage.Implement, WorkItemStatus.Running, "alpha", "a-one");
+        var triage = Item(PipelineStage.Triage, WorkItemStatus.Queued, "alpha", "a-two");
+
+        Assert.Equal([triage], Orchestrator.Startable([build, triage]));
     }
 
     [Fact]
