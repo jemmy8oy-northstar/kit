@@ -1,6 +1,7 @@
 # Kit keeps a rough sense of how technical each user is, and pitches replies to it
 Work-item: beh-chat-18
 Flag: the profile is read per chat from his own messages with a short word list and a half-of-messages threshold, not kept per user, and the hand-edit signal is not read; four existing triage tests and one depth test now expect the plain-owner wording line (level: high)
+Review: escalated — the build is a per-chat word-list guess, not kept per user and blind to the hand-edit sign, short of his own contract on the card ("keeps a rough profile of each user ... whether they hand-edit the repo"); the gaps are recorded honestly as contract left and the card stays pending, but whether this slice is acceptable, and whether existing chats should now get the plain-owner wording line (the five changed tests), is his call. Silence: keep the per-chat wording-only slice as a first step, leave BEH-CHAT-18 pending with the contract left lines as the remainder, and make a per-user store plus the hand-edit sign the next bundle on this card
 Cards:
 - BEH-CHAT-18
 Notes:
