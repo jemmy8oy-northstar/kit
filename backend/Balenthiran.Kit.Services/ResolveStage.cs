@@ -19,7 +19,12 @@ public static class ResolveStage
             .Append(" into ").Append(baseBranch).Append(" conflicts with ").Append(baseBranch).Append(". Your job is to bring the branch up to date with it.\n\n");
         sb.Append("Steps:\n");
         sb.Append("1. Check out branch ").Append(branch).Append(" from origin. It is the pull request's own branch, and the only branch you change.\n");
-        sb.Append("2. Merge origin/").Append(baseBranch).Append(" into it (a merge, not a rebase). Git will stop at the conflicts.\n");
+        sb.Append("2. Merge origin/").Append(baseBranch).Append(" into it (a merge, not a rebase). Git will usually stop at the conflicts.\n");
+        // claude-code-bot#151: .gitattributes merges .kit/memory.md by union, which GitHub's mergeability check ignores.
+        // So a pull request whose only overlap is that log reads as conflicting on GitHub while a local merge finishes
+        // cleanly, and runs that found "no conflicts" pushed nothing: kit-ui/beh-transcript-1 and parallel-stages-run-cap
+        // stopped on 2026-12-11 as "still conflicts" with a clean merge waiting to be pushed.
+        sb.Append("   If the merge finishes without stopping, that is expected (.kit/memory.md merges by union here, which GitHub cannot see), and the merge commit is still the fix: GitHub keeps calling the pull request conflicting until it is pushed. Go on to step 4 and push it; never end the run with an unpushed merge.\n");
         sb.Append("3. Resolve each conflict keeping the intent of both sides: what the branch added and what ").Append(baseBranch)
             .Append(" changed must both still work. Read the bundle below to see what the branch is for. Change nothing the conflicts do not need.\n");
         sb.Append("4. Run `git grep -n -E '^(<<<<<<<|=======|>>>>>>>)( |$)'`: it must find nothing. Then run ").Append(TestStage.WholeSuite).Append(", and make it pass.\n");
