@@ -1427,6 +1427,24 @@ describe('BEH-CHATV2-3: Chat v2 asks in short, keeps leading, and asks one decis
     expect(screen.getByText('Got time for some longer ones')).toBeTruthy()
   })
 
+  // 19:01Z screenshot: "Could not reach Kit", yet the note had been saved, and his "Try again" saved it twice.
+  it('a note whose write answered with an error but is among the notes is said as saved; one that is not stays failed', async () => {
+    mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: '', remaining: 8, action: { kind: 'note', text: 'Stages run in parallel.' } } }))
+    runsNow = []
+    refuse = /\/notes$/
+    notesNow = [{ at: '2026-12-10 19:00Z', kind: 'note', behaviour: null, resolves: null, text: 'Stages run in parallel.' }]
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.change(box(), { target: { value: 'save that' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await kitLine(/^Saved as a note on alpha: “Stages run in parallel\.”$/)
+    expect(screen.queryByText(/did not go through/)).toBeNull()
+    notesNow = []
+    fireEvent.change(box(), { target: { value: 'save it again' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await kitLine(/^That did not go through, so nothing was done/)
+  })
+
   // 19:01Z: "also it stopped driving".
   it('a reply that leaves the item open with nothing to tap ends with Kit asking it again', async () => {
     let n = 0

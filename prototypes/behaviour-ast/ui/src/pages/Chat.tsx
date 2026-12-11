@@ -448,7 +448,9 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       // On the project the turn was about, not tied to the item, so it works with none in hand (his 19:04Z note).
       const text = action.text
       try {
-        await leaveNote(about, text, undefined, 'chat')
+        await leaveNote(about, text, undefined, 'chat').catch(async (e) => {
+          if (!(await landed(about, text))) throw e
+        })
         const shown = text.length > 200 ? `${text.slice(0, 200)}…` : text
         setLines((ls) => [
           ...ls,
@@ -464,7 +466,9 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       // the question is about when it next works. Undone the way a note is.
       const text = `Question for the coding agent: ${action.text}`
       try {
-        await leaveNote(about, text, undefined, 'chat')
+        await leaveNote(about, text, undefined, 'chat').catch(async (e) => {
+          if (!(await landed(about, text))) throw e
+        })
         setLines((ls) => [
           ...ls,
           {
@@ -897,6 +901,22 @@ async function dismissAnswer(app: string, id: string | null, text: string): Prom
   const index = notes.map((n) => on(n) && flat(n.text) === flat(text)).lastIndexOf(true)
   if (index < 0) throw new Error('the note is no longer among the notes, so there is nothing to dismiss')
   return dismissNote(app, index, notes[index].at)
+}
+
+/**
+ * His kit#1003 19:01Z screenshot: saving a note said "Could not reach Kit", yet the note was saved, and his "Try
+ * again" saved it a second time (kit-ui.notes.md, 2026-12-10 19:00Z and 19:01Z). A write whose answer was lost
+ * may still have landed, so before it is called failed, the project's notes are read for a note with no item
+ * and exactly those words. A note the read cannot find, or a read that fails, leaves the failure standing.
+ */
+async function landed(app: string, text: string): Promise<boolean> {
+  try {
+    const { notes } = await fetchNotes(app)
+    const flat = (s: string) => s.replace(/\s+/g, ' ').trim()
+    return notes.some((n) => !n.behaviour && flat(n.text) === flat(text))
+  } catch {
+    return false
+  }
 }
 
 /** The most of an item's question the agent is told inline; the whole card is in its context anyway. */
