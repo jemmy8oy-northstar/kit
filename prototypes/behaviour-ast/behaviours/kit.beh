@@ -798,7 +798,7 @@ behaviour BEH-NAV-4 "The site follows GitHub's layout: a global top bar, and a r
 
 behaviour BEH-NAV-5 "Notifications is a menu entry for him alone, and no other user sees it"
   source defined kit.notes.md#2026-12-01-2305Z
-  review denied Another signed-in user sees no Notifications entry, and the notifications page refuses them under the existing sign-in gate (BEH-GATE-H1), with no new check. They do not get an empty feed.
+  review approved
   priority 2
   actor engineer
   when opens page:KitBoard
