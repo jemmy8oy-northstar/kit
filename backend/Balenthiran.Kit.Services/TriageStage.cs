@@ -95,9 +95,7 @@ public static class TriageStage
         IReadOnlyList<PipelineTicket>? malformed = null)
     {
         // BEH-TICKET-5: a ticket whose bundle is malformed is listed under its own heading, not among the open tickets.
-        var ticketSection = TicketSection((tickets ?? []).Where(t => !IsMalformed(t)).ToList());
-        var malformedSection = MalformedSection(malformed ?? []);
-        var silentSection = SilentSection(silent ?? []);
+        var openTickets = (tickets ?? []).Where(t => !IsMalformed(t)).ToList();
         var spec = specPath ?? "the project's spec file";
         var sb = new StringBuilder();
         sb.Append("You are the triage stage for project \"").Append(project).Append("\". Your job is to turn notes into a spec change and collect context, not to write tests or code.\n\n");
@@ -111,7 +109,7 @@ public static class TriageStage
         // BEH-ORCH-16 slice 2: the first agent writes the spec change; the design stage after it only plans the tests.
         sb.Append("   a. Edit the spec at ").Append(spec).Append(". For each existing card the notes touch, add or correct its contract lines so they say what the notes ask. Reuse a card already sourced from the note. For each new card, add a behaviour card shaped like the cards around it, with a new id in the same area and the lines \"review unreviewed\" and \"pending\". Start every contract line you write with \"contract my assumption:\". Change no other card. Delete no card: when a note says one should go, add to it \"contract my assumption: delete this card, because <reason>\".\n");
         sb.Append("   b. Write one bundle at ").Append(BundlePath("<work-item-slug>")).Append(", listing under Cards the ids of every card you added or changed.\n");
-        if (ticketSection.Length > 0)
+        if (TicketSection(openTickets).Length > 0)
         {
             sb.Append("   When a note covers the same thing as an open ticket listed below, report a bundle with THAT ticket's slug (an update of it: keep what still holds, add what the note brings) and do NOT open a second work item for it. Use a new slug only for work no open ticket covers.\n");
         }
@@ -130,6 +128,17 @@ public static class TriageStage
         sb.Append("A note that is an idea for later, not work to do now, goes in the work item \"").Append(Backlog)
             .Append("\" with a Flag line saying why and its card lines (existing ids, or \"new: <title>\"). It is neither specced nor built.\n\n");
 
+        // The ticket, malformed and silent lists share what the instructions and the first note leave, so they can never
+        // crowd out every note: each list was capped on its own, three caps outgrew the task, and kit-ui's triage stopped
+        // on a 400-character note (claude-code-bot#151). A list cut short says how many it left out.
+        var firstPart = notes.Count == 0 ? 0 : NotePart(notes[0].Ref, notes[0].Text, Math.Min(MaxNoteChars, MaxTotalNoteChars)).Length;
+        var room = KitRouter.MaxTask - Reserve - 40 - sb.Length - firstPart;
+        var ticketSection = Fit(TicketSection(openTickets, Math.Min(MaxTicketChars, room)), "open tickets", room);
+        room -= ticketSection.Length;
+        var malformedSection = Fit(MalformedSection(malformed ?? [], Math.Min(MaxTicketChars, room)), "malformed bundles", room);
+        room -= malformedSection.Length;
+        var silentSection = Fit(SilentSection(silent ?? [], Math.Min(MaxTicketChars, room)), "blocked tickets with no reply", room);
+
         var noteParts = new List<string>();
         var budget = MaxTotalNoteChars;
         var cut = false;
@@ -138,9 +147,7 @@ public static class TriageStage
         {
             var allowed = Math.Min(MaxNoteChars, budget);
             var shown = text.Length <= allowed ? text : text[..allowed];
-            var part = $"\n### {reference}\n" + (shown.Length < text.Length
-                ? $"{shown}\n[truncated: {text.Length - shown.Length} more characters, read {reference} for the rest]\n"
-                : $"{shown}\n");
+            var part = NotePart(reference, text, allowed);
             if (sb.Length + 40 + used + part.Length + ticketSection.Length + malformedSection.Length + silentSection.Length > KitRouter.MaxTask - Reserve)
             {
                 break;
@@ -195,13 +202,29 @@ public static class TriageStage
     }
 
     /// <summary>
+    /// <paramref name="section"/> when it fits in <paramref name="room"/>; otherwise one line saying the list was left out, so
+    /// a heading too long for what is left cannot push the notes out. Empty stays empty.
+    /// </summary>
+    private static string Fit(string section, string what, int room) =>
+        section.Length == 0 || section.Length <= room ? section : $"\n[{what}: left out of this run for room; a later triage lists them]\n";
+
+    /// <summary>A note as the task shows it: its ref as a heading, then its text cut to <paramref name="allowed"/> characters.</summary>
+    private static string NotePart(string reference, string text, int allowed)
+    {
+        var shown = text.Length <= allowed ? text : text[..allowed];
+        return $"\n### {reference}\n" + (shown.Length < text.Length
+            ? $"{shown}\n[truncated: {text.Length - shown.Length} more characters, read {reference} for the rest]\n"
+            : $"{shown}\n");
+    }
+
+    /// <summary>
     /// BEH-ORCH-11: the project's tickets not yet built (new, ready, planned) as "- slug [state] title (cards)", highest
     /// priority first and newest first among equals, at most <see cref="MaxTickets"/> lines and
     /// <see cref="MaxTicketChars"/> characters; the rest are counted. Empty when there is no open ticket.
     /// <paramref name="tickets"/> are in the store's order, oldest first. A built ticket is not listed: an update to it
     /// would send its item back to spec and leave its pull request behind, so follow-up work on it is a new ticket.
     /// </summary>
-    public static string TicketSection(IReadOnlyList<PipelineTicket> tickets)
+    public static string TicketSection(IReadOnlyList<PipelineTicket> tickets, int limit = MaxTicketChars)
     {
         var open = tickets
             .Select((t, i) => (Ticket: t, Order: i))
@@ -223,7 +246,7 @@ public static class TriageStage
             var cardList = string.Join(", ", t.Cards.Take(MaxTicketCards).Select(c => Short(c, MaxTicketTitle)));
             var more = t.Cards.Count > MaxTicketCards ? $" +{t.Cards.Count - MaxTicketCards} more" : "";
             var line = $"- {t.Slug} [{t.State.ToString().ToLowerInvariant()}] {Short(t.Title, MaxTicketTitle)} ({cardList}{more})\n";
-            if (sb.Length + line.Length > MaxTicketChars - 80)
+            if (sb.Length + line.Length > limit - 80)
             {
                 break;
             }
@@ -244,7 +267,7 @@ public static class TriageStage
     /// BEH-TICKET-3: the blocked tickets he has not answered, each with the default written on its question, as
     /// "- slug [state] title: default" lines under a heading triage is told to act on. Empty when there are none.
     /// </summary>
-    public static string SilentSection(IReadOnlyList<PipelineTicket> silent)
+    public static string SilentSection(IReadOnlyList<PipelineTicket> silent, int limit = MaxTicketChars)
     {
         if (silent.Count == 0)
         {
@@ -256,7 +279,7 @@ public static class TriageStage
         foreach (var t in silent.Take(MaxTickets))
         {
             var line = $"- {t.Slug} [{t.State.ToString().ToLowerInvariant()}] {Short(t.Title, MaxTicketTitle)}: {DefaultOf(t.BlockedBecause)}\n";
-            if (sb.Length + line.Length > MaxTicketChars - 80)
+            if (sb.Length + line.Length > limit - 80)
             {
                 break;
             }
@@ -278,7 +301,7 @@ public static class TriageStage
     /// triage is told to act on: rewrite that bundle, keep its cards and notes, and report it under the ticket's slug. Empty
     /// when there is none.
     /// </summary>
-    public static string MalformedSection(IReadOnlyList<PipelineTicket> malformed)
+    public static string MalformedSection(IReadOnlyList<PipelineTicket> malformed, int limit = MaxTicketChars)
     {
         if (malformed.Count == 0)
         {
@@ -293,7 +316,7 @@ public static class TriageStage
         foreach (var t in malformed)
         {
             var line = $"- {t.Slug} [{t.State.ToString().ToLowerInvariant()}] {Short(t.Title, MaxTicketTitle)}: {Short(t.StoppedBecause ?? "", 200)}\n";
-            if (sb.Length + line.Length > MaxTicketChars - 80)
+            if (sb.Length + line.Length > limit - 80)
             {
                 break;
             }
