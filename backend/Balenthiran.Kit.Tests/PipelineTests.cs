@@ -475,6 +475,7 @@ public class PipelineTests
         var build = rig.Store.Create("operator", "kit-ui", "m", "h3", clock.GetUtcNow(), "a-page", "build");
         rig.Pool.Enqueue(build, "tok", "o/ui", "t", "dev", 15);
 
+        Assert.Equal(test.Id, Assert.IsType<PoolClaim>(rig.Claim()).Id);
         Assert.Equal(build.Id, Assert.IsType<PoolClaim>(rig.Claim()).Id);
         Assert.True(RunnerPool.GoesFirst("test") && RunnerPool.GoesFirst("resolve"));
         Assert.False(RunnerPool.GoesFirst("build") || RunnerPool.GoesFirst("triage") || RunnerPool.GoesFirst(null));
@@ -653,7 +654,8 @@ public class PipelineTests
 
         rig.Finish(second);
 
-        var third = Assert.IsType<PoolClaim>(rig.Claim());
+        Assert.IsType<PoolClaim>(rig.Claim());
+        var third =Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Contains("note-150", third.Task);
         Assert.DoesNotContain("note-001", third.Task);
         Assert.DoesNotContain("note-first", third.Task);
@@ -918,7 +920,7 @@ public class PipelineTests
     }
 
     [Fact]
-    public void A_running_build_holds_the_projects_next_triage_until_it_ends()
+    public void A_running_build_does_not_hold_back_the_projects_next_triage()
     {
         using var rig = new Rig();
         rig.Note("first note");
@@ -927,10 +929,9 @@ public class PipelineTests
         var build = Assert.IsType<PoolClaim>(rig.Claim());
 
         rig.Note("second note");
-        Assert.Null(rig.Claim());
+        Assert.Contains("second note", Assert.IsType<PoolClaim>(rig.Claim()).Task);
 
         rig.FinishWith(build, new { slug = "list-sorting", text = Built("list-sorting") });
-        Assert.Contains("second note", Assert.IsType<PoolClaim>(rig.Claim()).Task);
     }
 
     // The bundle as a spec run leaves it: a test plan added to the end of its Context.
@@ -1399,7 +1400,7 @@ public class PipelineTests
     }
 
     [Fact]
-    public void A_triage_that_updates_a_bundle_waiting_for_spec_hands_the_spec_the_new_bundle()
+    public void A_triage_that_updates_a_bundle_whose_spec_is_already_running_leaves_that_run_its_bundle_and_one_item()
     {
         using var rig = new Rig();
         rig.Note("first note");
@@ -1407,12 +1408,13 @@ public class PipelineTests
         rig.Note("second note");
         rig.FinishWith(first, new { slug = "list-sorting", text = BundleText("list-sorting") });
 
-        // The second triage goes first, and reports the same work item with more context.
-        rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = BundleText("list-sorting").Replace("sort by date", "sort by date, newest first") });
-
+        // The spec is Running beside this triage (BEH-ORCH-3), so the second triage's update does not replace it.
+        var second = Assert.IsType<PoolClaim>(rig.Claim());
         var spec = Assert.IsType<PoolClaim>(rig.Claim());
-        Assert.Contains("newest first", spec.Task);
-        Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
+        rig.FinishWith(second,new { slug = "list-sorting", text = BundleText("list-sorting").Replace("sort by date", "sort by date, newest first") });
+
+        Assert.DoesNotContain("newest first", spec.Task);
+        Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting" && i.Status == WorkItemStatus.Running);
     }
 
     [Fact]
@@ -1436,28 +1438,26 @@ public class PipelineTests
 
         var next = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Contains("second note", next.Task);
-        Assert.Null(rig.Claim());
-        rig.FinishWith(next, new { slug = "three", text = BundleText("three") });
-
         var first = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Contains("Work-item: one", first.Task);
         Assert.Null(rig.Claim());
+        rig.FinishWith(next, new { slug = "three", text = BundleText("three") });
+        Assert.Null(rig.Claim());
         rig.FinishWith(first, new { slug = "one", text = Specced("one") });
 
-        // An item goes on to its build before the next item is specced: one piece of work is finished at a time.
+        // One live run per stage kind per project: the item's build and the next item's spec start together, one of each.
         var build = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Contains("You are the implement stage", build.Task);
         Assert.Contains("Work-item: one", build.Task);
-        Assert.Null(rig.Claim());
-        rig.FinishWith(build, new { slug = "one", text = Built("one") });
-
         var second = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Contains("Work-item: two", second.Task);
         Assert.Contains("You are the design stage", second.Task);
+        Assert.Null(rig.Claim());
+        rig.FinishWith(build, new { slug = "one", text = Built("one") });
     }
 
     [Fact]
-    public void A_later_triage_updating_a_bundle_replaces_its_item_and_a_bad_update_drops_the_old_bundle()
+    public void A_bad_update_from_a_later_triage_does_not_stop_an_item_whose_spec_is_already_running()
     {
         using var rig = new Rig();
         rig.Note("first note");
@@ -1468,8 +1468,8 @@ public class PipelineTests
         rig.FinishWith(rig.Claim()!, new { slug = "list-sorting", text = "# broken" });
 
         var item = Assert.Single(rig.Pipeline!.Items(), i => i.Slug == "list-sorting");
-        Assert.Equal(WorkItemStatus.Stopped, item.Status);
-        Assert.Null(rig.Pipeline.Bundle("demo", "list-sorting"));
+        Assert.Equal(WorkItemStatus.Running, item.Status);
+        Assert.NotNull(rig.Pipeline.Bundle("demo", "list-sorting"));
     }
 
     [Fact]
@@ -1697,7 +1697,7 @@ public class PipelineTests
     }
 
     [Fact]
-    public void BEH_ORCH_4_a_queued_triage_goes_before_the_scheduled_card()
+    public void BEH_ORCH_4_a_queued_triage_runs_beside_the_scheduled_card_and_is_claimed_first()
     {
         using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n");
 
@@ -1705,7 +1705,7 @@ public class PipelineTests
 
         var claim = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Contains("You are the triage stage", claim.Task);
-        Assert.Contains(rig.Pipeline!.Items(), i => i.Slug == "beh-a" && i.Stage == PipelineStage.Design && i.Status == WorkItemStatus.Queued);
+        Assert.Contains(rig.Pipeline!.Items(), i => i.Slug == "beh-a" && i.Stage == PipelineStage.Design && i.Status == WorkItemStatus.Running);
 
         rig.Finish(claim);
 
@@ -2730,8 +2730,8 @@ public class PipelineTests
     public void BEH_ORCH_11_a_bundle_reported_under_an_open_tickets_slug_updates_it_rather_than_opening_a_second()
     {
         using var rig = new Rig();
+        // No Resume: it would start the open ticket's spec beside this triage (BEH-ORCH-3), which would not take the update.
         var claim = TriageClaim(rig, Seeded("list-sorting"));
-        rig.Pipeline!.Resume();
         var updated = BundleText("list-sorting").Replace("sort by date", "sort by date, newest first", StringComparison.Ordinal).Replace("- BEH-A", "- BEH-A\n- BEH-B", StringComparison.Ordinal);
 
         rig.FinishWith(claim, new { slug = "list-sorting", text = updated });
@@ -5271,13 +5271,11 @@ public class PipelineTests
         var spec = Assert.IsType<PoolClaim>(rig.Claim());
 
         rig.Note("the list should sort by date, newest first");
-        Assert.Null(rig.Claim());
-        rig.FinishWith(spec, new { slug = "list-sorting", text = Specced("list-sorting") });
-
         var second = Assert.IsType<PoolClaim>(rig.Claim());
         Assert.Contains("You are the triage stage", second.Task);
         Assert.Contains("list-sorting", second.Task);
         Assert.Contains("do NOT open a second work item for it", second.Task);
+        rig.FinishWith(spec, new { slug = "list-sorting", text = Specced("list-sorting") });
         rig.FinishWith(second, new { slug = "list-sorting", text = BundleText("list-sorting").Replace("sort by date", "sort by date, newest first") });
         Assert.Equal(["list-sorting"], rig.Tickets.Read("demo").Select(t => t.Slug));
     }
@@ -5933,7 +5931,9 @@ public class PipelineTests
         using var rig = new Rig(ScheduledCorpus, scheduled: true, schedule: "BEH-A\n", tickets: Tickets(Named("ticket-x", TicketState.Ready)));
         rig.Note("sort the list once the import is in");
         rig.FinishWith(rig.Claim()!, new { slug = "beh-a", text = DependentBundle("beh-a", "ticket-x") });
-        Assert.DoesNotContain(rig.Pipeline!.Items(), i => i.Stage == PipelineStage.Design);
+        // Built reading (BEH-ORCH-3): this spec started beside the triage, so ticket-x does not hold it back (review vs BEH-TICKET-13).
+        var held = Assert.Single(rig.Pipeline!.Items(), i => i.Stage == PipelineStage.Design);
+        Assert.Equal(("beh-a", WorkItemStatus.Running), (held.Slug, held.Status));
 
         rig.Tickets.Save(Named("ticket-x", TicketState.Merged));
         rig.Pipeline.ScheduleChanged("demo");

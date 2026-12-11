@@ -7,11 +7,17 @@ namespace Balenthiran.Kit.Services;
 /// BEH-USERS-9's runner pool: a fixed set of runner pods ask Kit for the next queued run, so Kit needs no
 /// cluster access and never starts anything. Queued runs wait here IN MEMORY ONLY: the run token and the task
 /// are never stored (the store keeps the token's SHA-256), so a restart forgets what was waiting, and those runs are
-/// failed at the first claim after it (<see cref="Forgotten"/>). One live run per project: a run waits while another on its
-/// project has been handed out and is not over; other projects are not held up.
+/// failed at the first claim after it (<see cref="Forgotten"/>). One live run per stage kind per project (BEH-ORCH-3): a run
+/// waits while another run of its project and stage kind has been handed out and is not over, so a triage and a build of
+/// one project run beside each other; other projects are not held up. And a user has at most <paramref name="maxConcurrentRuns"/>
+/// live runs across all of their projects (<c>KIT_MAX_CONCURRENT_RUNS</c>): a run that would pass that waits.
 /// </summary>
-public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null) : IAgentRunLauncher
+/// <param name="maxConcurrentRuns">The most live runs one user may have across their projects; <see cref="DefaultMaxConcurrentRuns"/> unless the operator sets <c>KIT_MAX_CONCURRENT_RUNS</c>.</param>
+public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null, int maxConcurrentRuns = RunnerPool.DefaultMaxConcurrentRuns) : IAgentRunLauncher
 {
+    /// <summary>BEH-ORCH-3: the most live runs one user may have across all of their projects when <c>KIT_MAX_CONCURRENT_RUNS</c> is unset.</summary>
+    public const int DefaultMaxConcurrentRuns = 3;
+
     /// <summary>What the operator is told when a run went to the pool.</summary>
     public const string QueuedNote = "queued for the runner pool";
 
@@ -39,7 +45,9 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
 
     private readonly object gate = new();
     private readonly List<Item> queue = [];
-    private readonly Dictionary<string, string> handedOut = new(StringComparer.Ordinal);
+    // (project, stage kind) -> run id for each run handed out and not yet over (BEH-ORCH-3: one live run per stage kind
+    // per project). A run with no stage is its own kind ("").
+    private readonly Dictionary<(string Project, string Kind), string> handedOut = new();
     // Run id -> repo for runs handed out and not yet over, so Kit knows which ONE repo a run's GitHub token may
     // reach. The store keeps it too (BEH-ORCH-8), so after a restart RepoOf answers from there.
     private readonly Dictionary<string, string> repoByRun = new(StringComparer.Ordinal);
@@ -156,12 +164,12 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
     {
         lock (gate)
         {
-            // A project is free again once the run handed out on it is over (or has gone from the store).
-            foreach (var (project, runId) in handedOut.ToList())
+            // A project's stage kind is free again once the run handed out on it is over (or has gone from the store).
+            foreach (var (kind, runId) in handedOut.ToList())
             {
                 if (OverOrGone(runId))
                 {
-                    handedOut.Remove(project);
+                    handedOut.Remove(kind);
                 }
             }
 
@@ -181,7 +189,8 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
         }
     }
 
-    // The oldest queued run whose project is free, test and merge runs only when firstOnly. Called under gate.
+    // The oldest queued run whose project stage kind is free and whose owner is under the cap, test and merge runs only when
+    // firstOnly. Called under gate.
     private PoolClaim? Take(bool firstOnly)
     {
         for (var i = 0; i < queue.Count; i++)
@@ -194,7 +203,8 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
                 continue;
             }
 
-            if (handedOut.ContainsKey(run.Project) || (firstOnly && !GoesFirst(run.Stage)))
+            var kind = (run.Project, run.Stage ?? "");
+            if (handedOut.ContainsKey(kind) || (firstOnly && !GoesFirst(run.Stage)) || AtCap(run.Owner))
             {
                 continue;
             }
@@ -205,7 +215,7 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
                 continue;
             }
 
-            handedOut[run.Project] = run.Id;
+            handedOut[kind] = run.Id;
             repoByRun[run.Id] = item.Repo;
             handedOutAt[run.Id] = Now;
             limitOf[run.Id] = item.MaxSeconds;
@@ -215,6 +225,11 @@ public sealed class RunnerPool(IAgentRunStore store, TimeProvider? clock = null)
 
         return null;
     }
+
+    // BEH-ORCH-3: whether a user already has as many live runs as the cap allows, counted across all their projects.
+    // Called under gate, after TryClaim has dropped the runs that are over.
+    private bool AtCap(string owner) =>
+        handedOut.Values.Count(id => Find(id) is { } r && r.Owner == owner && !AgentRunStatus.IsOver(r.Status)) >= maxConcurrentRuns;
 
     /// <summary>BEH-ORCH-20: the stages a runner takes before any other: a test run, and a merge run resolving a conflict.</summary>
     public static bool GoesFirst(string? stage) => stage is "test" or "resolve" or "fix";

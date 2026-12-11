@@ -85,7 +85,8 @@ public static class ServiceRegistration
         // BEH-USERS-9: with KIT_RUNNER_POOL_TOKEN set, runner pods claim queued runs from Kit; the pool is the launcher.
         if (settings.RunnerPool)
         {
-            services.TryAddSingleton(sp => new RunnerPool(sp.GetRequiredService<IAgentRunStore>()));
+            // BEH-ORCH-3: KIT_MAX_CONCURRENT_RUNS, the most live runs one user may have across their projects (3 unless set).
+            services.TryAddSingleton(sp => new RunnerPool(sp.GetRequiredService<IAgentRunStore>(), maxConcurrentRuns: settings.MaxConcurrentRuns));
             services.TryAddSingleton<IAgentRunLauncher>(sp => sp.GetRequiredService<RunnerPool>());
             services.TryAddSingleton(sp => new RunnerPoolRoutes(sp.GetRequiredService<RunnerPool>(), sp.GetRequiredService<IAgentRunStore>(), settings.RunnerPoolSecret(), settings.RunnerClaimWait, sp.GetService<TimeProvider>(), sp.GetService<IGitHubTokenSource>() as GitHubAppTokenSource, settings.AgentRunMaxAge, sp.GetService<Pipeline>(), sp.GetRequiredService<ISessionCostStore>()));
         }

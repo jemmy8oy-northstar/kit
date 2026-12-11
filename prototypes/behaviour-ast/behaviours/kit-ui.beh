@@ -130,6 +130,7 @@ behaviour BEH-SCHED-1 "A project lists its scheduled behaviours in order, apart 
   contract a pending behaviour not on the schedule is backlog; nothing in the .beh says which
   contract a built behaviour is never listed in either, and an id on the schedule that is no longer pending is shown as done, not dropped silently
   contract my assumption (kit-ui note 2026-12-10 19:01Z): the schedule sets the order of behaviours to build, not the order of runs. A build of one behaviour may run while a triage of the same project is taking place, and a triage does not wait for a build
+  contract built (kit-ui note 2026-12-10 19:01Z): a build of one behaviour does not hold back a triage of its project (Orchestrator.Startable and RunnerPool's per-stage slot), and nothing on the schedule page changed
 
 behaviour BEH-SCHED-2 "A backlog behaviour can be scheduled, and the schedule reordered"
   in FEAT-SCHEDULE
@@ -1573,7 +1574,7 @@ behaviour BEH-ORCH-7 "The runner that takes Kit's runs is a C# program, as Kit i
 behaviour BEH-ORCH-3 "An orchestrator starts each stage in turn: triage, spec, then tests and code, and stops at a flag"
   in FEAT-AGENT-PIPELINE
   source defined kit#672
-  review approved
+  review requested conflict between this card's per-stage reading and BEH-TICKET-13 (kit.beh) and BEH-ORCH-4 (this file): a scheduled card's spec can start beside the queued triage of its project, not after it, so a dependency that triage finds does not hold that spec back (TICKET-13), and "after any queued triage" in BEH-ORCH-4 is read as queue order (ORCH-4's triage is still claimed first). Built this card's reading (no # kit:conflicts line, so build). Approve to keep it; deny to say a scheduled spec waits for its project's triage, and the spec stage is rebuilt to wait
   priority 2
   pending
   actor engineer
@@ -1598,6 +1599,9 @@ behaviour BEH-ORCH-3 "An orchestrator starts each stage in turn: triage, spec, t
   contract my answer: yes. BEH-ORCH-11 replaces the chain this card describes with tickets and one job per stage (context, plan, build, merge), taken in priority order. It went live in kit#794 on 2026-11-14, but each job has its own switch (KIT_PIPELINE_JOB_CONTEXT, _PLAN, _BUILD, _MERGE), and production sets none of them, because each one spends his subscription. So production still runs this card's chain: a note queues a triage, and a triaged item goes straight on to spec and build
   needs-context "Production is live and triages kit and kit-ui notes only, until you widen KIT_PIPELINE_PROJECTS. Switching on the BEH-ORCH-11 jobs is your call (kit#803)."
   contract my assumption (kit-ui note 2026-12-10 19:01Z): a cap on concurrent runs per user, across all of that user's projects, starting at 3 and set by the operator as the setting KIT_MAX_CONCURRENT_RUNS. A run that would take a user past the cap waits and starts when one of that user's runs finishes. The page shows nothing new beyond the setting: runs start beside each other up to the cap
+  contract built (kit-ui note 2026-12-10 19:01Z): one live run per stage kind per project in Orchestrator.Startable and in RunnerPool, and the per-user cap in RunnerPool's claim against KIT_MAX_CONCURRENT_RUNS (KitSettings: 3 unless set; anything but a whole number above zero THROWS); tests in ParallelStagesRunCapTests.cs and OrchestratorTests.cs
+  contract left: a user's own setting for the one-live rule (the "can come later" line above). The page shows nothing new, as the card asks, so no page code was written and no page test was written for it
+  contract known cost (kit-ui note 2026-12-10 19:01Z): a bundle a triage reports for an item whose spec or build is already running is not applied to that run (Pipeline's Record keeps the running item), so that update waits for the next triage of the item
 
 behaviour BEH-ORCH-4 "A backlog card the agent schedules starts at spec, with no triage"
   in FEAT-AGENT-PIPELINE
@@ -1814,6 +1818,7 @@ behaviour BEH-ORCH-14 "A run that outlives its time limit fails and frees its ru
   contract built (runner/entrypoint.sh, RunnerScriptTests.The_agents_home_and_temp_are_on_the_runs_scratch_disk_not_the_small_home_volume): HOME and TMPDIR are set under the run's directory before the clone
   contract my assumption: a run whose runner is lost is failed with "lost" when Kit is next read, not only when a runner next asks for work: on GET /api/runs, on GET /api/pipeline and at each look of the merge job, which all do what a claim did (RunnerPool.FailLost), and each lost run is failed once however many of them happen at the same moment. No timer is added (BEH-ORCH-3). GET /api/pipeline also says when the runner last asked for work, any ask, even one answered with nothing (runner.lastClaim, null before the first since Kit started), and how many queued runs wait for one (runner.waiting), and Runs says "Runner last asked for work 2h 31m ago" when runs wait and that is longer than the 10-minute lease margin
   contract my assumption (kit-ui note 2026-12-10 19:01Z): with parallel stages the one-live rule is per stage kind, so a run ended by its time limit or as lost frees only its own stage's slot on its project; a triage and a build on one project are each bounded separately
+  contract built (kit-ui note 2026-12-10 19:01Z): a run's slot is its project and stage kind in RunnerPool, and a run that is over in the store, by time limit or as lost, leaves that slot and its owner's count toward KIT_MAX_CONCURRENT_RUNS; tests in ParallelStagesRunCapTests.cs
 
 behaviour BEH-ORCH-15 "The pipeline is switched on and off per project, and starts off for every project except kit"
   in FEAT-AGENT-PIPELINE
