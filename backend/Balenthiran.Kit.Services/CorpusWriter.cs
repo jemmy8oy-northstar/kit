@@ -143,21 +143,7 @@ public sealed class CorpusWriter(ICorpusParser parser) : ICorpusWriter
         var lines = text.Split('\n').ToList();
         var line = Indent + (nt.Length > 0 ? $"review {st} {nt}" : $"review {st}");
 
-        var at = -1;
-        for (var i = b.Start + 1; i <= b.End; i++)
-        {
-            if (FirstToken(lines[i]) == "review")
-            {
-                at = i;
-                break;
-            }
-        }
-
-        if (at != -1)
-        {
-            lines[at] = line;
-        }
-        else
+        if (!ReplaceReviewLines(lines, b.Start, b.End, line))
         {
             // Under `source`; failing that, `actor`; failing that, the header.
             var anchor = b.Start;
@@ -234,21 +220,7 @@ public sealed class CorpusWriter(ICorpusParser parser) : ICorpusWriter
 
         var lines = text.Split('\n').ToList();
         var line = Indent + (nt.Length > 0 ? $"review {st} {nt}" : $"review {st}");
-        var at = -1;
-        for (var i = b.Start + 1; i <= b.End; i++)
-        {
-            if (FirstToken(lines[i]) == "review")
-            {
-                at = i;
-                break;
-            }
-        }
-
-        if (at != -1)
-        {
-            lines[at] = line;
-        }
-        else
+        if (!ReplaceReviewLines(lines, b.Start, b.End, line))
         {
             lines.Insert(b.End + 1, line);
         }
@@ -1261,6 +1233,38 @@ public sealed class CorpusWriter(ICorpusParser parser) : ICorpusWriter
         }
 
         return ids;
+    }
+
+    /// <summary>
+    /// BEH-ADJ-1: a verdict answers every <c>review</c> line of its block. A card can carry two (an
+    /// agent's <c>review requested</c> added under <c>review unreviewed</c>), and the parser reads
+    /// the LAST, so rewriting only the first left the request in force and his verdict changed
+    /// nothing (BEH-NAV-5 and BEH-SCHED-1, 2026-12-10). The verdict takes the first line's place and
+    /// the others go. False when the block has no review line.
+    /// </summary>
+    private static bool ReplaceReviewLines(List<string> lines, int start, int end, string line)
+    {
+        var at = new List<int>();
+        for (var i = start + 1; i <= end; i++)
+        {
+            if (FirstToken(lines[i]) == "review")
+            {
+                at.Add(i);
+            }
+        }
+
+        if (at.Count == 0)
+        {
+            return false;
+        }
+
+        lines[at[0]] = line;
+        for (var k = at.Count - 1; k > 0; k--)
+        {
+            lines.RemoveAt(at[k]);
+        }
+
+        return true;
     }
 
     /// <summary><c>line.trim().split(/\s+/)[0]</c>.</summary>
