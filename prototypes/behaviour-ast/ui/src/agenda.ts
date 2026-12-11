@@ -161,6 +161,33 @@ export function quickAsk(note: string): QuickAsk {
   return { text: `${text}. Keep it that way?`, keep: m[2].trim(), change: change === '' ? null : change }
 }
 
+/** The longest choice that still reads as a button; a longer one is prose, and the generic label stands. */
+export const OPTION_CHARS = 70
+
+/**
+ * BEH-CHATV2-3 (his kit#1003 2026-12-11 07:55Z note: "Rather than generic options the options could be the
+ * implementation suggestions. Eg "Keep the inbox button in the nav bar" "Move it to the menu""): a note's choice as
+ * a button that names the implementation, or null when the note's words do not name one, and the page keeps its
+ * generic "Keep it" or "Change it". "keep this reading" names nothing; "say which pages the top bar keeps" is a
+ * question back to him, not an option; "say the Inbox leaves the top bar" is one.
+ */
+export function optionLabel(choice: string | null, side: 'keep' | 'change'): string | null {
+  if (!choice) return null
+  let text = choice.trim().replace(/[.;:,]$/, '')
+  if (side === 'keep') {
+    // A keep that is not "keep <something>" ("proceed", "settle it") names no implementation either.
+    if (!/^keep\s/i.test(text)) return null
+    if (/^keep\s+(?:it|that|this|the current|the existing|what (?:was|is) built|as built)(?:\s+(?:one|reading|way|that way|as it is|as built))*$/i.test(text)) return null
+  } else {
+    text = text.replace(/^say\s+(?:that\s+)?/i, '')
+    // A choice that asks him back is not an option to tap (blind review of kit#1048: "tell me which pages stay").
+    if (/^(?:which|what|how|whether|who|where|when|why|if|so|not|tell|ask|pick|choose|name|explain|give|list|decide)\b/i.test(text)) return null
+    if (/^(?:this card is right|the other reading|it is wrong|otherwise)$/i.test(text)) return null
+  }
+  if (text === '' || text.length > OPTION_CHARS) return null
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 /**
  * His kit#1003 18:54Z note ("I'm pretty sure I already actioned that one"): Kit asked one decision on several
  * cards in the same words (four cards carried the one NAV-4 note on 2026-12-10). Cards whose review notes are

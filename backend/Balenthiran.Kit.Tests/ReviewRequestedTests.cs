@@ -36,4 +36,16 @@ public class ReviewRequestedTests
 
         Assert.Equal("requested", parsed[0].Review.State);
     }
+
+    [Fact]
+    public void BEH_CHATV2_3_The_implement_task_says_a_review_request_names_both_implementations()
+    {
+        // kit#1003, his 2026-12-11 07:55Z note: Chat v2 asks a review request as buttons, so each choice names its reading.
+        var bundle = ContextBundle.Parse("# Sort the list\nWork-item: a\nCards:\n- BEH-A\nNotes:\n- demo.notes.md#x\nFiles:\n- src/List.cs\nContext:\nsort by date\n"
+            + $"{DesignStage.TestPlanHeading}\n- BEH-A: the list is sorted by date\n").Bundle!;
+        var task = ImplementStage.BuildTask("demo", bundle);
+        Assert.Contains(ImplementStage.ReviewChoices, task);
+        Assert.Contains("\"Approve to <the reading you built>; deny to <the other reading>\"", task);
+        Assert.Contains("never write \"keep this reading\"", task);
+    }
 }
