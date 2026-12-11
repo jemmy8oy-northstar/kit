@@ -1235,7 +1235,6 @@ public sealed class CorpusWriter(ICorpusParser parser) : ICorpusWriter
         return ids;
     }
 
-    /// <summary><c>line.trim().split(/\s+/)[0]</c>.</summary>
     /// <summary>
     /// BEH-ADJ-1: a verdict answers every <c>review</c> line of its block. A card can carry two (an
     /// agent's <c>review requested</c> added under <c>review unreviewed</c>), and the parser reads
@@ -1268,6 +1267,7 @@ public sealed class CorpusWriter(ICorpusParser parser) : ICorpusWriter
         return true;
     }
 
+    /// <summary><c>line.trim().split(/\s+/)[0]</c>.</summary>
     private static string FirstToken(string line)
     {
         var t = Trim(line);

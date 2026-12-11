@@ -59,6 +59,25 @@ public class ReviewLinesTests
     }
 
     [Fact]
+    public void BEH_ADJ_1_approving_a_paused_card_with_three_review_lines_in_any_order_leaves_one_and_resumes_it()
+    {
+        const string corpus =
+            "behaviour BEH-A \"a\"\n" +
+            "  review requested first\n" +
+            "  source defined x\n" +
+            "  paused\n" +
+            "  review approved\n" +
+            "  then sees field:F\n" +
+            "  review unreviewed\n";
+
+        var r = _writer.SetReview(corpus, "BEH-A", "approved");
+
+        Assert.True(r.Ok, r.Reason);
+        Assert.Equal("behaviour BEH-A \"a\"\n  review approved\n  source defined x\n  then sees field:F\n", r.Text);
+        Assert.False(_parser.Parse(r.Text!, "t.beh")[0].Paused);
+    }
+
+    [Fact]
     public void BEH_ADJ_1_a_verdict_on_a_decision_with_two_review_lines_replaces_both()
     {
         const string corpus =
@@ -75,5 +94,11 @@ public class ReviewLinesTests
         Assert.True(r.Ok, r.Reason);
         Assert.Equal(corpus.Replace("  review unreviewed\n", "  review approved\n", StringComparison.Ordinal).Replace("  review requested is this still true\n", string.Empty, StringComparison.Ordinal), r.Text);
         Assert.Equal("approved", _parser.ParseCorpus(r.Text!, "t.beh").Decisions[0].Review.State);
+
+        var d = _writer.SetDecisionReview(corpus, "ADR-A-1", "denied", "it is not");
+        Assert.True(d.Ok, d.Reason);
+        var denied = _parser.ParseCorpus(d.Text!, "t.beh").Decisions[0].Review;
+        Assert.Equal(("denied", "it is not"), (denied.State, denied.Note));
+        Assert.DoesNotContain("is this still true", d.Text, StringComparison.Ordinal);
     }
 }
