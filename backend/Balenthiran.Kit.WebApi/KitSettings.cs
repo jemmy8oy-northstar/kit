@@ -212,6 +212,9 @@ public sealed record KitSettings(
     /// <summary><c>KIT_TRIAGE_DAILY_LIMIT</c>: spec-agent replies a day, the spend cap. Unset is <see cref="KitRouter.DefaultTriageLimit"/>.</summary>
     public int TriageLimit { get; init; } = KitRouter.DefaultTriageLimit;
 
+    /// <summary><c>KIT_TRANSCRIPT_DIR</c> (BEH-TRANSCRIPT-1): the volume his Chat transcripts are written to. Unset or blank writes none; the volume itself is provisioned outside this repo.</summary>
+    public string? TranscriptDirectory { get; init; }
+
     /// <summary><c>KIT_TRIAGE_DAILY_LIMIT</c>: a whole number, 0 or more (0 switches replies off); unset is the default. Anything else THROWS.</summary>
     public static int ParseTriageLimit(string? value) =>
         string.IsNullOrWhiteSpace(value) ? KitRouter.DefaultTriageLimit
@@ -547,6 +550,7 @@ public sealed record KitSettings(
             Operator = env("KIT_OPERATOR") is { Length: > 0 } op ? op : KitRouter.DefaultOperator,
             AnthropicApiKey = env("KIT_ANTHROPIC_API_KEY") is { } k && !string.IsNullOrWhiteSpace(k) ? k.Trim() : null,
             TriageLimit = ParseTriageLimit(env("KIT_TRIAGE_DAILY_LIMIT")),
+            TranscriptDirectory = env("KIT_TRANSCRIPT_DIR") is { } td && !string.IsNullOrWhiteSpace(td) ? td.Trim() : null,
             AgentRunCapUsd = ParseAgentRunCap(env("KIT_AGENT_RUN_CAP_USD")),
             AgentRunMaxAge = ParseAgentRunMaxAge(env("KIT_AGENT_RUN_MAX_HOURS")),
             StageModelTriage = ParseStageModelTriage(env("KIT_STAGE_MODEL_TRIAGE")),

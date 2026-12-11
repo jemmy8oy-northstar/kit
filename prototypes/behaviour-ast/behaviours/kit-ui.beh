@@ -3657,6 +3657,7 @@ behaviour BEH-TRANSCRIPT-1 "His Chat transcripts are saved to a dedicated volume
   contract "Does the chat get logged or saved at all when chatting with Kit? I am thinking this could have great value with the kit chat videos, however it could blow up the repo size."
   contract "Do you think it would be good to dedicate a volume to this for personal chat saving. Probably no need to save chats for users"
   contract my assumption: only his own session's chats are written, one file per conversation on the volume, readable only by him; nothing is committed to any repo and nothing is saved for a tester
+  contract left: the volume itself (a PVC mounted into the kit pod, and its path) is not provisioned in this repo; it is his to add (claude-code-bot#58). Until it is mounted, the writer writes nothing.
   contract my assumption (default on ticket beh-transcript-1, no reply from him): the writer is built against a configured volume path, and no-ops when that path is unset or not mounted. No volume is provisioned, and nothing is saved for other users or testers
 
 feature FEAT-SECURITY-AGENT "A security agent audits the code and files tickets"

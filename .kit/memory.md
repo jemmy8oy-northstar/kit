@@ -140,3 +140,9 @@
 ## Spec structure and the .kit extension (BEH-SPACE-4, bundle beh-space-4)
 - BEH-SPACE-4 is a design job parked on his answer (`needs-context`, "I build nothing" until he says). Its bundle's test plan renames every `.beh` to `.kit`, which is a build. Do not build the rename until he answers.
 - The bundle says BEH-USERS-12 lands first, but it is not finished: holiday-planning's spec is already in its own repo's `.kit/` (2026-11-13), and Kit's own move waits on kit#919. Re-check BEH-USERS-12's state before sequencing any rename.
+
+## Chat transcripts and the router's size ceiling (BEH-TRANSCRIPT-1, bundle beh-transcript-1)
+- `KitRouter.cs` is exactly at its grandfathered 1865-line cap (`SourceSizeTests.Grandfathered`), so it may not grow. Chat-side behaviour that needs a new constructor argument goes in a wrapper, not in the router: `TranscriptRouter` wraps `IKitRouter` in `ServiceRegistration`.
+- The transcript writer is `TranscriptWriter` (path from `KIT_TRANSCRIPT_DIR`, `KitSettings.TranscriptDirectory`). It decides whether to write synchronously (path set, directory exists, mount point) and does the file I/O on a background task. Tests await `writer.Flushed`.
+- The sandbox's `dotnet test` puts its own SDK directory first on PATH for the test host, so a PATH shim for `dotnet` never reaches a child process the tests start. The claimer and runner tests build the child environment from scratch (`psi.Environment.Clear()`), so only `PATH`, `HOME`, `DOTNET_ROOT` and the invariant flag reach the child. A `LD_LIBRARY_PATH` set in the shell does not.
+- On 2026-12-11 the base commit and the BEH-TRANSCRIPT-1 branch both fail the same 42 `csharp`-impl runner/claimer cases here for this reason, so they are not a regression from a change. CI, which has ICU, is the authority for them.
