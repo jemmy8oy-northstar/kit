@@ -177,11 +177,16 @@ export function sameAsks<T extends { key: string; note: string | null }>(cards: 
  * His kit#1003 19:00Z screenshot: he typed "Got time for some longer ones" rather than tapping it, and the agent
  * asked what was on his mind. A short message that only picks how to go through the items picks it, with no
  * model call. Null for anything else, which goes to the agent.
+ * A word alone is not enough: "keep the quick add button" or "I need more time to think" is an answer, not a mode,
+ * so the phrase must be about the items ("quick ones", "talk them through", "got more time"), or the whole message.
  */
 export function modeSaid(text: string): 'quick' | 'talk' | null {
-  if (text.trim().split(/\s+/).length > 10) return null
-  if (/\b(longer( ones?)?|talk (some|them|these|it|a few) through|discuss (some|them|a few)|more time|bigger ones?)\b/i.test(text)) return 'talk'
-  if (/\b(quick( ones?)?|less time|easy ones?|run through)\b/i.test(text)) return 'quick'
+  const t = text.trim()
+  if (t.split(/\s+/).length > 10) return null
+  if (/^(longer|discuss|talk)\W*$/i.test(t)) return 'talk'
+  if (/^(quick|quickly|quick fire)\W*$/i.test(t)) return 'quick'
+  if (/\b((longer|bigger|harder) ones?|talk (some|them|these|a few) through|discuss (some|them|these|a few)|(got|have) (some |a bit )?more time)\b/i.test(t)) return 'talk'
+  if (/\b((quick|easy|short|small) ones?|run through (them|these|some)|(got|have) less time)\b/i.test(t)) return 'quick'
   return null
 }
 
