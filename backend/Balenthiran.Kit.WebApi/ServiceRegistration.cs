@@ -218,7 +218,8 @@ public static class ServiceRegistration
             GitHubClient(sp),
             sp.GetRequiredService<IGitHubTokenSource>(),
             settings.GitRepository));
-        services.AddSingleton<IKitRouter>(sp => new KitRouter(
+        // BEH-TRANSCRIPT-1: the router, wrapped so his Chat turns also go to the transcript volume, if one is configured.
+        services.AddSingleton<IKitRouter>(sp => new TranscriptRouter(new KitRouter(
             sp.GetRequiredService<ICorpusDirectory>(),
             sp.GetRequiredService<IProjectViewer>(),
             sp.GetRequiredService<IUiBundle>(),
@@ -257,7 +258,10 @@ public static class ServiceRegistration
             runnerPool: sp.GetService<RunnerPool>(),
             pipeline: sp.GetService<Pipeline>(),
             botReadToken: settings.BotReadSecret(),
-            secrets: sp.GetRequiredService<ISecretStore>()));
+            secrets: sp.GetRequiredService<ISecretStore>()),
+            sp.GetRequiredService<ISessionStore>(),
+            settings.Password,
+            new TranscriptWriter(settings.TranscriptDirectory)));
         services.AddSingleton<IKitHost>(sp => new KitHost(
             sp.GetRequiredService<IKitRouter>(),
             sp.GetRequiredService<IUrlParser>(),

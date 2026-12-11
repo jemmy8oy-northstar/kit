@@ -166,11 +166,14 @@ export function quickAsk(note: string): QuickAsk {
  * cards in the same words (four cards carried the one NAV-4 note on 2026-12-10). Cards whose review notes are
  * word for word the same are one question: asked once, and his answer goes to all of them. Notes that only name
  * each other are left apart, as approving both could keep two readings that contradict.
+ * Only within one project (`scope`): the same words in another project are another decision, and his answer in
+ * this chat must never write to a project he is not looking at.
  */
-export function sameAsks<T extends { key: string; note: string | null }>(cards: readonly T[]): Map<string, T[]> {
+export function sameAsks<T extends { key: string; note: string | null; scope?: string }>(cards: readonly T[]): Map<string, T[]> {
+  const group = (c: T) => `${c.scope ?? ''}\u0000${c.note}`
   const byNote = new Map<string, T[]>()
-  for (const c of cards) if (c.note) byNote.set(c.note, [...(byNote.get(c.note) ?? []), c])
-  return new Map(cards.map((c) => [c.key, c.note ? byNote.get(c.note)! : [c]]))
+  for (const c of cards) if (c.note) byNote.set(group(c), [...(byNote.get(group(c)) ?? []), c])
+  return new Map(cards.map((c) => [c.key, c.note ? byNote.get(group(c))! : [c]]))
 }
 
 /**
