@@ -377,6 +377,33 @@ describe('Security agent (BEH-SECAGENT-1)', () => {
     expect(await screen.findByText('The security agent is now off for snip-it.')).toBeInTheDocument()
     expect(s.posted).toEqual([{ path: '/api/projects/snip-it/security', body: { on: false } }])
   })
+
+  it('BEH-SECAGENT-1: with the agent on or off, no audit runs and no ticket is filed: a switch reaches only the security route', async () => {
+    const reached = new Set<string>()
+    const posted: unknown[] = []
+    for (const [projectRows, said] of [
+      [projects, 'The security agent is now on for snip-it.'],
+      [[{ app: 'kit', project: 'kit' }, { app: 'snip-it', project: 'snip-it', securityAudit: true }], 'The security agent is now off for snip-it.'],
+    ] as const) {
+      const s = server([james], { status: 200, body: { app: 'snip-it' } }, [...projectRows])
+      vi.stubGlobal('fetch', s.fn)
+      const { unmount } = render(<SignIn>{projectPage}</SignIn>)
+      fireEvent.click(await screen.findByRole('switch', { name: 'snip-it: security agent' }))
+      expect(await screen.findByText(said)).toBeInTheDocument()
+      s.fn.mock.calls.forEach((call) => reached.add(call[0] as string))
+      posted.push(...s.posted)
+      unmount()
+    }
+    // The project page's own reads (its project and its ticket board, a GET) and the one security route: no audit route,
+    // and no route that files a ticket, is reached by switching the agent on or off.
+    expect([...reached].sort()).toEqual([
+      '/api/projects', '/api/projects/snip-it', '/api/projects/snip-it/security', '/api/projects/snip-it/tickets', '/api/session',
+    ])
+    expect(posted).toEqual([
+      { path: '/api/projects/snip-it/security', body: { on: true } },
+      { path: '/api/projects/snip-it/security', body: { on: false } },
+    ])
+  })
 })
 
 describe('When specs conflict (BEH-CONFLICT-2)', () => {

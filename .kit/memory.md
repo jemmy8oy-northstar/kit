@@ -125,3 +125,8 @@
 ## Partly built cards and the Stage-0 gate (BEH-SECAGENT-1, 2026-12-03)
 - `check kit-ui` fails a mapped test on a `pending` card ("delete the pending line"). A card whose switch is built but whose audit is not stays pending, so its tests stay unmapped in `kit-ui.tests.json` until the card is built.
 - Both ICU-locale tests (`Report_reproduces_Node_on_the_branches_the_goldens_miss`, `Globalization_is_ICU_so_locale_order_is_reachable`) pass with ICU loaded and no invariant flag; run them with `--filter` if the sandbox has ICU.
+
+## Backend child processes and ICU in this sandbox (2026-12-11, beh-secagent-1)
+- ICU deb: `libicu72_72.1-3+deb12u1_arm64.deb` from `deb.debian.org/debian/pool/main/i/icu/`, unpacked with `dpkg -x` into `/tmp/localpkgs/root`. `kill` still needs the shim in `/tmp/killshim`.
+- The parent test process loads ICU fine with `LD_LIBRARY_PATH` set. The claimer and pool tests start children with a cleared environment (only PATH, HOME, DOTNET_ROOT), and those children still abort with "Couldn't find a valid ICU package" (about 40 tests in `ClaimerSidecarTests` and `RunnerScriptTests`) even with a `dotnet` wrapper on PATH. Not root-caused.
+- With `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` exported, those children pass. Only the two `ReportConformanceTests` (locale order) fail, which is the expected environmental result here. Full run: 2523 of 2525 pass.
