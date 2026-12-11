@@ -3150,7 +3150,6 @@ behaviour BEH-SPECAGENT-5 "In a new project's first analysis, the spec agent res
   source defined kit.notes.md#2026-11-03-1019
   review approved
   priority 5
-  pending
   needs-context "It needs web search, which costs per query on top of the model; say if it may spend, and how much a design session may cost."
   actor engineer
   when opens page:KitProject
@@ -3162,6 +3161,7 @@ behaviour BEH-SPECAGENT-5 "In a new project's first analysis, the spec agent res
   contract "I have the kit Anthropic api $10 credit with no auto credit. Let's see how long this lasts for personal use" (kit.notes.md#2026-11-02-1212)
   contract my assumption: the daily cap stays at 100 replies, since his $10 with no top-up is the hard stop; when the credit runs out a reply fails, costs nothing from the allowance, and the chat says it could not answer
   contract my assumption: without the key the Inbox shows no chat at all, and a reply that fails costs nothing from the day's allowance
+  contract my assumption (default on ticket beh-specagent-5, no reply from him): at most 5 searches per research run; research runs only when the project starts or when he asks; each run counts as one reply against KIT_TRIAGE_DAILY_LIMIT
 
 # His 2026-11-02 12:56Z note: the Inbox and its "Talk it through" stay as they are,
 # and the chat becomes a page of its own, a new feature with its own UX.

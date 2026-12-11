@@ -47,6 +47,7 @@ namespace Balenthiran.Kit.Services;
 /// <param name="runnerPool">The runner pool (BEH-USERS-9), when <c>KIT_RUNNER_POOL_TOKEN</c> is set: a run started with a repo and a task is queued here for a pod to claim. None means the launcher alone starts runs.</param>
 /// <param name="pipeline">The agent pipeline (BEH-ORCH-3), when <c>KIT_PIPELINE</c> is on: a note or a behaviour request queues a triage run. None means a note starts nothing.</param>
 /// <param name="collaborators">Who works on each of the operator's repos (BEH-USERS-15). None means no project of his is shared, as before.</param>
+/// <param name="research">The market research a new project gets at its start, and a run when he asks (BEH-SPECAGENT-5). None means the kit-anthropic key is not set.</param>
 public sealed partial class KitRouter(
     ICorpusDirectory corpora,
     IProjectViewer viewer,
@@ -85,7 +86,7 @@ public sealed partial class KitRouter(
     Pipeline? pipeline = null,
     string? botReadToken = null,
     IRepoCollaborators? collaborators = null,
-    ISecretStore? secrets = null) : IKitRouter
+    ISecretStore? secrets = null, IMarketResearch? research = null) : IKitRouter
 {
     private const string Cookie = "kit_session";
 
@@ -337,7 +338,7 @@ public sealed partial class KitRouter(
 
             try
             {
-                return Json(200, viewer.View(app));
+                return Json(200, ViewOf(app, cookie));
             }
             catch (ProjectionFailedException e)
             {
@@ -602,12 +603,13 @@ public sealed partial class KitRouter(
         var gm = GoalRoute.Match(pathname);
         var tm = TriageRoute.Match(pathname);
         var cm = ChatRoute.Match(pathname);
+        var rs = ResearchAskRoute.Match(pathname);
         var sec = SecretsRoute.Match(pathname);
         var km = ConflictsRoute.Match(pathname);
         var xm = DepthRoute.Match(pathname);
         var wm = PipelineRoute.Match(pathname);
         var rm = ReviewRoute.Match(pathname);
-        var m = rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : sec.Success ? sec : Behaviours.Match(pathname);
+        var m = rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : rs.Success ? rs : sec.Success ? sec : Behaviours.Match(pathname);
         if (!m.Success)
         {
             return Json(404, new ApiError { Error = "no-such-route", Reason = $"nothing accepts a POST at {pathname}" });
@@ -650,6 +652,8 @@ public sealed partial class KitRouter(
         {
             return ChatTurn(app, b);
         }
+
+        if (rs.Success) return ResearchAsked(app); // BEH-SPECAGENT-5: his ask for research again, past the same gates.
 
         // ONE edit at a time: read the file, write it, commit, push. Kestrel serves requests in
         // parallel, where ui.js never could (one thread, synchronous git), so two edits at once
@@ -1848,18 +1852,6 @@ public sealed partial class KitRouter(
         at + 2 < s.Length && Uri.IsHexDigit(s[at + 1]) && Uri.IsHexDigit(s[at + 2])
             ? Convert.ToByte(s.Substring(at + 1, 2), 16)
             : null;
-
-    /// <summary>BEH-TICKET-12: <paramref name="app"/>'s notes, each marked triaged when the pipeline's record says a triage took it.</summary>
-    private List<Note> TriagedNotes(string app)
-    {
-        var notes = Notes.Parse(corpora.ReadNotesText(app));
-        foreach (var note in notes)
-        {
-            note.Triaged = pipeline?.IsTriaged(app, note) == true;
-        }
-
-        return notes;
-    }
 
     private static KitResponse Json(int status, object body) => new() { Status = status, ContentType = "application/json", Body = body };
 }
