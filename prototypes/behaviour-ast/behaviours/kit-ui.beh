@@ -3680,6 +3680,8 @@ behaviour BEH-SECAGENT-1 "A security agent is switched on or off in Settings, au
   then sees region:KitMain
   contract "Kit backlog feature - a security agent. An agent that can be switched on and off in settings which can do an audit on the code base and flag any security issues and create tickets to address them."
   contract my assumption: off by default, because an audit spends; each finding becomes an unreviewed item on the project's board rather than a change to the code
+  contract my assumption (default on ticket beh-secagent-1, no reply from him): the switch stays as built, no audit is started, and the card stays pending
+  contract left: the audit that reads a project's code and files each finding as an unreviewed ticket is not built; it waits on your spend cap (BEH-USERS-9)
 
 feature FEAT-CUSTOM-AGENTS "Custom agents with objectives the user sets"
   in EPIC-KIT-USERS

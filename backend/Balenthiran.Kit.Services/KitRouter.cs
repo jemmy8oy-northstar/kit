@@ -609,7 +609,8 @@ public sealed partial class KitRouter(
         var xm = DepthRoute.Match(pathname);
         var wm = PipelineRoute.Match(pathname);
         var rm = ReviewRoute.Match(pathname);
-        var m = rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : rs.Success ? rs : sec.Success ? sec : Behaviours.Match(pathname);
+        var secm = SecurityRoute.Match(pathname);
+        var m = secm.Success ? secm : rm.Success ? rm : bm.Success ? bm : nm.Success ? nm : na.Success ? na : sm.Success ? sm : pm.Success ? pm : wm.Success ? wm : gm.Success ? gm : km.Success ? km : xm.Success ? xm : dm.Success ? dm : tm.Success ? tm : cm.Success ? cm : rs.Success ? rs : sec.Success ? sec : Behaviours.Match(pathname);
         if (!m.Success)
         {
             return Json(404, new ApiError { Error = "no-such-route", Reason = $"nothing accepts a POST at {pathname}" });
@@ -669,6 +670,7 @@ public sealed partial class KitRouter(
                 : gm.Success ? SetGoal(app, b)
                 : km.Success ? SetConflictMode(app, b)
                 : xm.Success ? SetDepth(app, b)
+                : secm.Success ? SetSecurity(app, b)
                 : rm.Success ? SetReviewCadence(app, b)
                 : dm.Success ? ReviewDecision(app, dm.Groups[2].Value, b)
                 : Edit(app, m, b);
@@ -1287,44 +1289,6 @@ public sealed partial class KitRouter(
 
         corpora.WriteText(app, result.Text!);
         return Json(200, GitOutcome(corpora.FullPath(app), $"set how often a stronger model reviews {app}'s pipeline to {chosen}", app, new WriteOutcome { App = app, File = corpora.RelativePath(app), Note = NotCommitted }));
-    }
-
-    /// <summary>
-    /// BEH-ARCH-3: choose how involved the user is in this project — the <c># kit:depth</c> line in the
-    /// project's primary file, committed like any edit; behaviours, the default, is no line. Same shape and
-    /// refusals as <see cref="SetConflictMode"/>.
-    /// </summary>
-    private KitResponse SetDepth(string app, JsonElement body)
-    {
-        if (Field(body, "mode") is not { ValueKind: JsonValueKind.String } mode || !DepthDirective.Modes.Contains(mode.GetString()!))
-        {
-            return Json(400, new ApiError { Error = "bad-request", Reason = $"mode must be one of {string.Join(", ", DepthDirective.Modes)}" });
-        }
-
-        string project;
-        try
-        {
-            project = viewer.View(app).Project;
-        }
-        catch (ProjectionFailedException e)
-        {
-            return Json(500, new ApiError { Error = "projection-failed", Reason = e.Message });
-        }
-
-        if (project != app)
-        {
-            return Json(409, new ApiError { Error = "not-primary", Reason = $"{app} is part of project {project}; the choice lives in {project}'s own file, so set it there" });
-        }
-
-        var chosen = mode.GetString()!;
-        var result = writer.SetDepth(corpora.ReadText(app), chosen);
-        if (!result.Ok)
-        {
-            return Json(409, new ApiError { Error = result.Error!, Reason = result.Reason! });
-        }
-
-        corpora.WriteText(app, result.Text!);
-        return Json(200, GitOutcome(corpora.FullPath(app), $"set how involved the user is in {app} to {chosen}", app, new WriteOutcome { App = app, File = corpora.RelativePath(app), Note = NotCommitted }));
     }
 
     /// <summary>

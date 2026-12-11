@@ -406,6 +406,8 @@ public sealed class ProjectViewer(
             Depth = p.Project == app && DepthDirective.Read(corpora.Read(app)) is var depth && depth != DepthDirective.Behaviours ? depth : null,
             // BEH-ORCH-13: how often a stronger model reviews the pipeline; off, the default, is no key.
             ReviewCadence = p.Project == app && ReviewDirective.Read(corpora.Read(app)) is var cadence && cadence != ReviewDirective.Off ? cadence : null,
+            // BEH-SECAGENT-1: whether the security agent may audit the code; off, the default, is no key.
+            SecurityAudit = p.Project == app && SecurityDirective.Read(corpora.Read(app)) ? true : null,
         };
     }
 

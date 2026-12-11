@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router-dom'
-import { addUser, changePassword, connectGitHub, fetchIdle, fetchProjects, fetchWake, requestWake, setConflictMode, setDepth, setFeatureSwitch, setIdleOrder, setPipeline, setPromote, setReviewCadence, signOut } from '../api/client'
+import { addUser, changePassword, connectGitHub, fetchIdle, fetchProjects, fetchWake, requestWake, setConflictMode, setDepth, setFeatureSwitch, setIdleOrder, setPipeline, setPromote, setReviewCadence, setSecurityAgent, signOut } from '../api/client'
 import type { ConflictMode, DepthMode, IdleItem, ReviewCadence, SessionState, SwitchGroup } from '../api/types'
 import { isIdea, isTrial, projectOf } from '../board'
 import { FEATURE_PAGES, useFlags } from '../components/flags'
@@ -204,6 +204,7 @@ export function ProjectSettings() {
         <>
           <PipelineSetting only={app} />
           <ReviewSetting only={app} />
+          <SecuritySetting only={app} />
           <PromotionSetting only={app} />
           <ConflictSetting only={app} />
           <DepthSetting only={app} />
@@ -382,6 +383,62 @@ function ReviewSetting({ only }: { only?: string }) {
               </p>
             ))}
           </div>
+        )}
+      </ResourceView>
+      <Say outcome={outcome} />
+    </section>
+  )
+}
+
+/**
+ * BEH-SECAGENT-1: whether the security agent may audit a project's code for security issues. Each switch is the
+ * `# kit:security on` line in that project's own corpus, so a change is a commit he can see; off, the default, is
+ * no line. One row per project (its primary file), ideas and trials left out. Each audit spends your subscription.
+ */
+function SecuritySetting({ only }: { only?: string }) {
+  const { resource, reload } = useReloadableResource(async () => {
+    const { projects } = await fetchProjects()
+    return projects
+      .filter((p) => !p.error && !isIdea(p) && !isTrial(p) && projectOf(p) === p.app)
+      .map((p) => ({ app: p.app, on: p.securityAudit === true }))
+      .sort((a, b) => a.app.localeCompare(b.app))
+  }, [])
+  const [busy, setBusy] = useState<string | null>(null)
+  const [outcome, setOutcome] = useState<Outcome>(null)
+
+  function change(app: string, on: boolean) {
+    setBusy(app)
+    setOutcome(null)
+    setSecurityAgent(app, on)
+      .then(() => {
+        setOutcome({ ok: true, text: on ? `The security agent is now on for ${app}.` : `The security agent is now off for ${app}.` })
+        reload()
+      })
+      .catch((err: unknown) => setOutcome({ ok: false, text: err instanceof Error ? err.message : String(err) }))
+      .finally(() => setBusy(null))
+  }
+
+  return (
+    <section aria-labelledby="security-agent">
+      <h2 id="security-agent">Security agent</h2>
+      <p>
+        When it is on, an agent audits the project's code for security issues and files each one as an unreviewed
+        ticket on its board. It changes no code. Each audit spends your subscription, so every project starts with it off.
+      </p>
+      <p className="muted">The audit itself is not wired up yet: switching this on records the choice and starts no audit.</p>
+      <ResourceView resource={resource}>
+        {(rows) => (
+          <ul>
+            {ofProject(rows, only).map((r) => (
+              <li key={r.app}>
+                <label>
+                  <input type="checkbox" role="switch" aria-label={`${r.app}: security agent`} checked={r.on} disabled={busy === r.app}
+                    onChange={(e) => change(r.app, e.target.checked)} />
+                  {' '}Security agent — audits {r.app}'s code and files what it finds
+                </label>
+              </li>
+            ))}
+          </ul>
         )}
       </ResourceView>
       <Say outcome={outcome} />
