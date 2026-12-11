@@ -84,18 +84,19 @@ public static class Orchestrator
     }
 
     /// <summary>
-    /// The queued items that may start now: at most one per project, and none for a project that already has a
-    /// running item. The input order is the queue order, so a project's first queued item is the one picked and
-    /// the result keeps the input order across projects.
+    /// The queued items that may start now: at most one per project and stage kind (BEH-ORCH-3), and none for a
+    /// project and stage kind that already has a running item, so a triage and a build of one project run beside each
+    /// other. The input order is the queue order, so the first queued item of a project and stage kind is the one
+    /// picked and the result keeps the input order across projects.
     /// </summary>
     public static IReadOnlyList<WorkItem> Startable(IEnumerable<WorkItem> items)
     {
         var all = items.ToList();
-        var taken = all.Where(i => i.Status == WorkItemStatus.Running).Select(i => i.Project).ToHashSet(StringComparer.Ordinal);
+        var taken = all.Where(i => i.Status == WorkItemStatus.Running).Select(i => (i.Project, i.Stage)).ToHashSet();
         var startable = new List<WorkItem>();
         foreach (var i in all.Where(i => i.Status == WorkItemStatus.Queued))
         {
-            if (taken.Add(i.Project))
+            if (taken.Add((i.Project, i.Stage)))
             {
                 startable.Add(i);
             }

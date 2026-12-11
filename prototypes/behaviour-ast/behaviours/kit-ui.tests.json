@@ -156,6 +156,8 @@
     { "file": "prototypes/behaviour-ast/ui/src/pages/Project.test.tsx", "title": "replies under a question as a note on its card, and shows a reply still waiting for Kit (BEH-SHEET-3)" }
   ],
   "BEH-SCHED-1": [
+    { "file": "backend/Balenthiran.Kit.Tests/OrchestratorTests.cs", "title": "BEH_SCHED_1_a_build_on_the_schedule_does_not_hold_back_a_triage_of_its_project" },
+    { "file": "backend/Balenthiran.Kit.Tests/ParallelStagesRunCapTests.cs", "title": "BEH_SCHED_1_a_build_claimed_first_does_not_hold_back_a_triage_of_its_project" },
     { "file": "prototypes/behaviour-ast/ui/src/components/SchedulePanel.test.tsx", "title": "with nothing scheduled, says nothing is next and lists the backlog" },
     { "file": "prototypes/behaviour-ast/ui/src/components/SchedulePanel.test.tsx", "title": "shows a built or vanished entry as such rather than dropping it, and neither is next" }
   ],
@@ -1217,12 +1219,16 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_14_A_lost_run_is_failed_when_Kit_is_read_with_no_claim_and_its_project_is_freed" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_14_The_merge_jobs_look_also_fails_a_lost_run_with_no_claim" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_14_The_pipeline_says_when_the_runner_last_asked_for_work_and_how_many_runs_wait" },
+    { "file": "backend/Balenthiran.Kit.Tests/ParallelStagesRunCapTests.cs", "title": "BEH_ORCH_14_a_build_that_passes_its_time_limit_fails_with_time_and_frees_only_the_build_slot" },
+    { "file": "backend/Balenthiran.Kit.Tests/ParallelStagesRunCapTests.cs", "title": "BEH_ORCH_14_a_run_whose_runner_is_lost_frees_only_its_own_stage_slot" },
+    { "file": "backend/Balenthiran.Kit.Tests/ParallelStagesRunCapTests.cs", "title": "BEH_ORCH_14_a_run_ended_by_its_time_limit_no_longer_counts_toward_its_users_cap" },
+    { "file": "backend/Balenthiran.Kit.Tests/ParallelStagesRunCapTests.cs", "title": "BEH_ORCH_14_a_run_lost_no_longer_counts_toward_its_users_cap" },
     { "file": "prototypes/behaviour-ast/ui/src/pages/Runs.test.tsx", "title": "BEH-ORCH-14 says when the runner last asked for work once runs have waited longer than the lease margin, and nothing while it is recent" }
   ],
   "BEH-ORCH-4": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_4_with_the_switch_off_a_scheduled_card_is_not_queued" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_4_the_first_scheduled_card_starts_at_spec_with_a_bundle_kit_wrote_and_no_triage" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_4_a_queued_triage_goes_before_the_scheduled_card" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_4_a_queued_triage_runs_beside_the_scheduled_card_and_is_claimed_first" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_4_a_paused_scheduled_card_is_skipped_for_the_next" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_4_a_second_scheduled_card_waits_while_the_first_is_unfinished" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_4_KIT_PIPELINE_SCHEDULED_is_off_unless_it_says_on_and_a_typo_throws" }
