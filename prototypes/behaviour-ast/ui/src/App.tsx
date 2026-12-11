@@ -14,8 +14,10 @@ import Runs from './pages/Runs'
 import RunDetails from './pages/RunDetails'
 import Inbox from './pages/Inbox'
 import Chat from './pages/Chat'
+import Tickets from './components/Tickets'
 import Notifications from './pages/Notifications'
 import Settings, { GitHubReturn, ProjectSettings } from './pages/Settings'
+import ProjectIntegrations from './pages/Integrations'
 import ProjectNav from './components/ProjectNav'
 import TopMenu from './components/TopMenu'
 import SignIn from './components/SignIn'
@@ -85,6 +87,12 @@ function ProjectInbox() {
       <Inbox only={app} />
     </>
   )
+}
+
+/** BEH-NAV-7: one project's tickets, in the ticket board's order, the tickets of that project alone. */
+function ProjectTickets() {
+  const { app = '' } = useParams()
+  return <Tickets apps={[app]} tab />
 }
 
 /** BEH-SPACE-5: one project's runs, the runs and pipeline items of that project alone. */
@@ -163,7 +171,9 @@ export default function App() {
               <Route path="/principles" element={<Principles />} />
               <Route path="/health" element={gated('FEAT-HEALTH', <Health />)} />
               <Route path="/inbox" element={gated('FEAT-INBOX', <Inbox />)} />
-              <Route path="/chat" element={gated('FEAT-CHAT', <ProjectTabsFromQuery><Chat /></ProjectTabsFromQuery>)} />
+              <Route path="/chat" element={gated('FEAT-CHAT', <ProjectTabsFromQuery><Chat key="v1" /></ProjectTabsFromQuery>)} />
+              {/* BEH-CHATV2-1 (kit#1003): Chat v2 beside the Chat, behind its own switch; keyed so moving between them starts afresh. */}
+              <Route path="/chat2" element={gated('FEAT-CHAT-V2', <ProjectTabsFromQuery><Chat key="v2" v2 /></ProjectTabsFromQuery>)} />
               <Route path="/activity" element={gated('FEAT-ACTIVITY', <Activity />)} />
               <Route path="/runs" element={<Runs />} />
               <Route path="/runs/:id" element={<RunDetails />} />
@@ -172,8 +182,10 @@ export default function App() {
               <Route path="/projects/:app"element={<Project />} />
               <Route path="/projects/:app/inbox" element={gated('FEAT-INBOX', <ProjectInbox />)} />
               <Route path="/projects/:app/runs" element={<ProjectRuns />} />
+              <Route path="/projects/:app/tickets" element={gated('FEAT-BOARD', <InProject><ProjectTickets /></InProject>)} />
               <Route path="/projects/:app/health" element={gated('FEAT-HEALTH', <InProject><ProjectHealth /></InProject>)} />
               <Route path="/projects/:app/settings" element={<ProjectSettings />} />
+              <Route path="/projects/:app/integrations" element={<ProjectIntegrations />} />
               <Route path="/projects/:app/behaviours/:id" element={<InProject><BehaviourPage /></InProject>} />
               <Route path="/projects/:app/features/:id" element={<InProject><FeaturePage /></InProject>} />
               <Route path="/projects/:app/epics/:id" element={<InProject><EpicPage /></InProject>} />

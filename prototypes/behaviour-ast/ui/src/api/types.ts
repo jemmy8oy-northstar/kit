@@ -1005,3 +1005,29 @@ export interface ProposeResult {
   number: number | null
   url: string | null
 }
+
+/** BEH-PROJCONF-1: one key of a secret, and when it was last written. There is no value field: Kit never reads one back. */
+export interface StoredKey {
+  name: string
+  lastWritten: string
+}
+
+/** BEH-PROJCONF-1: one named secret of a project, with its key names. */
+export interface StoredSecret {
+  name: string
+  keys: StoredKey[]
+}
+
+/** BEH-PROJCONF-1: a project's integrations page, read from GET /api/projects/:app/integrations. */
+export interface IntegrationsView {
+  app: string
+  secrets: StoredSecret[]
+}
+
+/** BEH-PROJCONF-1: the answer to a saved value. It names the secret and key, never the value. */
+export interface SecretWritten {
+  app: string
+  secret: string
+  key: string
+  written: true
+}

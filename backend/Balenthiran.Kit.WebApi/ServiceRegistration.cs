@@ -71,6 +71,9 @@ public static class ServiceRegistration
             services.TryAddSingleton<IUserStore>(_ => new PostgresUserStore(settings.ConnectionString()!));
         }
 
+        // BEH-PROJCONF-1 and BEH-USERS-5: secrets go to the vault seam. No vault is configured yet, so the seam refuses (503) rather than keep values in memory.
+        services.TryAddSingleton<ISecretStore>(_ => new UnconfiguredSecretStore());
+
         // BEH-USERS-4: a user's memory is the accounts' database when there is one; without, it dies with the pod.
         services.TryAddSingleton<IUserMemoryStore>(_ => settings.Accounts ? new PostgresUserMemoryStore(settings.ConnectionString()!) : new MemoryUserMemoryStore());
 
@@ -189,6 +192,7 @@ public static class ServiceRegistration
         if (settings.Triage)
         {
             services.TryAddSingleton<ITriageChat>(sp => new AnthropicTriageChat(ModelClient(sp), settings.AnthropicKey()!));
+            services.TryAddSingleton<IMarketResearch>(sp => new AnthropicMarketResearch(ModelClient(sp), settings.AnthropicKey()!));
         }
 
         services.AddSingleton<IGitStore>(sp => new GitStore(settings.Git, settings.GitRemote, settings.GitBranch, baseBranch: settings.GitBase, tokens: sp.GetRequiredService<IGitHubTokenSource>()));
@@ -244,13 +248,15 @@ public static class ServiceRegistration
             collaborators: sp.GetService<IRepoCollaborators>(),
             userMemory: sp.GetRequiredService<IUserMemoryStore>(),
             triage: sp.GetService<ITriageChat>(),
+            research: sp.GetService<IMarketResearch>(),
             triageLimit: settings.TriageLimit,
             runStore: sp.GetRequiredService<IAgentRunStore>(),
             runLauncher: sp.GetRequiredService<IAgentRunLauncher>(),
             agentRunCap: settings.AgentRunCapUsd,
             runnerPool: sp.GetService<RunnerPool>(),
             pipeline: sp.GetService<Pipeline>(),
-            botReadToken: settings.BotReadSecret()));
+            botReadToken: settings.BotReadSecret(),
+            secrets: sp.GetRequiredService<ISecretStore>()));
         services.AddSingleton<IKitHost>(sp => new KitHost(
             sp.GetRequiredService<IKitRouter>(),
             sp.GetRequiredService<IUrlParser>(),
