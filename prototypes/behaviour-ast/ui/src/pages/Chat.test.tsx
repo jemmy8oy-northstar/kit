@@ -1454,7 +1454,7 @@ describe('BEH-CHATV2-3: Chat v2 asks in short, keeps leading, and asks one decis
     fireEvent.click(choice('Run through quick ones'))
     await kitLine(/Keep it that way\?/)
     await say('what about a run cap?', 'A cap of three is a fine start.')
-    const again = await kitLine(/^Back to it: Built as the menu reading/)
+    const again = await kitLine(/^Back to it: keep it that way\?$/)
     expect(within(again.closest('li')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep it', 'Change it', 'Skip for now', 'Talk it through'])
     expect(order().at(-1)).toBe('kit')
     // A reply asking him something is his to answer first, so Kit does not ask over it.

@@ -252,12 +252,14 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
    * BEH-CHATV2-3: Kit asking an item in a quick run-through, in its own short words with its choices
    * (quickAsk), saying when the same question is on other cards, as his answer goes to them too.
    */
-  function askLine(card: InboxCard, lead = ''): Line {
+  function askLine(card: InboxCard, again = false): Line {
     const note = card.b.review.state === 'requested' ? card.b.review.note : null
     const ask = note ? quickAsk(note) : null
     const others = sameAs(card).length - 1
     const also = others > 0 ? ` The same question is on ${others} other card${others === 1 ? '' : 's'}, and your answer goes to ${others === 1 ? 'both' : 'all of them'}.` : ''
-    return { from: 'kit', text: `${lead}${ask ? ask.text : quickLine(card.b, null)}${also}`, tell: inViewTell(card), brings: keyOf(card), choices: quickChoices(card, ask) }
+    // Asked again, the context is just above, so it is one short line with the same buttons.
+    const text = again ? `Back to it: ${ask?.keep ? 'keep it that way?' : (ask?.text ?? quickLine(card.b, null))}` : `${ask ? ask.text : quickLine(card.b, null)}${also}`
+    return { from: 'kit', text, tell: inViewTell(card), brings: keyOf(card), choices: quickChoices(card, ask) }
   }
 
   /** Marks off the other waiting cards asking what `card` asks, and returns them, so they are not asked again. */
@@ -647,7 +649,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       // was acted on (the next one comes in by itself), not after a talk-through turn, whose reply asks it, and not
       // when the reply asks him something, which is his to answer first.
       if (v2 && item && !hidden && !answer.options?.length && !/\?\s*$/.test(answer.reply ?? '') && !handledNow.current.has(keyOf(item))) {
-        setLines((ls) => [...ls, askLine(item, 'Back to it: ')])
+        setLines((ls) => [...ls, askLine(item, true)])
       }
       return true
     } catch (e) {
