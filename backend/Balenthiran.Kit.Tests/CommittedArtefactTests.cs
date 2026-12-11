@@ -294,4 +294,25 @@ public class CommittedArtefactTests
         }
         Assert.True(ui.IndexOf("behaviour BEH-UI-8 \"", StringComparison.Ordinal) > ui.IndexOf("behaviour BEH-VIS-2 \"", StringComparison.Ordinal));
     }
+
+    // ---- BEH-CONFLICT-4: parked until he says go on the design ----------------------------------
+
+    [Fact]
+    public void BEH_CONFLICT_4_stays_pending_with_needs_context_and_unreviewed_so_the_parked_state_shows()
+    {
+        var card = Corpus().Single(b => b.Id == "BEH-CONFLICT-4");
+
+        Assert.True(card.Pending);
+        Assert.NotNull(card.NeedsContext);
+        Assert.Contains("needs a design first", card.NeedsContext!, StringComparison.Ordinal);
+        Assert.Equal("unreviewed", card.Review.State);
+    }
+
+    [Fact]
+    public void BEH_CONFLICT_4_keeps_the_verb_matching_guess_open_for_him_to_deny()
+    {
+        var card = Block(File.ReadAllText(Beh), "BEH-CONFLICT-4");
+
+        Assert.Contains("contract my assumption: this needs design before it is built; verb matching on the existing parse comes before any vector index", card);
+    }
 }
