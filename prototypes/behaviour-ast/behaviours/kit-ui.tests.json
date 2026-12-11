@@ -900,7 +900,17 @@
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "is what the item asks, and nothing else" },
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "asks whether to keep a proposal that asks nothing in words" },
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "opens in a line with no model call and no count, asking how he wants to take what is waiting" },
-    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" }
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "with nothing on the agenda, says so in Kit's own line and spends nothing" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a quick item is a short context and the note's own choices as buttons" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "cards with the same question are asked once, and keeping it approves them all, with one Undo for all" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "\"Change it\" asks in the note's own words, and his answer goes to the agent to deny the item" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "typing how to go through the items picks it, with no turn spent on the words" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a reply that leaves the item open with nothing to tap ends with Kit asking it again" },
+    { "file": "prototypes/behaviour-ast/ui/src/pages/Chat.test.tsx", "title": "a note whose write answered with an error but is among the notes is said as saved; one that is not stays failed" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "leads with what was built, without the conflict ahead of it or the asides in brackets, and asks to keep it" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "keeps the whole context when nothing says what was built, and never the \"Approve to\" prose" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "groups word-for-word notes, and leaves apart notes that only differ or have none" },
+    { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "anything else goes to the agent" }
   ],
   "BEH-CHATV2-4": [
     { "file": "prototypes/behaviour-ast/ui/src/agenda.test.ts", "title": "lists notes whose newest answer came since he last talked, newest first, and leaves the rest out" },
