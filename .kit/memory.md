@@ -126,6 +126,14 @@
 ## C# child processes and the invariant flag
 - `test-suite.sh` sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` on an ICU-less host, but the C# Claimer and Pool tests start their children with a cleared environment. The flag must be on their whitelist (`ClaimerSidecarTests.StartClaimer`, `RunnerScriptTests.PoolCommand`), or 42 csharp cases abort with "Couldn't find a valid ICU package". Each whitelist passes a variable only when it is set, so ICU hosts are unaffected.
 
+## Partly built cards and the Stage-0 gate (BEH-SECAGENT-1, 2026-12-03)
+- `check kit-ui` fails a mapped test on a `pending` card ("delete the pending line"). A card whose switch is built but whose audit is not stays pending, so its tests stay unmapped in `kit-ui.tests.json` until the card is built.
+- Both ICU-locale tests (`Report_reproduces_Node_on_the_branches_the_goldens_miss`, `Globalization_is_ICU_so_locale_order_is_reachable`) pass with ICU loaded and no invariant flag; run them with `--filter` if the sandbox has ICU.
+
+## Backend child processes and ICU in this sandbox (2026-12-11, beh-secagent-1)
+- ICU deb: `libicu72_72.1-3+deb12u1_arm64.deb` from `deb.debian.org/debian/pool/main/i/icu/`, unpacked with `dpkg -x` into `/tmp/localpkgs/root`. `kill` still needs the shim in `/tmp/killshim`.
+- The parent test process loads ICU fine with `LD_LIBRARY_PATH` set. The claimer and pool tests start children with a cleared environment (only PATH, HOME, DOTNET_ROOT), and those children still abort with "Couldn't find a valid ICU package" (about 40 tests in `ClaimerSidecarTests` and `RunnerScriptTests`) even with a `dotnet` wrapper on PATH. Not root-caused.
+- With `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` exported, those children pass. Only the two `ReportConformanceTests` (locale order) fail, which is the expected environmental result here. Full run: 2523 of 2525 pass.
 ## Integrations page and the secrets seam (BEH-PROJCONF-1, bundle beh-projconf-1)
 - `ISecretStore` (Abstractions/Services) is write-only: it has `Write` and `List`, and no read. The default is `UnconfiguredSecretStore`, which refuses both with 503 `no-vault`, so no value is ever kept in memory by accident. No OCI Vault adapter is written; it needs his vault and access rules (BEH-USERS-5).
 - Runner and claimer tests (`RunnerScriptTests`, `ClaimerSidecarTests`) start a child `dotnet` with a scrubbed environment (only HOME, DOTNET_ROOT, PATH and the invariant flag). `LD_LIBRARY_PATH` never reaches them, so in this sandbox they fail with "Couldn't find a valid ICU package" unless `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` is set. With that flag all 151 pass. Do not chase this as a code failure.

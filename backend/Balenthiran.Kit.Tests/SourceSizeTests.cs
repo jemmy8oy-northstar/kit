@@ -18,7 +18,7 @@ public class SourceSizeTests
     private static readonly Dictionary<string, int> Grandfathered = new(StringComparer.Ordinal)
     {
         ["backend/Balenthiran.Kit.Tests/PipelineTests.cs"] = 5994,
-        ["backend/Balenthiran.Kit.Services/KitRouter.cs"] = 1857,
+        ["backend/Balenthiran.Kit.Services/KitRouter.cs"] = 1821,
         ["backend/Balenthiran.Kit.Tests/RunnerScriptTests.cs"] = 1720,
     };
 

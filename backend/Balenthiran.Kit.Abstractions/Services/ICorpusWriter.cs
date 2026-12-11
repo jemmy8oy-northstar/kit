@@ -60,6 +60,9 @@ public interface ICorpusWriter
     /// </summary>
     IWriteResult SetReviewCadence(string text, string mode);
 
+    /// <summary>BEH-SECAGENT-1: sets the file's <c># kit:security on</c> line; off, the default, is no line. The state it is already in changes nothing.</summary>
+    IWriteResult SetSecurity(string text, bool on);
+
     /// <summary>Adds or removes the file's <c># kit:goal maintained</c> line (BEH-NARR-2); the state it is already in changes nothing.</summary>
     IWriteResult SetGoalMaintained(string text, bool on);
 
