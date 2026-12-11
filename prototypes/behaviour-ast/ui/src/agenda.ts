@@ -122,6 +122,74 @@ export function quickLine(item: { title: string }, ask: string | null): string {
   return ask ?? `Keep this: “${item.title}”?`
 }
 
+/** How a quick item is put to him: a short context, and what approving and denying it mean when the note says. */
+export interface QuickAsk {
+  text: string
+  /** What approving does, in the note's words ("keep this reading"); null when the note does not say. */
+  keep: string | null
+  /** What denying asks of him ("say which pages the top bar keeps"); null when the note does not say. */
+  change: string | null
+}
+
+/** The longest context a quick line carries; the card has the rest (Show again). */
+export const QUICK_CHARS = 200
+
+/**
+ * BEH-CHATV2-3 (his kit#1003 2026-12-10 18:53Z note: "atm it is very verbose context and choice all mashed
+ * together. A succinct context followed by multiple choice buttons would be incredible"): a review note cut into
+ * a short context and its choices, with no model call. Kit's review notes mostly read "<what conflicts>: <what
+ * was built>. Approve to <keep>; deny to <change>, and I rebuild to that", so the context is what was built,
+ * without asides in brackets, and the two choices become buttons rather than prose.
+ */
+export function quickAsk(note: string): QuickAsk {
+  const m = note.match(/^([\s\S]*?)[.;]?\s*Approve to ([^;]+?);\s*deny to ([\s\S]+?)\.?\s*$/i)
+  const body = m ? m[1] : note
+  // The part that says what was built, when there is one: the conflict ahead of it is the card's business.
+  const built = body.match(/(?:^|[.:;]\s+)(built\b[\s\S]*)$/i)?.[1] ?? body
+  let text = built
+  // Asides in brackets (a file, a note's anchor, a ticket's slug) are for the agent, not for him.
+  for (let i = 0; i < 3; i++) text = text.replace(/\s*\([^()]*\)/g, '')
+  text = text.replace(/\s+/g, ' ').trim().replace(/[.;:,]$/, '')
+  text = text.charAt(0).toUpperCase() + text.slice(1)
+  if (text.length > QUICK_CHARS) {
+    const cut = text.slice(0, QUICK_CHARS)
+    const stop = Math.max(cut.lastIndexOf('; '), cut.lastIndexOf('. '), cut.lastIndexOf(': '))
+    text = stop > QUICK_CHARS / 2 ? cut.slice(0, stop) : `${cut.slice(0, cut.lastIndexOf(' '))}…`
+  }
+  if (!m) return { text: /[?.…]$/.test(text) ? text : `${text}.`, keep: null, change: null }
+  const change = m[3].replace(/,?\s*and I(?:'ll| will)?\s[\s\S]*$/i, '').trim()
+  return { text: `${text}. Keep it that way?`, keep: m[2].trim(), change: change === '' ? null : change }
+}
+
+/**
+ * His kit#1003 18:54Z note ("I'm pretty sure I already actioned that one"): Kit asked one decision on several
+ * cards in the same words (four cards carried the one NAV-4 note on 2026-12-10). Cards whose review notes are
+ * word for word the same are one question: asked once, and his answer goes to all of them. Notes that only name
+ * each other are left apart, as approving both could keep two readings that contradict.
+ */
+export function sameAsks<T extends { key: string; note: string | null }>(cards: readonly T[]): Map<string, T[]> {
+  const byNote = new Map<string, T[]>()
+  for (const c of cards) if (c.note) byNote.set(c.note, [...(byNote.get(c.note) ?? []), c])
+  return new Map(cards.map((c) => [c.key, c.note ? byNote.get(c.note)! : [c]]))
+}
+
+/**
+ * His kit#1003 19:00Z screenshot: he typed "Got time for some longer ones" rather than tapping it, and the agent
+ * asked what was on his mind. A short message that only picks how to go through the items picks it, with no
+ * model call. Null for anything else, which goes to the agent.
+ * A word alone is not enough: "keep the quick add button" or "I need more time to think" is an answer, not a mode,
+ * so the phrase must be about the items ("quick ones", "talk them through", "got more time"), or the whole message.
+ */
+export function modeSaid(text: string): 'quick' | 'talk' | null {
+  const t = text.trim()
+  if (t.split(/\s+/).length > 10) return null
+  if (/^(longer|discuss|talk)\W*$/i.test(t)) return 'talk'
+  if (/^(quick|quickly|quick fire)\W*$/i.test(t)) return 'quick'
+  if (/\b((longer|bigger|harder) ones?|talk (some|them|these|a few) through|discuss (some|them|these|a few)|(got|have) (some |a bit )?more time)\b/i.test(t)) return 'talk'
+  if (/\b((quick|easy|short|small) ones?|run through (them|these|some)|(got|have) less time)\b/i.test(t)) return 'quick'
+  return null
+}
+
 /**
  * BEH-CHATV2-3: what the agent is told, at the head of his first message, about the line Kit opened with:
  * the line itself and the agenda behind it, so it carries on from it rather than opening again.
