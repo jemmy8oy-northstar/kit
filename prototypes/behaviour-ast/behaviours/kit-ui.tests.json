@@ -567,7 +567,10 @@
     { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_the_route_writes_the_line_and_the_summary_follows" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_with_no_line_the_starting_value_decides" },
     { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_the_body_must_say_true_or_false" },
-    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_a_secondary_file_is_refused_saying_where_to_set_it_and_follows_its_primary" }
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_a_secondary_file_is_refused_saying_where_to_set_it_and_follows_its_primary" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineSwitchTests.cs", "title": "BEH_ORCH_15_a_signed_in_non_operator_is_refused_with_403_and_writes_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_15_a_project_outside_the_starting_set_but_switched_on_is_triaged" },
+    { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_15_a_project_in_the_starting_set_but_switched_off_is_not" }
   ],
   "BEH-ORCH-18": [
     { "file": "backend/Balenthiran.Kit.Tests/PipelineTests.cs", "title": "BEH_ORCH_18_built_tickets_on_one_private_repo_ride_one_train_and_one_test_run_tests_it" },
@@ -1443,5 +1446,21 @@
     { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_signed_in_non_operator_is_refused_every_write_with_403_and_a_signed_out_request_gets_401" },
     { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_a_bad_name_an_empty_or_oversized_value_is_refused_and_stores_nothing" },
     { "file": "backend/Balenthiran.Kit.Tests/ProjectIntegrationsTests.cs", "title": "BEH_PROJCONF_1_with_no_vault_configured_a_secret_is_neither_saved_nor_listed" }
+  ],
+  "BEH-SPECAGENT-5": [
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_new_projects_first_analysis_runs_market_research_once_and_writes_one_note_naming_the_products" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_Opening_a_project_that_has_already_been_analysed_does_not_start_research" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_project_with_behaviours_already_in_it_is_not_new_and_is_not_researched_on_open" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_Without_the_anthropic_key_research_does_not_run_and_no_note_is_written" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_Research_runs_again_only_when_he_asks_and_each_run_counts_as_one_reply_against_the_daily_limit" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_KIT_TRIAGE_DAILY_LIMIT_set_to_0_switches_the_daily_cap_off_so_research_runs_are_not_refused" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_research_run_refused_by_the_daily_cap_does_not_run_the_model" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_research_run_that_fails_costs_nothing_from_the_allowance_and_reports_that_it_failed" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_research_model_that_throws_is_a_failed_run_that_costs_nothing" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_research_run_makes_at_most_5_web_searches_and_stops_at_the_5th_even_when_the_model_asks_for_more" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_single_answer_that_asks_for_seven_searches_is_cut_at_the_cap_and_sends_no_further_request" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_A_run_that_is_still_searching_at_the_cap_with_no_words_is_a_failure_not_an_empty_note" },
+    { "file": "backend/Balenthiran.Kit.Tests/ResearchTests.cs", "title": "BEH_SPECAGENT_5_An_API_refusal_is_a_failure_with_its_status_and_never_echoes_the_spec" },
+    { "file": "backend/Balenthiran.Kit.Tests/CommittedArtefactTests.cs", "title": "BEH_SPECAGENT_5_card_carries_the_unreviewed_contract_for_the_cap_the_triggers_and_the_allowance" }
   ]
 }

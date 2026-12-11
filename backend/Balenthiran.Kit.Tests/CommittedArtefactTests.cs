@@ -41,6 +41,22 @@ public class CommittedArtefactTests
     /// other app's corpus shipped green and took that project's page down on hosted (whos-accountable,
     /// 2026-10-26: <c>BEH-LEADER-1"The core…</c>, a missing space).
     /// </summary>
+    /// <summary>
+    /// BEH-SPECAGENT-5: the card records the research's assumptions as unreviewed contracts (the five-search cap,
+    /// when a run happens, one reply each), so he can deny them later. Checked against the committed card itself.
+    /// </summary>
+    [Fact]
+    public void BEH_SPECAGENT_5_card_carries_the_unreviewed_contract_for_the_cap_the_triggers_and_the_allowance()
+    {
+        var text = File.ReadAllText(Path.Combine(RepoLayout.Behaviours, "kit-ui.beh"));
+        var start = text.IndexOf("\nbehaviour BEH-SPECAGENT-5 ", StringComparison.Ordinal);
+        Assert.True(start >= 0, "kit-ui.beh has no card BEH-SPECAGENT-5");
+        var next = text.IndexOf("\nbehaviour ", start + 1, StringComparison.Ordinal);
+        var card = text[start..(next < 0 ? text.Length : next)];
+
+        Assert.Contains("contract my assumption (default on ticket beh-specagent-5, no reply from him): at most 5 searches per research run; research runs only when the project starts or when he asks; each run counts as one reply against KIT_TRIAGE_DAILY_LIMIT", card, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Every_committed_corpus_parses()
     {
@@ -277,5 +293,26 @@ public class CommittedArtefactTests
             Assert.DoesNotContain($"behaviour {id} \"", kit, StringComparison.Ordinal);
         }
         Assert.True(ui.IndexOf("behaviour BEH-UI-8 \"", StringComparison.Ordinal) > ui.IndexOf("behaviour BEH-VIS-2 \"", StringComparison.Ordinal));
+    }
+
+    // ---- BEH-CONFLICT-4: parked until he says go on the design ----------------------------------
+
+    [Fact]
+    public void BEH_CONFLICT_4_stays_pending_with_needs_context_and_unreviewed_so_the_parked_state_shows()
+    {
+        var card = Corpus().Single(b => b.Id == "BEH-CONFLICT-4");
+
+        Assert.True(card.Pending);
+        Assert.NotNull(card.NeedsContext);
+        Assert.Contains("needs a design first", card.NeedsContext!, StringComparison.Ordinal);
+        Assert.Equal("unreviewed", card.Review.State);
+    }
+
+    [Fact]
+    public void BEH_CONFLICT_4_keeps_the_verb_matching_guess_open_for_him_to_deny()
+    {
+        var card = Block(File.ReadAllText(Beh), "BEH-CONFLICT-4");
+
+        Assert.Contains("contract my assumption: this needs design before it is built; verb matching on the existing parse comes before any vector index", card);
     }
 }

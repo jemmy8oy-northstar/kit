@@ -449,6 +449,13 @@ public sealed class CorpusWriter(ICorpusParser parser) : ICorpusWriter
     }
 
     /// <summary>
+    /// BEH-SECAGENT-1: sets the file's <c># kit:security on</c> line, as <see cref="SetReviewCadence"/> does for the review;
+    /// off, the default, is no line.
+    /// </summary>
+    public IWriteResult SetSecurity(string text, bool on) =>
+        SetChoiceLine(text, !on, SecurityDirective.Lines, SecurityDirective.Line(true));
+
+    /// <summary>
     /// A per-project choice stored as one <c># kit:</c> line: the default removes every such line, any other
     /// replaces the first and drops the rest, else adds it after the leading directives. No change rewrites nothing.
     /// </summary>
