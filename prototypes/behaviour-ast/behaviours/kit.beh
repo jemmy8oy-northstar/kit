@@ -466,7 +466,7 @@ behaviour BEH-SCHED-1 "Each pipeline stage runs on its own schedule, independent
   contract my assumption: an idle or slow stage does not delay or skip the other stages
   contract my assumption: triage is the exception to independent stages: it runs in serial, one note at a time, and starts the next note only after the previous note's tickets are written
   contract built: the wake of each stage is its own start. A note starts triage, and each job of BEH-ORCH-11 starts its stage on its own tick, so a build waits as a planned ticket until its tick (switch KIT_PIPELINE_JOB_IMPLEMENT on; off by default, so production still chains triage to spec and build)
-  review requested conflict between this card's second assumption and BEH-ORCH-3 and BEH-ORCH-14 in kit-ui.beh: those keep one live run per project, so a triage waits while a build on its project runs. Built the one-run-per-project reading, which is what runs live; the slow-stage clause is not built and not tested. Approve to keep that; deny to say this card is right and I will rebuild triage to start beside a running build
+  contract built (kit#1039, Orchestrator.cs and RunnerPool.cs; ParallelStagesRunCapTests.cs BEH_SCHED_1_a_build_claimed_first_does_not_hold_back_a_triage_of_its_project): his 2026-12-10 denial is built. One live run per stage kind per project, so a triage starts beside a running build of its project, and a second triage waits until the live one has ended, so triage stays one note at a time
 
 behaviour BEH-COST-1 "Kit records what each Claude Code session it runs costs, so weekly spend can be set against the subscription"
   in FEAT-COST
@@ -804,10 +804,9 @@ behaviour BEH-NAV-5 "Notifications is a menu entry for him alone, and no other u
   when opens page:KitBoard
   then sees region:KitMain
   contract my assumption: the top bar's menu holds a Notifications entry that opens the notifications page (BEH-NOTIFY-1 in kit-ui.beh), listed with Epics, All Tickets, Projects and Settings (BEH-NAV-4); it is a menu entry, not a top-bar button
-  contract my assumption: the entry shows only for him, the operator; another signed-in user sees no Notifications entry and the page refuses them, under the existing sign-in gate (BEH-GATE-H1), with no new check
+  contract my assumption: the entry shows only for him, the operator; another signed-in user sees no Notifications entry, and at /notifications sees the server's empty feed (BEH-NOTIFY-1, BEH-USERS-8), with no new check. His newest verdict (approve, 2026-12-11 12:16Z) kept this reading over his 2026-12-10 18:55Z denial, which asked for the page to refuse them
   contract my assumption: the page BEH-NOTIFY-1 still lists the agent's messages as it does now; this card changes only where the page is reached from
   contract built (ui/src/components/TopMenu.tsx, ui/src/App.tsx; top-bar-inbox-and-menu): Notifications is listed in the menu only when accounts are off or the signed-in person is the operator, the same test that hides the Runs tab (BEH-USERS-9); it is not a top-bar button for any user
-  review requested conflict with BEH-NOTIFY-1 (kit-ui.beh): this card says another signed-in user is refused the page, and BEH-NOTIFY-1 says their feed is empty (BEH-USERS-8). Built the empty feed with no new check: another signed-in user sees no entry and, at /notifications, the server's empty feed. Approve to keep this reading; deny to say the page refuses them, and I add the refusal under the existing sign-in gate
 
 behaviour BEH-TICKET-12 "A note shows a triage tag once triage has taken it"
   source defined kit.notes.md#2026-11-24-2245Z

@@ -29,7 +29,7 @@ public static class ImplementStage
     /// each name an implementation ("Keep the inbox button in the nav bar" / "Move it to the menu"). Notes reading
     /// "keep this reading; deny to say which is true" left him with generic Keep it / Change it.
     /// </summary>
-    public const string ReviewChoices = "If you raise a review request (a `review requested` line), end it \"Approve to <the reading you built>; deny to <the other reading>\", each a short choice that names the implementation in under ten words, e.g. \"Approve to keep the Inbox in the top bar; deny to move the Inbox into the menu\". He answers it with one tap, so never write \"keep this reading\" or \"say which is true\".";
+    public const string ReviewChoices = "If you raise a review request (a `review requested` line), end it \"Approve to <the reading you built>; deny to <the other reading>\", each a short choice that names the implementation in under ten words, e.g. \"Approve to keep the Inbox in the top bar; deny to move the Inbox into the menu\". He answers it with one tap, so never write \"keep this reading\" or \"say which is true\". The request replaces the card's existing `review` line; never add a second one beside it.";
 
     public const string BuiltNothing = "Write the Built line even if you built nothing: then the one line under it is \"- nothing: <one-line reason>\", and step 6's Flag says why.";
 

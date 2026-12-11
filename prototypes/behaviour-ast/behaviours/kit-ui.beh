@@ -224,6 +224,8 @@ behaviour BEH-ADJ-1 "An inference can be adjudicated from the browser"
   when activates button:KitApprove
   contract the corpus file on disk gains `review approved` for this behaviour
   contract the existing `review unreviewed` line is REPLACED, not joined by a second
+  contract my assumption: a card or decision carrying two review lines (an agent's `review requested` beside `review unreviewed`) has both replaced by the one verdict, since the parser reads the last line and a verdict written to the first changed nothing (BEH-NAV-5 and BEH-SCHED-1, 2026-12-10)
+  contract built (backend/Balenthiran.Kit.Services/CorpusWriter.cs ReplaceReviewLines; ReviewLinesTests.cs): SetReview and SetDecisionReview put the verdict in the first review line's place and remove the others
   contract nothing is committed to git
 
 behaviour BEH-ADJ-2 "Denying an inference asks for the correction it must carry"
