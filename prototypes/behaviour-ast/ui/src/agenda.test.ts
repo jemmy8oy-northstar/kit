@@ -169,8 +169,9 @@ describe('BEH-CHATV2-3: a choice that names an implementation is its own button'
   })
 
   it('leaves the generic label when the words name nothing, ask him back, or are too long for a button', () => {
-    for (const keep of ['keep this reading', 'keep it', 'keep that', 'Keep it that way']) expect(optionLabel(keep, 'keep')).toBeNull()
-    for (const change of ['say which pages the top bar keeps', 'say which is true', 'say not', 'say this card is right', 'say what it should be', ''])
+    for (const keep of ['keep this reading', 'keep it', 'keep that', 'Keep it that way', 'keep this one', 'keep the current reading', 'keep this as it is', 'proceed', 'settle it'])
+      expect(optionLabel(keep, 'keep')).toBeNull()
+    for (const change of ['say which pages the top bar keeps', 'say which is true', 'say not', 'say this card is right', 'say what it should be', 'tell me which pages stay', 'ask what it should be', ''])
       expect(optionLabel(change, 'change')).toBeNull()
     expect(optionLabel(null, 'change')).toBeNull()
     expect(optionLabel(`say ${'the Inbox moves '.repeat(6)}`, 'change')).toBeNull()

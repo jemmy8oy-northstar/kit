@@ -175,10 +175,13 @@ export function optionLabel(choice: string | null, side: 'keep' | 'change'): str
   if (!choice) return null
   let text = choice.trim().replace(/[.;:,]$/, '')
   if (side === 'keep') {
-    if (/^keep\s+(?:it|that|this|this reading|that reading|it that way|it as built|as built|what was built)$/i.test(text)) return null
+    // A keep that is not "keep <something>" ("proceed", "settle it") names no implementation either.
+    if (!/^keep\s/i.test(text)) return null
+    if (/^keep\s+(?:it|that|this|the current|the existing|what (?:was|is) built|as built)(?:\s+(?:one|reading|way|that way|as it is|as built))*$/i.test(text)) return null
   } else {
     text = text.replace(/^say\s+(?:that\s+)?/i, '')
-    if (/^(?:which|what|how|whether|who|where|when|why|if|so|not)\b/i.test(text)) return null
+    // A choice that asks him back is not an option to tap (blind review of kit#1048: "tell me which pages stay").
+    if (/^(?:which|what|how|whether|who|where|when|why|if|so|not|tell|ask|pick|choose|name|explain|give|list|decide)\b/i.test(text)) return null
     if (/^(?:this card is right|the other reading|it is wrong|otherwise)$/i.test(text)) return null
   }
   if (text === '' || text.length > OPTION_CHARS) return null

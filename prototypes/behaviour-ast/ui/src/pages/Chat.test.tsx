@@ -1371,6 +1371,8 @@ describe('BEH-CHATV2-3: Chat v2 asks in short, keeps leading, and asks one decis
     const line = await kitLine(/^Built as the menu reading: the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu\. Keep it that way\?/)
     expect(line.textContent).not.toMatch(/Approve to|deny to|kit\.beh|top-bar-inbox-and-menu|conflict/)
     expect(within(line.closest('li')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep it', 'Change it', 'Skip for now', 'Talk it through'])
+    // No named options, so the box does not invite "a different option" (blind review of kit#1048).
+    expect(box().getAttribute('placeholder')).not.toMatch(/different option/)
     expect(chats()).toEqual([])
   })
 

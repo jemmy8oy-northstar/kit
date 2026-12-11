@@ -127,6 +127,9 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   // reply is on its way, so a message that switched project by naming it is never followed mid-turn by the
   // new project's item; it comes in when the reply lands.
   const focusKey = focus ? keyOf(focus) : null
+  // His 2026-12-11 07:55Z note: the box invites another option only when the item in hand was offered named ones.
+  const focusAsk = focus?.b.review.state === 'requested' && focus.b.review.note ? quickAsk(focus.b.review.note) : null
+  const offersOptions = !!focusAsk && !!(optionLabel(focusAsk.keep, 'keep') || optionLabel(focusAsk.change, 'change'))
   // In Chat v2 the item Kit opened on is in its opening line, not a card of its own, until he moves off it.
   const openedOn = useRef<string | null>(null)
   // The items the agent has been asked to talk through, so each is put to it once.
@@ -853,10 +856,10 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
           <textarea
             aria-label="Message the spec agent"
             rows={1}
-            // His 2026-12-11 07:55Z note: under the choices, "Type to suggest a different option or discuss further".
+            // His 2026-12-11 07:55Z note: under named choices, "Type to suggest a different option or discuss further".
             placeholder={
               focus
-                ? v2
+                ? v2 && offersOptions
                   ? 'Type to suggest a different option or discuss further'
                   : `Reply to answer it, or ask about anything in ${label(project)}`
                 : `Message about ${label(project)}`
