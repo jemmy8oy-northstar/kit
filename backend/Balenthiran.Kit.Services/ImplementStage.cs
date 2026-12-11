@@ -24,6 +24,13 @@ public static class ImplementStage
     /// </summary>
     public const string CloseCards = "A card is built only when its tests are linked to it where the project links tests to cards (its .tests.json beside the cards) and its `pending` line is deleted. If you build only part of a card, keep `pending` and add a line \"contract left: <what is not built>\" to it, or the gate fails.";
 
+    /// <summary>
+    /// kit#1003, his 2026-12-11 07:55Z note: Chat v2 puts a review request to him as buttons, so its two choices must
+    /// each name an implementation ("Keep the inbox button in the nav bar" / "Move it to the menu"). Notes reading
+    /// "keep this reading; deny to say which is true" left him with generic Keep it / Change it.
+    /// </summary>
+    public const string ReviewChoices = "If you raise a review request (a `review requested` line), end it \"Approve to <the reading you built>; deny to <the other reading>\", each a short choice that names the implementation in under ten words, e.g. \"Approve to keep the Inbox in the top bar; deny to move the Inbox into the menu\". He answers it with one tap, so never write \"keep this reading\" or \"say which is true\".";
+
     public const string BuiltNothing = "Write the Built line even if you built nothing: then the one line under it is \"- nothing: <one-line reason>\", and step 6's Flag says why.";
 
     /// <summary>
@@ -63,7 +70,7 @@ public static class ImplementStage
         sb.Append("5. In ").Append(path).Append(", at the end of Context add a line \"").Append(BuiltHeading)
             .Append("\" and under it one \"- \" line per test you wrote, then one line saying how many tests the whole suite ran and that it passed. ")
             .Append(NameFailures).Append(' ').Append(BuiltNothing).Append('\n');
-        sb.Append("6. If you are unsure of what you built and the bundle has no Flag line, add one line \"Flag: <one-line reason>\" straight after the Work-item line, so a stronger model reviews it. ").Append(FlagLevels.Guidance).Append(' ').Append(FlagLevels.NotesNotYetOnBranch).Append('\n');
+        sb.Append("6. If you are unsure of what you built and the bundle has no Flag line, add one line \"Flag: <one-line reason>\" straight after the Work-item line, so a stronger model reviews it. ").Append(FlagLevels.Guidance).Append(' ').Append(FlagLevels.NotesNotYetOnBranch).Append(' ').Append(ReviewChoices).Append('\n');
         sb.Append("7. Commit and push the branch to origin, then STOP. Do not open a pull request: Kit opens it.\n\n");
         var rendered = bundle.Render();
         if (sb.Length + path.Length + rendered.Length + 40 <= KitRouter.MaxTask)

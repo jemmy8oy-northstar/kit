@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@jemmy8oy-northstar/design-system'
 import { chatTurn, dismissNote, fetchNotes, fetchRuns, fetchTriage, leaveNote, setReview } from '../api/client'
-import { agendaOf, agendaText, isEmpty, markAgendaSeen, modeSaid, openingLine, openingTell, quickAsk, quickLine, readAgendaSeen, sameAsks, type QuickAsk } from '../agenda'
+import { agendaOf, agendaText, isEmpty, markAgendaSeen, modeSaid, openingLine, openingTell, optionLabel, quickAsk, quickLine, readAgendaSeen, sameAsks, type QuickAsk } from '../agenda'
 import type { ReviewState, TriageAction, TriageStatus } from '../api/types'
 import { MAX_TEXT, named, splitIds, toMessages, untold, type Choice, type Line } from '../chat'
 import { useResource } from '../hooks/useResource'
@@ -134,8 +134,8 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   const approving = useRef(new Set<string>())
   // A choice is tapped renders after its line was written, so it acts through this render's functions, which
   // see the thread as it is now rather than as it was when the line was added.
-  const latest = useRef({ approve, change, skip, take, talkThrough })
-  latest.current = { approve, change, skip, take, talkThrough }
+  const latest = useRef({ approve, change, other, skip, take, talkThrough })
+  latest.current = { approve, change, other, skip, take, talkThrough }
   // His kit#1003 18:54Z note: cards asking one decision in the same words are one question (sameAsks).
   const asks = sameAsks(queue.map((c) => ({ key: keyOf(c), note: c.b.review.state === 'requested' ? c.b.review.note : null, scope: projectOfApp(c.app), card: c })))
   /** The waiting cards asking what `card` asks, `card` first; just `card` when it asks nothing others do. */
@@ -242,10 +242,20 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   function quickChoices(card: InboxCard, ask: QuickAsk | null): Choice[] {
     const skipIt = { label: 'Skip for now', pick: () => latest.current.skip(card) }
     const talkIt = { label: 'Talk it through', pick: () => void latest.current.talkThrough(card) }
-    // His 2026-12-10 18:53Z note: the note's own two choices are buttons, not prose in the line.
-    return ask?.keep
-      ? [{ label: 'Keep it', pick: () => void latest.current.approve(card) }, { label: 'Change it', pick: () => latest.current.change(card, ask.change) }, skipIt, talkIt]
-      : [{ label: 'Approve', pick: () => void latest.current.approve(card) }, skipIt, talkIt]
+    // His 2026-12-10 18:53Z note: the note's own two choices are buttons, not prose in the line. His 2026-12-11
+    // 07:55Z note: each button names the implementation when the note's words do ("Move it to the menu"), and
+    // picking the other reading denies the item with it, so he does not have to type what the button said.
+    if (!ask?.keep) return [{ label: 'Approve', pick: () => void latest.current.approve(card) }, skipIt, talkIt]
+    const keepIt = optionLabel(ask.keep, 'keep')
+    const otherIt = optionLabel(ask.change, 'change')
+    return [
+      { label: keepIt ?? 'Keep it', pick: () => void latest.current.approve(card) },
+      otherIt
+        ? { label: otherIt, pick: () => void latest.current.other(card, otherIt) }
+        : { label: 'Change it', pick: () => latest.current.change(card, ask.change) },
+      skipIt,
+      talkIt,
+    ]
   }
 
   /**
@@ -320,6 +330,21 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       picked('Change it'),
       { from: 'kit', text: ask, tell: `[He chose to change ${card.b.id}: his next message says what is true instead, so call deny_item with his words, unless he asks you something first]` },
     ])
+  }
+
+  /**
+   * His 2026-12-11 07:55Z note: he picked the other reading the note names, so the item is denied with it as the
+   * correction, as if he had typed it, with Undo.
+   */
+  async function other(card: InboxCard, option: string) {
+    if (handledNow.current.has(keyOf(card)) || approving.current.has(keyOf(card))) return
+    approving.current.add(keyOf(card))
+    setLines((ls) => [...ls, picked(option)])
+    try {
+      await act({ kind: 'deny', text: option }, card, projectOfApp(card.app))
+    } finally {
+      approving.current.delete(keyOf(card))
+    }
   }
 
   /**
@@ -828,7 +853,14 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
           <textarea
             aria-label="Message the spec agent"
             rows={1}
-            placeholder={focus ? `Reply to answer it, or ask about anything in ${label(project)}` : `Message about ${label(project)}`}
+            // His 2026-12-11 07:55Z note: under the choices, "Type to suggest a different option or discuss further".
+            placeholder={
+              focus
+                ? v2
+                  ? 'Type to suggest a different option or discuss further'
+                  : `Reply to answer it, or ask about anything in ${label(project)}`
+                : `Message about ${label(project)}`
+            }
             // Room for what goes ahead of his words (the project, the item in view, what he did), under the server's 4000.
             maxLength={MAX_TEXT - 1000}
             value={draft}

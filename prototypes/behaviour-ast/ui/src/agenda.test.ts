@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENDA_MAX, AGENDA_NOTE_CHARS, agendaOf, agendaText, isEmpty, modeSaid, openingLine, openingTell, QUICK_CHARS, quickAsk, quickLine, sameAsks } from './agenda'
+import { AGENDA_MAX, AGENDA_NOTE_CHARS, agendaOf, agendaText, isEmpty, modeSaid, openingLine, openingTell, optionLabel, QUICK_CHARS, quickAsk, quickLine, sameAsks } from './agenda'
 import type { AgentRun } from './api/types'
 
 const run = (over: Partial<AgentRun>): AgentRun => ({
@@ -157,6 +157,23 @@ describe('BEH-CHATV2-3: a review note is put to him as a short context and its c
     const { text } = quickAsk(long)
     expect(text.length).toBeLessThanOrEqual(QUICK_CHARS + ' Keep it that way?'.length + 1)
     expect(text).toMatch(/ Keep it that way\?$/)
+  })
+})
+
+// His kit#1003 2026-12-11 07:55Z note: "Rather than generic options the options could be the implementation suggestions".
+describe('BEH-CHATV2-3: a choice that names an implementation is its own button', () => {
+  it('names the reading when the note does', () => {
+    expect(optionLabel('keep the Inbox button in the top bar', 'keep')).toBe('Keep the Inbox button in the top bar')
+    expect(optionLabel('say the Inbox leaves the top bar', 'change')).toBe('The Inbox leaves the top bar')
+    expect(optionLabel('say that triage starts beside a running build.', 'change')).toBe('Triage starts beside a running build')
+  })
+
+  it('leaves the generic label when the words name nothing, ask him back, or are too long for a button', () => {
+    for (const keep of ['keep this reading', 'keep it', 'keep that', 'Keep it that way']) expect(optionLabel(keep, 'keep')).toBeNull()
+    for (const change of ['say which pages the top bar keeps', 'say which is true', 'say not', 'say this card is right', 'say what it should be', ''])
+      expect(optionLabel(change, 'change')).toBeNull()
+    expect(optionLabel(null, 'change')).toBeNull()
+    expect(optionLabel(`say ${'the Inbox moves '.repeat(6)}`, 'change')).toBeNull()
   })
 })
 

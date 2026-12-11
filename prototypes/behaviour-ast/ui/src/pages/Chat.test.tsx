@@ -1413,6 +1413,46 @@ describe('BEH-CHATV2-3: Chat v2 asks in short, keeps leading, and asks one decis
     expect(screen.queryByText('Done.')).toBeNull()
   })
 
+  // His 2026-12-11 07:55Z note: "Rather than generic options the options could be the implementation suggestions.
+  // Eg "Keep the inbox button in the nav bar" "Move it to the menu" Type to suggest a different option or discuss further".
+  const NAMED = 'conflict with BEH-NAV-4 (kit.beh): built as BEH-NAV-4: the Inbox is a button in the top bar. Approve to keep the Inbox button in the top bar; deny to say the Inbox moves into the menu, and I rebuild to that'
+  const named = () => ({
+    alpha: [beh('A-1', { review: { state: 'requested', note: NAMED }, priority: 1 }), beh('A-2', { review: { state: 'requested', note: NAMED }, priority: 2 })],
+    beta: [beh('B-DONE')],
+  })
+
+  it('the buttons name the implementations, and the input invites another option', async () => {
+    mockApi(undefined, undefined, named())
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    const line = await kitLine(/^Built as BEH-NAV-4: the Inbox is a button in the top bar\. Keep it that way\?/)
+    expect(within(line.closest('li')!).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Keep the Inbox button in the top bar',
+      'The Inbox moves into the menu',
+      'Skip for now',
+      'Talk it through',
+    ])
+    expect(box().getAttribute('placeholder')).toBe('Type to suggest a different option or discuss further')
+  })
+
+  it('picking the other implementation denies the item with it, with no turn spent, and Undo takes it back', async () => {
+    mockApi(undefined, undefined, named())
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    await kitLine(/Keep it that way\?/)
+    fireEvent.click(choice('The Inbox moves into the menu'))
+    const done = (await kitLine(/^Denied, with your correction: “title of A-1”\./)).closest('li')!
+    const denied = posts.filter(([p, b]) => p.endsWith('/review') && (b as { state?: string }).state === 'denied')
+    expect(denied.map(([p]) => p.split('/behaviours/')[1].split('/')[0]).sort()).toEqual(['A-1', 'A-2'])
+    expect(denied.every(([, b]) => (b as { note?: string }).note === 'The Inbox moves into the menu')).toBe(true)
+    expect(chats()).toEqual([])
+    fireEvent.click(within(done).getByRole('button', { name: 'Undo' }))
+    await kitLine(/^Undone: Denied/)
+    expect(reviews('requested').sort()).toEqual(['A-1', 'A-2'])
+  })
+
   // 19:00Z: he typed "Got time for some longer ones" and the agent asked what was on his mind.
   it('typing how to go through the items picks it, with no turn spent on the words', async () => {
     mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: 'Shall it stay in the menu?', remaining: 8, options: ['Yes', 'No'] } }))

@@ -4154,6 +4154,16 @@ public class PipelineTests
     }
 
     [Fact]
+    public void BEH_CHATV2_3_The_implement_task_says_a_review_request_names_both_implementations()
+    {
+        // kit#1003, his 2026-12-11 07:55Z note: Chat v2 asks a review request as buttons, so each choice names its reading.
+        var task = ImplementStage.BuildTask("demo", ContextBundle.Parse(Specced("a")).Bundle!);
+        Assert.Contains(ImplementStage.ReviewChoices, task);
+        Assert.Contains("\"Approve to <the reading you built>; deny to <the other reading>\"", task);
+        Assert.Contains("never write \"keep this reading\"", task);
+    }
+
+    [Fact]
     public void BEH_ORCH_6_The_implement_task_says_to_name_each_failing_test_not_count_it()
     {
         // claude-code-bot#151: beh-projconf-1's run counted 2 failures as ICU; they were its own BEH-STAGE-10/EPIC-5 breaks.
