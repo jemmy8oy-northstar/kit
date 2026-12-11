@@ -410,6 +410,15 @@ public sealed record KitSettings(
     /// <summary><c>KIT_PIPELINE_JOB_MINUTES</c> (BEH-ORCH-11): how often a pipeline job looks for a ticket waiting. Unset is <see cref="PipelineJob.DefaultInterval"/> (2 minutes).</summary>
     public TimeSpan PipelineJobInterval { get; init; } = PipelineJob.DefaultInterval;
 
+    /// <summary><c>KIT_MAX_CONCURRENT_RUNS</c> (BEH-ORCH-3): the most live runs one user may have across all of their projects. Unset is <see cref="RunnerPool.DefaultMaxConcurrentRuns"/> (3).</summary>
+    public int MaxConcurrentRuns { get; init; } = global::Balenthiran.Kit.Services.RunnerPool.DefaultMaxConcurrentRuns;
+
+    /// <summary><c>KIT_MAX_CONCURRENT_RUNS</c>: a whole number above zero; unset is 3. Anything else THROWS, so a typo is not silently 3.</summary>
+    public static int ParseMaxConcurrentRuns(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? global::Balenthiran.Kit.Services.RunnerPool.DefaultMaxConcurrentRuns
+        : int.TryParse(value.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0 ? n
+        : throw new InvalidOperationException($"KIT_MAX_CONCURRENT_RUNS is \"{value}\": set it to a whole number of runs above zero, such as 3");
+
     /// <summary><c>KIT_PIPELINE_JOB_MINUTES</c>: a whole number of minutes above zero; unset is 2. Anything else THROWS.</summary>
     public static TimeSpan ParsePipelineJobInterval(string? value) =>
         string.IsNullOrWhiteSpace(value) ? PipelineJob.DefaultInterval
@@ -568,6 +577,7 @@ public sealed record KitSettings(
             PipelineJobImplement = ParsePipelineJobImplement(env("KIT_PIPELINE_JOB_IMPLEMENT")),
             PipelineJobMerge = ParsePipelineJobMerge(env("KIT_PIPELINE_JOB_MERGE")),
             PipelineJobInterval = ParsePipelineJobInterval(env("KIT_PIPELINE_JOB_MINUTES")),
+            MaxConcurrentRuns = ParseMaxConcurrentRuns(env("KIT_MAX_CONCURRENT_RUNS")),
             StageModelResolve = ParseStageModelResolve(env("KIT_STAGE_MODEL_RESOLVE")),
             StageTurnsResolve = ParseStageTurnsResolve(env("KIT_STAGE_TURNS_RESOLVE")),
             StageModelTest = ParseStageModelTest(env("KIT_STAGE_MODEL_TEST")),
