@@ -1,6 +1,7 @@
 # The spec is indexed, so a behaviour like a new one is found quickly
 Work-item: beh-conflict-4
 Flag: no card is added or changed; the blocked default parks BEH-CONFLICT-4 out of Cards, as the spec-conflict-handling bundle left it (level: low)
+Review: agreed — BEH-CONFLICT-4 is listed only so the bundle has a Cards entry; it is pending with needs-context in the spec, so nothing is built and no spec changes
 Cards:
 - BEH-CONFLICT-4
 Notes:
