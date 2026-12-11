@@ -1505,4 +1505,20 @@ describe('BEH-CHATV2-3: Chat v2 asks in short, keeps leading, and asks one decis
     await say('the other thing', 'Which do you mean?')
     expect(order().at(-1)).toBe('agent')
   })
+
+  // Blind review of kit#1044: the agent's undo brought an earlier item back, and Kit asked both it and the old one.
+  it('a reply whose undo brings an earlier item back asks only that one, not the item the turn was about', async () => {
+    mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: 'Undone.', remaining: 8, action: { kind: 'undo' } } }), project())
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    await kitLine(/Keep it that way\?/)
+    fireEvent.click(choice('Keep it'))
+    await kitLine(/^Which colour\?$/)
+    await say('undo that', 'Undone.')
+    await kitLine(/^Undone: Approved/)
+    await waitFor(() => expect(within(screen.getAllByRole('group', { name: 'Choices' }).at(-1)!.closest('li')!).getByText(/Keep it that way\?/)).toBeTruthy())
+    expect(screen.queryByText(/^Back to it:/)).toBeNull()
+    expect(reviews('requested').sort()).toEqual(['A-1', 'A-2'])
+  })
 })

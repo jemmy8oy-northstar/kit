@@ -137,7 +137,7 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
   const latest = useRef({ approve, change, skip, take, talkThrough })
   latest.current = { approve, change, skip, take, talkThrough }
   // His kit#1003 18:54Z note: cards asking one decision in the same words are one question (sameAsks).
-  const asks = sameAsks(queue.map((c) => ({ key: keyOf(c), note: c.b.review.state === 'requested' ? c.b.review.note : null, card: c })))
+  const asks = sameAsks(queue.map((c) => ({ key: keyOf(c), note: c.b.review.state === 'requested' ? c.b.review.note : null, scope: projectOfApp(c.app), card: c })))
   /** The waiting cards asking what `card` asks, `card` first; just `card` when it asks nothing others do. */
   const sameAs = (card: InboxCard) => [card, ...(asks.get(keyOf(card)) ?? []).map((a) => a.card).filter((c) => keyOf(c) !== keyOf(card) && !handledNow.current.has(keyOf(c)))]
   useEffect(() => {
@@ -654,8 +654,12 @@ function Conversation({ entries, status, v2 }: { entries: Entry[]; status: Triag
       // His 19:01Z note ("also it stopped driving"): in Chat v2, a reply that leaves the item in hand open and
       // offers him nothing to tap ends with Kit asking it again, so the chat keeps leading. Not when the item
       // was acted on (the next one comes in by itself), not after a talk-through turn, whose reply asks it, and not
-      // when the reply asks him something, which is his to answer first.
-      if (v2 && item && !hidden && !answer.options?.length && !/\?\s*$/.test(answer.reply ?? '') && !handledNow.current.has(keyOf(item))) {
+      // when the reply asks him something, which is his to answer first. Nor when another item is now in hand
+      // (the agent's undo brings an earlier one back): that one comes in by itself, and asking both would stack
+      // two questions with only the newest one's buttons live. Read from the marks, not this render's focus, as
+      // the undo's own render may not have happened yet.
+      const stillInHand = item && inHand(queue.filter((c) => !handledNow.current.has(keyOf(c)) && projectOfApp(c.app) === projectOfApp(item.app)), mode)
+      if (v2 && item && !hidden && !answer.options?.length && !/\?\s*$/.test(answer.reply ?? '') && stillInHand && keyOf(stillInHand) === keyOf(item)) {
         setLines((ls) => [...ls, askLine(item, true)])
       }
       return true
