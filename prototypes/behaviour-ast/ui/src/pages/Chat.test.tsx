@@ -1345,3 +1345,120 @@ describe('BEH-CHATV2-1..3: Chat v2 opens the conversation itself, from Kit\'s ag
     expect(chats()).toEqual([])
   })
 })
+
+// His kit#1003 notes of 2026-12-10, 18:53Z to 19:03Z, each with a screenshot of Chat v2 on his phone.
+describe('BEH-CHATV2-3: Chat v2 asks in short, keeps leading, and asks one decision once', () => {
+  afterEach(() => localStorage.clear())
+  const NOTE = 'conflict with BEH-NAV-4 (kit.beh): built as the menu reading (top-bar-inbox-and-menu): the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu. Approve to keep this reading; deny to say which pages the top bar keeps, and I rebuild to that'
+  const OPENS = /Shall we run through a few quick ones/
+  const choice = (name: string) => within(screen.getAllByRole('group', { name: 'Choices' }).at(-1)!).getByRole('button', { name })
+  const reviews = (state: string) => posts.filter(([p, b]) => p.endsWith('/review') && (b as { state?: string }).state === state).map(([p]) => p.split('/behaviours/')[1].split('/')[0])
+  const project = () => ({
+    alpha: [
+      beh('A-1', { review: { state: 'requested', note: NOTE }, priority: 1 }),
+      beh('A-2', { review: { state: 'requested', note: NOTE }, priority: 2 }),
+      beh('A-3', { review: { state: 'requested', note: 'Which colour?' }, priority: 3 }),
+    ],
+    beta: [beh('B-DONE')],
+  })
+
+  // 18:53Z: "A succinct context followed by multiple choice buttons".
+  it('a quick item is a short context and the note\'s own choices as buttons', async () => {
+    mockApi(undefined, undefined, project())
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    const line = await kitLine(/^Built as the menu reading: the top bar holds the Inbox and a menu, and this page keeps its URL and is listed in the menu\. Keep it that way\?/)
+    expect(line.textContent).not.toMatch(/Approve to|deny to|kit\.beh|top-bar-inbox-and-menu|conflict/)
+    expect(within(line.closest('li')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep it', 'Change it', 'Skip for now', 'Talk it through'])
+    expect(chats()).toEqual([])
+  })
+
+  // 18:54Z: "I'm pretty sure I already actioned that one".
+  it('cards with the same question are asked once, and keeping it approves them all, with one Undo for all', async () => {
+    mockApi(undefined, undefined, project())
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    await kitLine(/The same question is on 1 other card, and your answer goes to both\.$/)
+    fireEvent.click(choice('Keep it'))
+    await kitLine(/^Which colour\?$/)
+    expect(reviews('approved').sort()).toEqual(['A-1', 'A-2'])
+    // The next question is a new one: A-2 is not asked again.
+    expect([...document.querySelectorAll('li[data-from="kit"] .chat-bubble')].filter((b) => /menu reading/.test(b.textContent ?? ''))).toHaveLength(1)
+    const done = (await kitLine(/^Approved “title of A-1”\.$/)).closest('li')!
+    fireEvent.click(within(done).getByRole('button', { name: 'Undo' }))
+    await kitLine(/^Undone: Approved/)
+    expect(reviews('requested').sort()).toEqual(['A-1', 'A-2'])
+  })
+
+  it('"Change it" asks in the note\'s own words, and his answer goes to the agent to deny the item', async () => {
+    mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: '', remaining: 8, action: { kind: 'deny', text: 'Inbox and Chat stay in the top bar.' } } }), project())
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    await kitLine(/Keep it that way\?/)
+    fireEvent.click(choice('Change it'))
+    await kitLine(/^Say which pages the top bar keeps\.$/)
+    expect(chats()).toEqual([])
+    fireEvent.change(box(), { target: { value: 'Inbox and Chat stay in the top bar.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await kitLine(/^Denied, with your correction: “title of A-1”\./)
+    const [, body] = chats()[0]
+    expect(body.behaviour).toBe('A-1')
+    expect(body.messages!.at(-1)!.text).toMatch(/\[He chose to change A-1: .*deny_item with his words.*\] Inbox and Chat stay in the top bar\.$/)
+    // The card asking the same question is denied with the same words.
+    expect(posts.filter(([p, b]) => p.endsWith('/A-2/review') && (b as { state?: string }).state === 'denied')).toHaveLength(1)
+    // 19:01Z: a reply of no words is not shown as "Done." ahead of Kit's own line.
+    expect(screen.queryByText('Done.')).toBeNull()
+  })
+
+  // 19:00Z: he typed "Got time for some longer ones" and the agent asked what was on his mind.
+  it('typing how to go through the items picks it, with no turn spent on the words', async () => {
+    mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: 'Shall it stay in the menu?', remaining: 8, options: ['Yes', 'No'] } }))
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.change(box(), { target: { value: 'Got time for some longer ones' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByText('Shall it stay in the menu?')
+    expect(chats()).toHaveLength(1)
+    expect(chats()[0][1].messages!.at(-1)!.text).toMatch(/He wants to talk this item through/)
+    expect(chats()[0][1].messages!.some((m) => /longer ones/.test(m.text))).toBe(false)
+    expect(screen.getByText('Got time for some longer ones')).toBeTruthy()
+  })
+
+  // 19:01Z screenshot: "Could not reach Kit", yet the note had been saved, and his "Try again" saved it twice.
+  it('a note whose write answered with an error but is among the notes is said as saved; one that is not stays failed', async () => {
+    mockApi(undefined, () => ({ ok: true, status: 200, body: { reply: '', remaining: 8, action: { kind: 'note', text: 'Stages run in parallel.' } } }))
+    runsNow = []
+    refuse = /\/notes$/
+    notesNow = [{ at: '2026-12-10 19:00Z', kind: 'note', behaviour: null, resolves: null, text: 'Stages run in parallel.' }]
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.change(box(), { target: { value: 'save that' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await kitLine(/^Saved as a note on alpha: “Stages run in parallel\.”$/)
+    expect(screen.queryByText(/did not go through/)).toBeNull()
+    notesNow = []
+    fireEvent.change(box(), { target: { value: 'save it again' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await kitLine(/^That did not go through, so nothing was done/)
+  })
+
+  // 19:01Z: "also it stopped driving".
+  it('a reply that leaves the item open with nothing to tap ends with Kit asking it again', async () => {
+    let n = 0
+    mockApi(undefined, () => ({ ok: true, status: 200, body: ++n === 1 ? { reply: 'A cap of three is a fine start.', remaining: 8 } : { reply: 'Which do you mean?', remaining: 7 } }), project())
+    await open(true)
+    await kitLine(OPENS)
+    fireEvent.click(choice('Run through quick ones'))
+    await kitLine(/Keep it that way\?/)
+    await say('what about a run cap?', 'A cap of three is a fine start.')
+    const again = await kitLine(/^Back to it: keep it that way\?$/)
+    expect(within(again.closest('li')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep it', 'Change it', 'Skip for now', 'Talk it through'])
+    expect(order().at(-1)).toBe('kit')
+    // A reply asking him something is his to answer first, so Kit does not ask over it.
+    await say('the other thing', 'Which do you mean?')
+    expect(order().at(-1)).toBe('agent')
+  })
+})
