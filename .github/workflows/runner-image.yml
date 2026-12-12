@@ -12,6 +12,11 @@ on:
       - main
     paths:
       - "runner/**"
+      # BEH-ORCH-7 slice 3: the pool and the claimer are built from these into the image.
+      - "backend/Balenthiran.Kit.Pool/**"
+      - "backend/Balenthiran.Kit.Claimer/**"
+      - "backend/Directory.Build.props"
+      - "backend/.editorconfig"
       - ".github/workflows/runner-image.yml"
   workflow_dispatch:
 
@@ -50,7 +55,9 @@ jobs:
       - name: Build and push the runner
         uses: docker/build-push-action@v5
         with:
-          context: runner
+          # The repo root, so the image can build backend/'s pool and claimer (BEH-ORCH-7 slice 3).
+          context: .
+          file: runner/Dockerfile
           push: true
           provenance: false
           sbom: false
