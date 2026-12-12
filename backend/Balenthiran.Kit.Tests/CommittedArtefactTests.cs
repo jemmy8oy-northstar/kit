@@ -315,4 +315,38 @@ public class CommittedArtefactTests
 
         Assert.Contains("contract my assumption: this needs design before it is built; verb matching on the existing parse comes before any vector index", card);
     }
+
+    /// <summary>
+    /// BEH-ADJ-1, kit#1003, 2026-12-11 23:59Z: "it just keeps asking me the same thing over and
+    /// over". His 2026-12-08 approve of BEH-NAV-4 rewrote the card's first review line, before the
+    /// writer was fixed (ReviewLinesTests), and left its conflict request below it, which the parser
+    /// reads, so Chat v2 asked it again. Fixing the writer did not repair cards written before it.
+    /// This reads the committed corpus as text, not through the parser, because the parser's
+    /// last-line rule is what hides the leftover.
+    /// </summary>
+    [Fact]
+    public void BEH_ADJ_1_no_card_in_the_committed_corpus_carries_more_than_one_review_line()
+    {
+        var offenders = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(RepoLayout.Behaviours, "*.beh"))
+        {
+            string? card = null;
+            var count = 0;
+            foreach (var line in File.ReadLines(file).Append(string.Empty))
+            {
+                if (line.Length == 0 || line.StartsWith("behaviour ", StringComparison.Ordinal) || line.StartsWith("decision ", StringComparison.Ordinal))
+                {
+                    if (count > 1) offenders.Add($"{Path.GetFileName(file)} {card}: {count} review lines");
+                    card = line.Length == 0 ? null : line.Split(' ')[1];
+                    count = 0;
+                }
+                else if (card != null && line.StartsWith("  review ", StringComparison.Ordinal))
+                {
+                    count++;
+                }
+            }
+        }
+
+        Assert.True(offenders.Count == 0, "keep only the review line in force (the last one he or an agent wrote):\n" + string.Join("\n", offenders));
+    }
 }
